@@ -12,7 +12,7 @@ const h = (html) => { const t = document.createElement('template'); t.innerHTML 
 // ------------------------------------------------------------------ API
 const LiveAPI = {
   async post(url, body) {
-    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HP-Token': HP.token }, body: JSON.stringify(body) });
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || '') }, body: JSON.stringify(body) });
     return r.json();
   },
   async info() { return (await fetch('api/info')).json(); },
@@ -28,21 +28,21 @@ const LiveAPI = {
   async job() { return (await fetch('api/job')).json(); },
   async upload(batch, file) {
     const r = await fetch('api/upload', { method: 'POST', body: file, headers: {
-      'X-HP-Token': HP.token, 'X-HP-Batch': batch, 'X-HP-Filename': encodeURIComponent(file.name) } });
+      'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Batch': batch, 'X-HP-Filename': encodeURIComponent(file.name) } });
     return r.json();
   },
   importMesh(body) { return this.post('api/import', body); },
   async brushes() { return (await fetch('api/brushes')).json(); },
   async importBaseColor(file, set) {
     const r = await fetch('api/basecolor', { method: 'POST', body: file, headers: {
-      'X-HP-Token': HP.token, 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Set': set || '' } });
+      'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Set': set || '' } });
     return r.json();
   },
   async importPBR(files, opts) {
     const batch = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     for (const f of files) {
       const r = await fetch('api/pbr-file', { method: 'POST', body: f, headers: {
-        'X-HP-Token': HP.token, 'X-HP-Batch': batch, 'X-HP-Filename': encodeURIComponent(f.name) } });
+        'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Batch': batch, 'X-HP-Filename': encodeURIComponent(f.name) } });
       const j = await r.json();
       if (!j.ok) return j;
     }
@@ -54,7 +54,7 @@ const LiveAPI = {
   tipSrc(name) { return `api/brush-tip?name=${encodeURIComponent(name)}`; },
   async importTip(file, name) {
     const r = await fetch('api/brush-tip', { method: 'POST', body: file, headers: {
-      'X-HP-Token': HP.token, 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Name': encodeURIComponent(name || '') } });
+      'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Name': encodeURIComponent(name || '') } });
     return r.json();
   },
   openProject(project) { return this.post('api/open', { project }); },
@@ -120,6 +120,7 @@ function errText(r) {
   const e = r?.result && !r.result.ok ? r.result : r;
   if (!e) return 'Lỗi không rõ';
   if (e.error === 'locked') return 'Material đã chốt: mở chốt trước khi sửa.';
+  if (e.error === 'project_changed') return `Tab khác vừa mở project ${String(e.open_project || '').split(/[\\/]/).pop()}, nên trang này không sửa hay xuất được nữa. Tải lại trang.`;
   return (e.message || e.error || 'Lỗi') + (e.hint ? ` (${e.hint})` : '');
 }
 
@@ -455,13 +456,14 @@ function panelLayers(P) {
 }
 
 function panelColors(P) {
-  P.append(h(`<p class="muted small">Palette của từng material. Đổi một ô là cả texture tính lại theo màu mới.</p>`));
+  P.append(h(`<p class="muted small">Palette của từng material. Đổi một ô là cả texture tính lại theo màu mới. Ô “Đổi cả bộ” đổi màu nền và kéo các sắc sáng tối đi theo.</p>`));
   for (const [m, roles] of Object.entries(S.palettes)) {
-    const el = h(`<div><h4>${esc(m)}</h4><div class="swatches">${ROLES.map((r) => `<label class="swatch">
+    const el = h(`<div><h4>${esc(m)} <label class="swatch" title="Đổi cả bộ màu theo một màu nền mới"><input type="color" class="needs-draft tint" value="${esc(roles.base || '#888888')}">Đổi cả bộ</label></h4><div class="swatches">${ROLES.map((r) => `<label class="swatch">
       <input type="color" class="needs-draft" data-m="${esc(m)}" data-r="${r}" value="${esc(roles[r] || '#888888')}">${ROLE_VN[r]}</label>`).join('')}</div></div>`);
     el.querySelectorAll('input[type=color]').forEach((inp) => {
       inp.onchange = () => edit(['palette', 'set'], ['--set', S.set, '--material', inp.dataset.m, '--role', inp.dataset.r, '--color', inp.value]);
     });
+    el.querySelector('input.tint').onchange = (e) => edit(['palette', 'tint'], ['--set', S.set, '--material', m, '--color', e.target.value]);
     P.append(el);
   }
   P.append(h(`<p class="muted small" style="margin-top:12px">Lấy palette từ một ảnh mẫu: <code>hp palette extract anh.png --project … --material …</code>, hoặc nhờ agent.</p>`));
@@ -720,12 +722,21 @@ function panelHistory(P) {
   panelExport(P);
 }
 
-async function doExport(target) {
-  const label = target === 'web' ? 'web' : 'Unity';
+async function doExport(target, unityId = null) {
+  const label = target === 'web' ? 'web' : (unityId ? `Unity (${unityId})` : 'Unity');
   toast(`Đang xuất cho ${label}…`);
   setBusy(1);
   try {
-    const r = await API.read(['export', target]);
+    const r = await API.read(['export', target], unityId ? ['--target', unityId] : []);
+    if (r && r.ok !== false && unityId) {
+      const changed = (r.added || []).length + (r.updated || []).length;
+      const names = [...(r.added || []), ...(r.updated || [])].map((x) => x.split('/').pop()).join(', ');
+      toast(changed ? `Đã cập nhật ${unityId} trong Unity: ${names}. ${(r.unchanged || []).length} file giữ nguyên.`
+        : `Không có gì đổi: ${unityId} trong Unity đã giống bản này.`);
+      S.lastExport = { target: `unity:${unityId}`, where: r.asset_dir, state: r.state, time: new Date().toISOString() };
+      if (S.tab === 'history') renderPanel();
+      return;
+    }
     if (!r || r.ok === false) { toast(errText(r), true); return; }
     const where = target === 'unity' && r.zip ? r.zip : r.dir;
     const draft = r.state && r.state !== 'locked' ? ' (bản nháp, chưa chốt)' : '';
@@ -744,6 +755,44 @@ function panelExport(P) {
   P.append(row);
   P.append(h(`<p class="muted small">${S.locked ? 'Xuất bản đã chốt' : 'Chưa chốt: xuất bản nháp hiện tại'} vào thư mục <code>export</code> của project. Web: glb, texture và material three.js. Unity: FBX, texture, shader, script nhập và file zip.</p>`));
   if (S.lastExport) P.append(h(`<p class="small">Lần xuất gần nhất: ${esc(S.lastExport.target)} · <code>${esc(S.lastExport.where)}</code></p>`));
+  panelUnityTargets(P);
+}
+
+// Unity targets: each one ties this project to one Unity project folder and one asset id, so an export
+// never goes by whichever project was open last; it updates the files in place and keeps their GUIDs.
+async function panelUnityTargets(P) {
+  const box = h('<div><h4>Xuất thẳng vào project Unity</h4><p class="muted small">Đang mở: <code></code></p><div class="ut-list small muted">Đang đọc…</div></div>');
+  box.querySelector('code').textContent = S.info?.project_path || '';
+  P.append(box);
+  const list = box.querySelector('.ut-list');
+  const r = await API.read(['unity', 'targets']);
+  list.textContent = '';
+  const targets = (r && r.targets) || [];
+  if (!targets.length) list.append(h('<p class="muted small">Chưa liên kết project Unity nào.</p>'));
+  for (const t of targets) {
+    const row = h('<div class="row"><span class="grow"><b></b> → <code></code></span><button class="primary">Xuất vào Unity</button><button>Bỏ liên kết</button></div>');
+    row.querySelector('b').textContent = t.id;
+    row.querySelector('code').textContent = t.unity;
+    const [bx, bu] = row.querySelectorAll('button');
+    bx.onclick = () => doExport('unity', t.id);
+    bu.onclick = async () => {
+      const u = await API.read(['unity', 'unlink'], ['--id', t.id]);
+      if (!u || u.ok === false) toast(errText(u), true); else renderPanel();
+    };
+    list.append(row);
+  }
+  const form = h(`<div class="col small"><label>Thư mục project Unity (có Assets và ProjectSettings)<input type="text" placeholder="D:/Unity/MyGame"></label>
+    <label>Mã asset (tên thư mục trong Assets/HandPaint/Assets)<input type="text"></label><button>Liên kết</button></div>`);
+  const [iu, ii] = form.querySelectorAll('input');
+  ii.value = (S.info?.name || '').replace(/[^A-Za-z0-9_-]/g, '_');
+  form.querySelector('button').onclick = async () => {
+    const args = ['--unity', iu.value.trim(), '--id', ii.value.trim()];
+    const u = await API.read(['unity', 'link'], args);
+    if (!u || u.ok === false) { toast(errText(u), true); return; }
+    toast(`Đã liên kết ${u.id} → ${u.unity}`);
+    renderPanel();
+  };
+  box.append(form);
 }
 
 function doUndo(steps) {
@@ -1506,6 +1555,7 @@ async function main() {
   try {
     boot(HP.mode === 'demo' ? 'Đang tải dữ liệu mẫu…' : 'Đang mở project…');
     S.info = await API.info();
+    window.__hpProject = S.info && S.info.project_path || '';
     if (S.info.empty) {
       $('#projName').textContent = 'Chưa có project';
       bootDone();

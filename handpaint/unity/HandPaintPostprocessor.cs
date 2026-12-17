@@ -7,6 +7,11 @@
 //    with the HandPaint/Painted shader,
 //    remaps the model's materials to them and makes a prefab next to the model.
 // Menu: Tools > HandPaint > Set Up All Assets runs the last part again for every asset.
+//
+// Exporting again is safe: `hp export unity` keeps every file name (so every GUID), the materials and the
+// prefab are made once and then only updated, and a material value you changed by hand in Unity is kept
+// (the console lists them; Tools > HandPaint > Reset Selected Materials To Export drops them).
+// Tools > HandPaint > View > Unlit shows the albedo only, to check colours before the shading.
 using System.Collections.Generic;
 using System.IO;
 using UnityEditor;
@@ -80,6 +85,51 @@ namespace HandPaint.EditorTools
             if (manifests.Count == 0) return;
             // after the import finishes, so the model and textures are there too
             EditorApplication.delayCall += () => { foreach (var m in manifests) HandPaintSetup.SetUp(m); };
+        }
+    }
+
+    /// <summary>Colour check: Unlit shows every HandPaint material's albedo as it is (no light, shadow, fog or
+    /// outline), so a wrong colour there comes from the texture import; Shaded turns the shading and outline
+    /// back on. Editor only: a player build always draws Shaded.</summary>
+    [InitializeOnLoad]
+    public static class HandPaintView
+    {
+        const string Key = "HandPaint.View";
+        const string MenuUnlit = "Tools/HandPaint/View/Unlit (colour check)";
+        const string MenuShaded = "Tools/HandPaint/View/Shaded (cel + outline)";
+
+        static HandPaintView() { EditorApplication.delayCall += () => Apply(EditorPrefs.GetInt(Key, 0)); }
+
+        static void Apply(int mode)
+        {
+            EditorPrefs.SetInt(Key, mode);
+            Shader.SetGlobalFloat("_HandPaintView", mode);
+            UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+        }
+
+        [MenuItem(MenuUnlit, false, 0)] static void Unlit() { Apply(1); Debug.Log("HandPaint view: Unlit (albedo only)"); }
+        [MenuItem(MenuUnlit, true)] static bool UnlitCheck() { Menu.SetChecked(MenuUnlit, EditorPrefs.GetInt(Key, 0) == 1); return true; }
+        [MenuItem(MenuShaded, false, 1)] static void Shaded() { Apply(0); Debug.Log("HandPaint view: Shaded (cel + outline)"); }
+        [MenuItem(MenuShaded, true)] static bool ShadedCheck() { Menu.SetChecked(MenuShaded, EditorPrefs.GetInt(Key, 0) == 0); return true; }
+
+        [MenuItem("Tools/HandPaint/Check Colour Setup")]
+        public static void CheckColour()
+        {
+            int problems = 0;
+            if (PlayerSettings.colorSpace != ColorSpace.Linear)
+            { problems++; Debug.LogWarning("HandPaint: Project Settings > Player > Color Space is Gamma; set it to Linear or colours look washed out"); }
+            foreach (var guid in AssetDatabase.FindAssets("t:Texture2D", new[] { HandPaintPostprocessor.Root.TrimEnd('/') }))
+            {
+                var path = AssetDatabase.GUIDToAssetPath(guid);
+                var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (ti == null) continue;
+                ti.GetSourceTextureWidthAndHeight(out int w, out int h);
+                if (!ti.sRGBTexture) { problems++; Debug.LogWarning($"HandPaint: {path} has sRGB off; colours will be too light"); }
+                if (Mathf.Max(w, h) > ti.maxTextureSize) { problems++; Debug.LogWarning($"HandPaint: {path} is {w}x{h} but Max Size is {ti.maxTextureSize}; it is scaled down"); }
+                if (ti.textureCompression != TextureImporterCompression.Uncompressed)
+                    Debug.Log($"HandPaint: {path} is compressed ({ti.textureCompression}); for an exact colour check set Compression to None for a moment");
+            }
+            Debug.Log(problems == 0 ? "HandPaint: colour setup looks right" : $"HandPaint: {problems} colour setup problem(s), see above");
         }
     }
 
@@ -169,6 +219,7 @@ namespace HandPaint.EditorTools
         public string format;
         public int version;
         public string name;
+        public string id;
         public string model;
         public string state;
         public int lock_n;
@@ -213,6 +264,96 @@ namespace HandPaint.EditorTools
             return !string.IsNullOrEmpty(hex) && ColorUtility.TryParseHtmlString(hex, out var c) ? c : fallback;
         }
 
+        // ---- what HandPaint last wrote into each material, kept in the material's .meta (importer userData),
+        // so a value changed by hand afterwards is noticed and kept
+        [System.Serializable]
+        class Written { public List<string> keys = new List<string>(); public List<string> values = new List<string>(); }
+
+        static Written ReadWritten(string path)
+        {
+            var imp = AssetImporter.GetAtPath(path);
+            if (imp == null || string.IsNullOrEmpty(imp.userData) || !imp.userData.StartsWith("{\"keys\"")) return new Written();
+            try { return JsonUtility.FromJson<Written>(imp.userData) ?? new Written(); } catch { return new Written(); }
+        }
+
+        static void SaveWritten(string path, Written w)
+        {
+            var imp = AssetImporter.GetAtPath(path);
+            if (imp == null) return;
+            var json = JsonUtility.ToJson(w);
+            if (imp.userData == json) return;
+            imp.userData = json;
+            EditorUtility.SetDirty(imp);
+            AssetDatabase.WriteImportSettingsIfDirty(path);
+        }
+
+        static string F(float f) => f.ToString("R", System.Globalization.CultureInfo.InvariantCulture);
+
+        class MatWriter
+        {
+            readonly Material mat; public readonly Written w; public readonly List<string> kept = new List<string>(); readonly bool fresh;
+            public MatWriter(Material m, Written written, bool isNew) { mat = m; w = written; fresh = isNew; }
+            string Last(string k) { int i = w.keys.IndexOf(k); return i < 0 ? null : w.values[i]; }
+            void Remember(string k, string v) { int i = w.keys.IndexOf(k); if (i < 0) { w.keys.Add(k); w.values.Add(v); } else w.values[i] = v; }
+            bool Mine(string k, string cur) { var last = Last(k); if (fresh || last == null || last == cur) return true; kept.Add(k); return false; }
+
+            public void SetShader(Shader sh)
+            {
+                string cur = mat.shader != null ? mat.shader.name : "";
+                if (!Mine("shader", cur)) return;
+                if (mat.shader != sh) mat.shader = sh;
+                Remember("shader", mat.shader.name);
+            }
+            public void Tex(string p, Texture t)
+            {
+                if (t == null || !mat.HasProperty(p)) return;   // a missing texture never blanks the material
+                string cur = AssetDatabase.GetAssetPath(mat.GetTexture(p));
+                if (!Mine(p, cur)) return;
+                mat.SetTexture(p, t);
+                Remember(p, AssetDatabase.GetAssetPath(mat.GetTexture(p)));
+            }
+            public void Float(string p, float v)
+            {
+                if (!mat.HasProperty(p)) return;
+                if (!Mine(p, F(mat.GetFloat(p)))) return;
+                mat.SetFloat(p, v);
+                Remember(p, F(mat.GetFloat(p)));
+            }
+            public void Col(string p, Color c)
+            {
+                if (!mat.HasProperty(p)) return;
+                if (!Mine(p, ColorUtility.ToHtmlStringRGBA(mat.GetColor(p)))) return;
+                mat.SetColor(p, c);
+                Remember(p, ColorUtility.ToHtmlStringRGBA(mat.GetColor(p)));
+            }
+            public void Vec(string p, Vector4 v)
+            {
+                if (!mat.HasProperty(p)) return;
+                var c = mat.GetVector(p);
+                if (!Mine(p, $"{F(c.x)},{F(c.y)},{F(c.z)},{F(c.w)}")) return;
+                mat.SetVector(p, v);
+                c = mat.GetVector(p);
+                Remember(p, $"{F(c.x)},{F(c.y)},{F(c.z)},{F(c.w)}");
+            }
+        }
+
+        [MenuItem("Tools/HandPaint/Reset Selected Materials To Export")]
+        public static void ResetSelected()
+        {
+            int n = 0;
+            foreach (var o in Selection.objects)
+            {
+                if (!(o is Material)) continue;
+                var path = AssetDatabase.GetAssetPath(o);
+                if (!path.StartsWith(HandPaintPostprocessor.Root)) continue;
+                SaveWritten(path, new Written());   // forget the record: the next set-up writes every value again
+                n++;
+            }
+            if (n == 0) { Debug.LogWarning("HandPaint: select one or more HandPaint materials first"); return; }
+            SetUpAll();
+            Debug.Log($"HandPaint: {n} material(s) set back to the exported values");
+        }
+
         public static void SetUp(string manifestPath)
         {
             var info = JsonUtility.FromJson<HandPaintManifest>(File.ReadAllText(manifestPath));
@@ -229,51 +370,61 @@ namespace HandPaint.EditorTools
             var celBy = new Dictionary<string, HandPaintCel>();
             if (info.cel_resolved != null) foreach (var c in info.cel_resolved) if (c != null && c.material != null) celBy[c.material] = c;
             bool remapped = false;
+            int made = 0, updated = 0;
             foreach (var set in info.sets)
             {
                 var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{set.albedo}");
-                if (tex == null) Debug.LogWarning($"HandPaint: albedo {dir}/{set.albedo} not found");
-                // baked: one material per texture set; cel: one per source material, each with its palette ratios
+                if (tex == null) Debug.LogWarning($"HandPaint: albedo {dir}/{set.albedo} not found; the material keeps its old texture");
+                // one material per source material in every light mode, so switching modes never makes new ones
                 var groups = new List<(string path, string[] sources, HandPaintCel celData)>();
-                if (cel && set.materials != null && set.materials.Length > 0)
+                if (set.materials != null && set.materials.Length > 0)
                     foreach (var src in set.materials)
                         groups.Add(($"{dir}/{info.name}_{src}.mat", new[] { src }, celBy.TryGetValue(src, out var cd) ? cd : null));
                 else
-                    groups.Add(($"{dir}/{info.name}_{set.name}.mat", set.materials ?? new string[0], null));
+                    groups.Add(($"{dir}/{info.name}_{set.name}.mat", new string[0], null));
 
                 foreach (var g in groups)
                 {
                     var mat = AssetDatabase.LoadAssetAtPath<Material>(g.path);
-                    if (mat == null)
+                    bool isNew = mat == null;
+                    if (isNew)
                     {
                         mat = new Material(shader);
                         AssetDatabase.CreateAsset(mat, g.path);
+                        made++;
                     }
-                    mat.shader = shader;
-                    mat.SetTexture("_BaseMap", tex);
-                    mat.SetColor("_ShadowTint", Hex(s.shadow_tint, new Color(0.416f, 0.345f, 0.471f)));
-                    mat.SetFloat("_ShadowStrength", s.shadow_strength);
-                    mat.SetFloat("_Exposure", s.exposure);
-                    mat.SetColor("_AmbientTint", Hex(s.ambient_tint, Color.white));
-                    mat.SetColor("_OutlineColor", Hex(s.outline_color, new Color(0.17f, 0.1f, 0.06f)));
-                    mat.SetFloat("_OutlineWidth", s.outline_width_px);
-                    mat.SetFloat("_OutlineOpacity", s.outline_opacity);
-                    mat.SetFloat("_OutlineJitter", s.outline_jitter);
-                    mat.SetFloat("_OutlineJitterScale", s.outline_jitter_scale);
-                    mat.SetFloat("_CelOn", cel ? 1f : 0f);
+                    else updated++;
+                    var w = new MatWriter(mat, isNew ? new Written() : ReadWritten(g.path), isNew);
+                    w.SetShader(shader);
+                    w.Tex("_BaseMap", tex);
+                    w.Col("_ShadowTint", Hex(s.shadow_tint, new Color(0.416f, 0.345f, 0.471f)));
+                    w.Float("_ShadowStrength", s.shadow_strength);
+                    w.Float("_Exposure", s.exposure);
+                    w.Col("_AmbientTint", Hex(s.ambient_tint, Color.white));
+                    w.Col("_OutlineColor", Hex(s.outline_color, new Color(0.17f, 0.1f, 0.06f)));
+                    w.Float("_OutlineWidth", s.outline_width_px);
+                    w.Float("_OutlineOpacity", s.outline_opacity);
+                    w.Float("_OutlineJitter", s.outline_jitter);
+                    w.Float("_OutlineJitterScale", s.outline_jitter_scale);
+                    w.Float("_CelOn", cel ? 1f : 0f);
                     if (cel && g.celData == null) Debug.LogWarning($"HandPaint: no cel data for {string.Join(",", g.sources)}; using defaults");
                     if (g.celData != null)
                     {
                         var c = g.celData;
-                        mat.SetFloat("_CelBands", c.bands);
-                        mat.SetFloat("_CelSoftness", c.softness);
-                        mat.SetFloat("_CelWrap", c.wrap);
-                        if (c.shadow_ratio != null && c.shadow_ratio.Length == 3) mat.SetVector("_CelShadowRatio", new Vector4(c.shadow_ratio[0], c.shadow_ratio[1], c.shadow_ratio[2], 0));
-                        if (c.light_ratio != null && c.light_ratio.Length == 3) mat.SetVector("_CelLightRatio", new Vector4(c.light_ratio[0], c.light_ratio[1], c.light_ratio[2], 0));
-                        mat.SetFloat("_CelShadowAmount", c.shadow_amount);
-                        mat.SetFloat("_CelLightAmount", c.light_amount);
+                        w.Float("_CelBands", c.bands);
+                        w.Float("_CelSoftness", c.softness);
+                        w.Float("_CelWrap", c.wrap);
+                        if (c.shadow_ratio != null && c.shadow_ratio.Length == 3) w.Vec("_CelShadowRatio", new Vector4(c.shadow_ratio[0], c.shadow_ratio[1], c.shadow_ratio[2], 0));
+                        if (c.light_ratio != null && c.light_ratio.Length == 3) w.Vec("_CelLightRatio", new Vector4(c.light_ratio[0], c.light_ratio[1], c.light_ratio[2], 0));
+                        w.Float("_CelShadowAmount", c.shadow_amount);
+                        w.Float("_CelLightAmount", c.light_amount);
                     }
                     EditorUtility.SetDirty(mat);
+                    AssetDatabase.SaveAssetIfDirty(mat);
+                    SaveWritten(g.path, w.w);
+                    if (w.kept.Count > 0)
+                        Debug.Log($"HandPaint: kept your changes on {Path.GetFileName(g.path)}: {string.Join(", ", w.kept)} " +
+                                  "(Tools > HandPaint > Reset Selected Materials To Export drops them)");
 
                     if (importer != null)
                     {
@@ -291,16 +442,21 @@ namespace HandPaint.EditorTools
             AssetDatabase.SaveAssets();
             if (remapped) importer.SaveAndReimport();
 
+            // the prefab is made once; after that the model, materials and texture update under it
             var model = AssetDatabase.LoadAssetAtPath<GameObject>(modelPath);
             string prefabPath = $"{dir}/{info.name}.prefab";
+            bool prefabNew = false;
             if (model != null && AssetDatabase.LoadAssetAtPath<GameObject>(prefabPath) == null)
             {
                 var inst = (GameObject)PrefabUtility.InstantiatePrefab(model);
                 PrefabUtility.SaveAsPrefabAsset(inst, prefabPath);
                 Object.DestroyImmediate(inst);
+                prefabNew = true;
             }
             string state = info.state == "locked" ? $"locked #{info.lock_n}" : "draft (not locked)";
-            Debug.Log($"HandPaint: set up {info.name} ({state}) in {dir}");
+            Debug.Log($"HandPaint: set up {info.name} ({state}) in {dir}: {made} new material(s), {updated} updated" +
+                      (prefabNew ? ", prefab made" : ", prefab kept"));
         }
+
     }
 }

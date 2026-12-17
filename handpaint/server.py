@@ -40,7 +40,7 @@ WEB = Path(__file__).resolve().parent / "web"
 # commands the page may run; the project path is put in by the server
 WRITE_CMDS = {
     ("layer", "add"), ("layer", "update"), ("layer", "remove"), ("layer", "move"),
-    ("mask-set",), ("palette", "set"), ("material", "apply"), ("material", "save-from"),
+    ("mask-set",), ("palette", "set"), ("palette", "tint"), ("material", "apply"), ("material", "save-from"),
     ("region", "update"), ("lineart", "edit"), ("pattern", "set"), ("style", "set"),
     ("paint",), ("undo",), ("request-lock",), ("shader", "set"), ("look", "apply"),
     ("light", "bake"),
@@ -48,13 +48,15 @@ WRITE_CMDS = {
 READ_CMDS = {
     ("status",), ("layer", "list"), ("palette", "get"), ("history",), ("style", "get"),
     ("lineart", "list"), ("pattern", "get"), ("region", "list"), ("inspect",), ("shader", "get"),
+    ("unity", "targets"), ("unity", "link"), ("unity", "unlink"),   # only unity_targets.json in the project
 }
 # export: writes only into the project's own export folder; the page passes no arguments
 EXPORT_CMDS = {("export", "web"), ("export", "unity")}
 NO_PROJECT = {("material", "list"), ("material", "show"), ("look", "list"), ("look", "show"), ("assets", "list")}
 # how many leading words are the command (the rest of `cmd` are positionals before the project)
 CMD_WORDS = {"layer": 2, "palette": 2, "material": 2, "region": 2, "lineart": 2, "pattern": 2,
-             "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2, "pbr": 2, "assets": 2}
+             "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2, "pbr": 2, "assets": 2,
+             "unity": 2}
 
 
 _THUMBS: dict = {}
@@ -353,8 +355,13 @@ class App:
         if key in NO_PROJECT:
             return [*cmd, *args], False
         if key in EXPORT_CMDS:
-            if args or len(cmd) != 2:
-                raise HPError("not_allowed", "the editor exports to the project's own export folder only")
+            if len(cmd) != 2:
+                raise HPError("not_allowed", "bad export command")
+            # Unity: only into a target linked to this project (hp unity link), named by its id
+            if key == ("export", "unity") and len(args) == 2 and args[0] == "--target":
+                return [*cmd, str(self.root), *args], False
+            if args:
+                raise HPError("not_allowed", "the editor exports to the project's export folder or a linked Unity target")
             return [*cmd, str(self.root)], False
         if key not in WRITE_CMDS and key not in READ_CMDS:
             raise HPError("not_allowed", f"the editor does not run 'hp {' '.join(key)}'")
@@ -643,6 +650,15 @@ def make_handler(app: App):
                 if self.headers.get("X-HP-Token") != app.token:
                     return self._json({"ok": False, "error": "bad_token",
                                        "message": "reload the page (the server was restarted)"}, 403)
+                # each page says which project it shows; another tab may have opened a different one since
+                from urllib.parse import unquote as _unq
+                page_proj = _unq(self.headers.get("X-HP-Project", ""))
+                if (page_proj and app.root is not None and u.path not in ("/api/open", "/api/import", "/api/upload")
+                        and Path(page_proj).resolve() != Path(app.root).resolve()):
+                    return self._json({"ok": False, "error": "project_changed",
+                                       "message": f"this page shows {Path(page_proj).name}, but the editor now has "
+                                                  f"{Path(app.root).name} open (another tab opened it); reload the page",
+                                       "page_project": page_proj, "open_project": str(app.root)}, 409)
                 if u.path == "/api/upload":
                     if n > UPLOAD_LIMIT:
                         raise HPError("too_large", "a mesh file can be up to 300 MB")

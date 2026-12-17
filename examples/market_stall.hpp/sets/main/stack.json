@@ -1,0 +1,349 @@
+{
+  "schema_version": 1,
+  "palettes": {
+    "M_Wood": {
+      "base": "#9a6a44",
+      "light": "#c08a5a",
+      "shadow": "#5e3d27",
+      "edge": "#d6a874",
+      "cavity": "#3b2418",
+      "ink": "#2e1a10",
+      "wear": "#b58a62"
+    },
+    "M_Roof": {
+      "base": "#a8473d",
+      "light": "#c9675a",
+      "shadow": "#6e2c27",
+      "edge": "#dc8a7c",
+      "cavity": "#43201c",
+      "ink": "#351814",
+      "wear": "#b9837a"
+    }
+  },
+  "layers": [
+    {
+      "id": "L1",
+      "name": "base palette",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base"
+      }
+    },
+    {
+      "id": "L2",
+      "name": "region fill",
+      "type": "region_fill",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base",
+        "hue_var": 0.008,
+        "value_var": 0.05,
+        "sat_var": 0.06,
+        "toward": "shadow",
+        "seed": 3
+      },
+      "material_params": {
+        "M_Wood": {
+          "hue_var": 0.015,
+          "value_var": 0.12,
+          "sat_var": 0.08
+        }
+      }
+    },
+    {
+      "id": "L3",
+      "name": "color variation",
+      "type": "color_variation",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.5,
+        "octaves": 3,
+        "value_amount": 0.03,
+        "hue_amount": 0.004,
+        "sat_amount": 0.05,
+        "seed": 11
+      },
+      "material_params": {
+        "M_Wood": {
+          "value_amount": 0.05
+        },
+        "M_Roof": {
+          "value_amount": 0.1,
+          "scale": 0.3
+        }
+      }
+    },
+    {
+      "id": "L4",
+      "name": "form light",
+      "type": "form_light",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "light_dir": [
+          -0.35,
+          -0.75,
+          1.0
+        ],
+        "wrap": 0.25,
+        "shadow_amount": 0.9,
+        "light_amount": 0.85,
+        "height_dark": 0.08,
+        "bands": 3,
+        "band_softness": 0.1
+      }
+    },
+    {
+      "id": "L5",
+      "name": "contact shadow",
+      "type": "contact_shadow",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "shadow",
+        "levels": [
+          0.05,
+          0.55
+        ],
+        "gamma": 1.6,
+        "strength": 0.35,
+        "up_weight": 0.5,
+        "joint_weight": 0.35,
+        "joint_px": 6.0
+      }
+    },
+    {
+      "id": "L6",
+      "name": "cavity",
+      "type": "cavity",
+      "enabled": true,
+      "opacity": 0.45,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "cavity",
+        "ao_weight": 0.8,
+        "curv_weight": 1.0,
+        "levels": [
+          0.2,
+          0.7
+        ],
+        "gamma": 1.0,
+        "breakup": 0.0,
+        "breakup_scale": 0.05
+      },
+      "material_params": {
+        "M_Roof": {
+          "ao_weight": 1.0,
+          "curv_weight": 0.4
+        }
+      }
+    },
+    {
+      "id": "L7",
+      "name": "edge highlight",
+      "type": "edge_highlight",
+      "enabled": true,
+      "opacity": 0.9,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "edge",
+        "threshold": 0.18,
+        "softness": 0.1,
+        "up_bias": 0.9,
+        "gamma": 1.0,
+        "breakup": 0.0,
+        "breakup_scale": 0.04
+      },
+      "material_params": {
+        "M_Wood": {
+          "threshold": 0.3
+        },
+        "M_Roof": {
+          "threshold": 0.4,
+          "softness": 0.4
+        }
+      }
+    },
+    {
+      "id": "L8",
+      "name": "wear",
+      "type": "wear",
+      "enabled": false,
+      "opacity": 0.8,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "wear",
+        "noise_scale": 0.05,
+        "threshold": 0.62,
+        "softness": 0.12,
+        "amount": 0.85,
+        "edge": 1.0,
+        "joint": 0.6,
+        "joint_px": 7.0,
+        "top_bias": 0.3,
+        "seed": 21,
+        "cavity": 0.0,
+        "bottom": 0.0,
+        "drip": 0.0,
+        "drip_period": 0.45
+      },
+      "material_params": {
+        "M_Wood": {
+          "threshold": 0.7,
+          "joint": 0.4
+        },
+        "M_Roof": {
+          "amount": 0.3
+        }
+      }
+    },
+    {
+      "id": "L9",
+      "name": "brush breakup",
+      "type": "brush_breakup",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.035,
+        "length": 5.0,
+        "direction": "horizontal",
+        "amount": 0.015,
+        "dab": 0.1,
+        "levels": 0,
+        "seed": 31
+      },
+      "material_params": {
+        "M_Wood": {
+          "amount": 0.16,
+          "length": 14.0,
+          "scale": 0.02,
+          "dab": 0.12
+        },
+        "M_Roof": {
+          "direction": "vertical",
+          "amount": 0.08,
+          "length": 8.0
+        }
+      }
+    },
+    {
+      "id": "L10",
+      "name": "ink pattern",
+      "type": "lineart",
+      "enabled": true,
+      "opacity": 0.55,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "ink",
+        "sources": [
+          "pattern"
+        ],
+        "edges": "all",
+        "width_px": 1.8,
+        "pattern_width_px": 1.8,
+        "taper_px": 4.0,
+        "wobble": 0.08,
+        "breakup": 0.03,
+        "seed": 7
+      }
+    },
+    {
+      "id": "L11",
+      "name": "ink form",
+      "type": "lineart",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "ink",
+        "sources": [
+          "hard_edge",
+          "material_border",
+          "open_edge"
+        ],
+        "edges": "all",
+        "width_px": 2.4,
+        "pattern_width_px": 3.0,
+        "taper_px": 4.0,
+        "wobble": 0.05,
+        "breakup": 0.0,
+        "seed": 7
+      }
+    }
+  ],
+  "next_id": 12,
+  "look": {
+    "name": "anime_tuoi",
+    "palettes_src": {
+      "M_Wood": {
+        "base": "#a8a8a8",
+        "light": "#d8d8d8",
+        "shadow": "#6a6a6a",
+        "edge": "#eeeeee",
+        "cavity": "#404040",
+        "ink": "#262626",
+        "wear": "#909090"
+      },
+      "M_Roof": {
+        "base": "#a8a8a8",
+        "light": "#d8d8d8",
+        "shadow": "#6a6a6a",
+        "edge": "#eeeeee",
+        "cavity": "#404040",
+        "ink": "#262626",
+        "wear": "#909090"
+      }
+    },
+    "palettes_after": {
+      "M_Wood": {
+        "base": "#b0b0b0",
+        "light": "#edeae2",
+        "shadow": "#68657e",
+        "edge": "#fcfaf4",
+        "cavity": "#504f58",
+        "ink": "#2d2d32",
+        "wear": "#d3d1cc"
+      },
+      "M_Roof": {
+        "base": "#b0b0b0",
+        "light": "#edeae2",
+        "shadow": "#68657e",
+        "edge": "#fcfaf4",
+        "cavity": "#504f58",
+        "ink": "#2d2d32",
+        "wear": "#d3d1cc"
+      }
+    }
+  },
+  "applied": {
+    "M_Wood": {
+      "material": "wood",
+      "time": "2026-12-17T16:47:36+00:00"
+    },
+    "M_Roof": {
+      "material": "cloth",
+      "time": "2026-12-17T16:47:37+00:00"
+    }
+  }
+}

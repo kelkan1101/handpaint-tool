@@ -215,7 +215,10 @@ bash hp shader get P                     # current settings and help
 bash hp shader set P outline_width=3 shadow_strength=0.8 shadow_tint=#5a4a6e
 bash hp preview P --light game --size 768 --out /tmp/game.png
 bash hp export web P [--out DIR]         # .glb + albedo PNGs + .handpaint.json + hp_material.js
-bash hp export unity P [--out DIR] [--no-zip]
+bash hp unity link P --unity "D:/MyGame" --id market_stall   # once: this project -> that Unity project, that asset id
+bash hp export unity P --target market_stall                 # every later export: straight into Assets/, in place
+bash hp export unity P [--out DIR] [--no-zip]                # or a plain folder + zip, as before
+bash hp palette tint P --material M_Roof --color '#3d6fa8'   # recolour a whole material palette from one colour
 ```
 
 Settings: `shadow_tint`, `shadow_strength`, `exposure`, `ambient_tint`, `outline_color`, `outline_width` (pixels at 1080p), `outline_opacity`. `shader set` is undoable and blocked while the project is locked. MCP tools: `shader_get`, `shader_set`, `export_web`, `export_unity`. The editor has a "Shader game" tab with the same settings.
@@ -233,11 +236,27 @@ setupShadowLight(sun, asset.scene);   // renderer.shadowMap.enabled = true
 
 ### Unity (URP 17, Unity 6)
 
-1. Unzip `<name>_unity.zip` into the Unity project root so `Assets/HandPaint/` lands inside `Assets/`.
-2. On import, `HandPaintPostprocessor.cs` bakes smoothed normals into UV3 for the outline, creates `<name>_<set>.mat` with the `HandPaint/Painted` shader, remaps the FBX materials and makes `<name>.prefab`.
-3. Menu `Tools/HandPaint/Set Up All Assets` redoes this for every asset.
+**Export straight into a Unity project, again and again (recommended).**
 
-Shadow softness and distance come from the URP asset, not from the material. The Unity shader and script were not compiled here (no Unity in this environment).
+1. Link once: `hp unity link P --unity <Unity project folder> --id <asset id>` (or the "Xuất vào Unity" box in the editor's export tab). The folder must have `Assets/` and `ProjectSettings/ProjectVersion.txt`. The link is stored in the HandPaint project, so the target never depends on which project another editor tab opened last; the editor also refuses edits from a tab whose project is no longer the open one.
+2. Export: `hp export unity P --target <asset id>`. It writes `Assets/HandPaint/Assets/<id>/` (`<id>.fbx`, `<id>_<set>_albedo.png`, `<id>.handpaint.json`) plus the shader and editor script.
+3. Re-export as often as you like. Files keep their names, and their `.meta` files (so their GUIDs) are never touched; files whose content did not change are not written at all; the FBX is reused byte for byte while the mesh is the same. Changing a colour rewrites only the albedo PNG (and the manifest). The result lists `added`, `updated`, `unchanged`, `removed`.
+4. Everything is built and checked in `<Unity>/Temp/hp_<id>_*` first (PNG readable, FBX valid). If anything fails, the Unity project is left exactly as it was.
+5. The asset folder remembers which HandPaint project wrote it; another project gets `target_taken` unless `--force`.
+
+**In Unity**, `HandPaintPostprocessor.cs` sets up each asset when its manifest changes:
+- one material per source material, `<id>_<source>.mat`, whatever the light mode, so nothing is duplicated;
+- a value you changed by hand on that material in Unity is kept (the script remembers what it last wrote and only rewrites values you have not touched; the Console lists what it kept). `Tools/HandPaint/Reset Selected Materials To Export` hands them back to the export;
+- the prefab `<id>.prefab` is made once and never rebuilt, so scene objects and overrides stay;
+- a missing texture never blanks a material.
+
+**Colour check:** `Tools/HandPaint/View/Unlit (colour check)` shows every HandPaint material as the bare albedo (no light, shadow or outline), to tell texture import problems from shader problems. `Tools/HandPaint/View/Shaded (cel + outline)` turns the shader back on. `Tools/HandPaint/Check Colour Setup` reports colour space, sRGB, max size and compression of the albedo textures.
+
+**Old way (a folder and a zip):** `hp export unity P --out DIR` and unzip `<name>_unity.zip` into the Unity project root. Menu `Tools/HandPaint/Set Up All Assets` redoes the set-up for every asset.
+
+Note: projects exported before this version used material names per light mode; start in a Unity project without that old export.
+
+Shadow softness and distance come from the URP asset, not from the material. The Unity shader and script were not compiled here (no Unity in this environment); the export side was tested against a fake Unity project folder (`tests/test_unity_export.py`).
 
 ## Looks (ready-made art directions)
 

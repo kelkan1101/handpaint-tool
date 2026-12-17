@@ -1,0 +1,17 @@
+{
+ "schema_version": 1,
+ "patterns": {
+  "M_Wood": {
+   "type": "planks",
+   "row_h": 0.14,
+   "brick_len": 1.1,
+   "jitter": 0.6,
+   "seed": 1,
+   "warp": 0.0
+  },
+  "M_Roof": {
+   "type": "none"
+  }
+ },
+ "overrides": {}
+}

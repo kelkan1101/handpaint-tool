@@ -331,6 +331,8 @@ def cmd_palette(a):
     p, st = _stack(a)
     if a.palette_cmd == "set":
         st.set_palette(a.material, a.role, a.color)
+    elif a.palette_cmd == "tint":
+        st.tint_palette(a.material, a.color)
     return {"ok": True, "set": st.set, "palettes": st.data["palettes"]}
 
 
@@ -1536,10 +1538,29 @@ def cmd_export(a):
     from . import export
 
     p = Project.open(a.project)
-    out = Path(a.out).resolve() if a.out else p.root / "export" / a.target
     if a.target == "web":
+        out = Path(a.out).resolve() if a.out else p.root / "export" / a.target
         return export.export_web(p, out)
-    return export.export_unity(p, out, make_zip=not a.no_zip)
+    if a.unity or a.unity_target:
+        return export.export_unity(p, unity=a.unity, asset_id=a.id, target=a.unity_target, force=a.force)
+    out = Path(a.out).resolve() if a.out else p.root / "export" / a.target
+    return export.export_unity(p, out, make_zip=not a.no_zip, asset_id=a.id, force=a.force)
+
+
+def cmd_unity(a):
+    from . import export
+
+    p = Project.open(a.project)
+    if a.action == "link":
+        if not a.unity:
+            raise HPError("no_target", "give --unity <Unity project folder>")
+        return export.link_target(p, a.unity, a.id, force=a.force)
+    if a.action == "unlink":
+        if not a.id:
+            raise HPError("no_target", "give --id")
+        return export.unlink_target(p, a.id)
+    t = export.read_targets(p)
+    return {"ok": True, "project": str(p.root), "targets": [{"id": k, **v} for k, v in sorted(t.items())]}
 
 
 def cmd_serve(a):
@@ -1658,6 +1679,9 @@ def build_parser():
     x = ps.add_parser("get"); x.add_argument("project"); x.add_argument("--set")
     x = ps.add_parser("set"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--material", required=True); x.add_argument("--role", required=True); x.add_argument("--color", required=True)
+    x = ps.add_parser("tint", help="recolour a whole material palette from one new base colour")
+    x.add_argument("project"); x.add_argument("--set")
+    x.add_argument("--material", required=True); x.add_argument("--color", required=True)
     x = ps.add_parser("extract", help="pull a 7-role palette from a reference picture")
     x.add_argument("image"); x.add_argument("--crop", help="x0,y0,x1,y1 pixels to read")
     x.add_argument("--k", type=int, default=12, help="colours to group into (default 12)")
@@ -1802,7 +1826,17 @@ def build_parser():
     s = sub.add_parser("export", help="export for a game: web (glb + albedo + three.js material) or unity (FBX + URP shader + import script)")
     s.add_argument("target", choices=["web", "unity"]); s.add_argument("project"); s.add_argument("--out")
     s.add_argument("--no-zip", action="store_true", help="unity: do not write the zip")
+    s.add_argument("--unity", help="unity: write straight into this Unity project folder (updates in place)")
+    s.add_argument("--target", dest="unity_target", help="unity: a target linked with `hp unity link`")
+    s.add_argument("--id", help="unity: asset id, the folder under Assets/HandPaint/Assets (default: project name)")
+    s.add_argument("--force", action="store_true", help="unity: take over an asset folder another project wrote")
     s.set_defaults(fn=cmd_export)
+    s = sub.add_parser("unity", help="Unity targets: link a Unity project folder and an asset id to this project")
+    s.add_argument("action", choices=["link", "unlink", "targets"]); s.add_argument("project")
+    s.add_argument("--unity", help="the Unity project folder (the one with Assets and ProjectSettings)")
+    s.add_argument("--id", help="asset id, the folder under Assets/HandPaint/Assets (default: project name)")
+    s.add_argument("--force", action="store_true", help="relink an id, or take over a folder another project wrote")
+    s.set_defaults(fn=cmd_unity)
     s = sub.add_parser("shader", help="game shader settings: cast shadow tint, silhouette outline")
     ss = s.add_subparsers(dest="shader_cmd", required=True)
     x = ss.add_parser("get"); x.add_argument("project")

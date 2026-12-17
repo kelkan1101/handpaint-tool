@@ -2,6 +2,7 @@
 // Light and shade are painted into the albedo, so this shader shows the albedo as it is and adds only:
 //  - shadows cast by other objects, tinted (not black) and only on faces turned to the light,
 //  - an outline around the silhouette with the same pixel width at any distance (inverted hull).
+// Tools > HandPaint > View > Unlit shows the albedo only, to check colours before the shading.
 // The outline reads smoothed normals from UV channel 3, written by HandPaintPostprocessor on import.
 // Shadow softness is the URP asset's soft shadow setting, not a material property.
 // Cel mode (_CelOn = 1): the albedo is the flat paint (no form light) and this shader splits the main
@@ -62,6 +63,9 @@ Shader "HandPaint/Painted"
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        // colour check (Tools > HandPaint > View): 0 = normal shading and outline, 1 = the albedo as it is,
+        // no light, no shadow, no fog, no outline. A global, so one switch covers every HandPaint material.
+        float _HandPaintView;
         // same noise as hp_material.js (HP_NOISE_GLSL)
         float HpHash(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }
         float HpNoise(float3 x)
@@ -152,6 +156,7 @@ Shader "HandPaint/Painted"
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
                 half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
+                if (_HandPaintView > 0.5) return half4(albedo, 1.0);
 
             #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
                 // the clip-space position from the vertex stage, not SV_POSITION (pixel units here)
@@ -225,7 +230,7 @@ Shader "HandPaint/Painted"
                 float px = _OutlineWidth * _ScreenParams.y / 1080.0 * HpOutlineFactor(input.positionOS.xyz, _OutlineJitter, _OutlineJitterScale);
                 clip.xy += nc * px * 2.0 / _ScreenParams.xy * clip.w;
                 // nothing to draw: put the hull outside the screen
-                o.positionCS = (_OutlineWidth <= 0.001 || _OutlineOpacity <= 0.001) ? float4(2.0, 2.0, 2.0, 1.0) : clip;
+                o.positionCS = (_OutlineWidth <= 0.001 || _OutlineOpacity <= 0.001 || _HandPaintView > 0.5) ? float4(2.0, 2.0, 2.0, 1.0) : clip;
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }

@@ -106,6 +106,9 @@ TOOLS = [
     ("palette_set", "Set one palette colour.",
      _obj({"set": S_SET, "material": {"type": "string"}, "role": {"type": "string", "enum": ROLES},
            "color": {"type": "string"}, "preview": S_PREVIEW}, ["material", "role", "color"])),
+    ("palette_tint", "Recolour a whole material palette from one new base colour (shades follow).",
+     _obj({"set": S_SET, "material": {"type": "string"}, "color": {"type": "string"},
+           "preview": S_PREVIEW}, ["material", "color"])),
     ("lineart_generate", "Ink strokes from hard edges, material borders and open edges.",
      _obj({"set": S_SET, "angle": {"type": "number", "description": "degrees, default 30"},
            "preview": S_PREVIEW})),
@@ -225,9 +228,18 @@ TOOLS = [
     ("export_web", "Write <name>.glb, albedo PNGs, <name>.handpaint.json and hp_material.js for a three.js game. "
                    "Uses the locked texture if locked, else the current draft (state says which).",
      _obj({"out": {"type": "string", "description": "folder; default <project>/export/web"}})),
-    ("export_unity", "Write an Assets/HandPaint folder (FBX, albedo, URP shader, import script) and a zip for Unity. "
-                     "Uses the locked texture if locked, else the current draft.",
-     _obj({"out": {"type": "string", "description": "folder; default <project>/export/unity"}})),
+    ("export_unity", "Export for Unity (URP): FBX, albedo, shader and import script. Give target (an id linked with "
+                     "unity_link) or unity + id to write straight into a Unity project: it updates in place, keeps "
+                     "every file name and GUID, touches only changed files and changes nothing if it fails. "
+                     "Without them it writes a folder and zip. Uses the locked texture if locked, else the draft.",
+     _obj({"target": {"type": "string", "description": "asset id of a linked Unity target"},
+           "unity": {"type": "string", "description": "Unity project folder (with Assets and ProjectSettings)"},
+           "id": {"type": "string", "description": "asset id: folder under Assets/HandPaint/Assets"},
+           "force": {"type": "boolean", "description": "take over an asset folder another HandPaint project wrote"},
+           "out": {"type": "string", "description": "folder when not writing into Unity; default <project>/export/unity"}})),
+    ("unity_link", "Tie this project to a Unity project folder and an asset id, so exports go there by id.",
+     _obj({"unity": {"type": "string"}, "id": {"type": "string"}, "force": {"type": "boolean"}}, ["unity"])),
+    ("unity_targets", "The Unity targets linked to this project.", _obj({})),
     ("evaluate", "Compute the albedo texture (about 5 s at 1024).", _obj({"set": S_SET})),
     ("render_preview", "Picture of the mesh from one or more cameras, side by side.",
      _obj({"set": S_SET, "cameras": {"type": "array", "items": {"type": "string", "enum": CAMERAS}},
@@ -384,6 +396,8 @@ class Server:
         elif name == "palette_set":
             A = ["palette", "set", P, "--material", args["material"], "--role", args["role"],
                  "--color", args["color"]]; set_opt()
+        elif name == "palette_tint":
+            A = ["palette", "tint", P, "--material", args["material"], "--color", args["color"]]; set_opt()
         elif name == "lineart_generate":
             A = ["lineart", "generate", P]; set_opt(); opt("--angle", "angle")
         elif name == "lineart_list":
@@ -460,6 +474,16 @@ class Server:
             A = ["shader", "set", P] + [f"{k}={v}" for k, v in vals.items()]
         elif name in ("export_web", "export_unity"):
             A = ["export", name.split("_")[1], P]; opt("--out", "out")
+            if name == "export_unity":
+                opt("--target", "target"); opt("--unity", "unity"); opt("--id", "id")
+                if args.get("force"):
+                    A.append("--force")
+        elif name == "unity_link":
+            A = ["unity", "link", P]; opt("--unity", "unity"); opt("--id", "id")
+            if args.get("force"):
+                A.append("--force")
+        elif name == "unity_targets":
+            A = ["unity", "targets", P]
         elif name == "evaluate":
             A = ["evaluate", P]; set_opt()
         elif name == "render_preview":

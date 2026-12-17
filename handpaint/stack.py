@@ -323,6 +323,34 @@ class Stack:
         self.data["palettes"][material][role] = color.lower()
         self._save(f"palette {material}.{role}={color}", prev)
 
+    def tint_palette(self, material, color):
+        """Recolour a whole material palette from one new base colour: every role keeps its
+        lightness offset from the base and takes the new base's hue and saturation shift."""
+        import colorsys
+        self.p.require_draft()
+        self.ensure()
+        prev = copy.deepcopy(self.data)
+        if material not in self.data["palettes"]:
+            raise HPError("unknown_material", f"no material '{material}'", known=list(self.data["palettes"]))
+        new = parse_hex(color)
+        pal = self.data["palettes"][material]
+        ob = parse_hex(pal.get("base", color))
+        oh, ol, os_ = colorsys.rgb_to_hls(*ob)
+        nh, nl, ns = colorsys.rgb_to_hls(*new)
+        out = {}
+        for r in ROLES:
+            if r not in pal:
+                continue
+            h, l, s = colorsys.rgb_to_hls(*parse_hex(pal[r]))
+            h2 = (h + (nh - oh)) % 1.0
+            s2 = min(1.0, max(0.0, s * (ns / os_) if os_ > 1e-3 else ns))
+            l2 = min(1.0, max(0.0, l + (nl - ol)))
+            rgb = colorsys.hls_to_rgb(h2, l2, s2)
+            out[r] = "#" + "".join(f"{int(round(min(1, max(0, c)) * 255)):02x}" for c in rgb)
+        out["base"] = color.lower()
+        pal.update(out)
+        self._save(f"palette {material} tinted to {color}", prev)
+
     # -------------------------------------------------------------- history
     def _save(self, op, prev, extra=None):
         self.dir.mkdir(parents=True, exist_ok=True)

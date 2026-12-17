@@ -1,0 +1,11 @@
+{
+  "shadow_tint": "#7568ad",
+  "shadow_strength": 0.45,
+  "shadow_softness": 0.12,
+  "outline_width_px": 1.4,
+  "outline_opacity": 0.9,
+  "exposure": 1.0,
+  "ambient_tint": "#ffffff",
+  "outline_jitter": 0.55,
+  "outline_jitter_scale": 0.25
+}
