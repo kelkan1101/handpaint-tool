@@ -62,7 +62,7 @@ class McpTests(unittest.TestCase):
         names = {t["name"] for t in self.m.rpc("tools/list")["tools"]}
         for need in ("project_open", "layer_update", "evaluate", "look_apply", "region_update",
                      "export_web", "export_unity", "history_undo", "request_lock",
-                     "brush_list", "basecolor_import", "light_bake"):
+                     "brush_list", "basecolor_import", "light_bake", "pbr_import", "pbr_maps"):
             self.assertIn(need, names)
         self.assertFalse({"lock", "unlock", "material_lock", "project_lock"} & names,
                          "agents must not have a lock tool")

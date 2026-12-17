@@ -342,6 +342,48 @@ Five layer types for the last stage of a hand-painted texture. Add them with `hp
 Suggested order, bottom to top: ... cavity, `gradient_map`, edge_highlight, wear, `slope_blur`, brush_breakup,
 `stylize`, `thickness_glow`, lineart, `final_pass`.
 
+## PBR set to hand-painted layers
+
+A PBR texture set (albedo, AO, height, normal, roughness, metallic) is turned into albedo layers.
+Nothing ends up as a normal map: the maps only drive tone layers baked into the colour.
+
+```
+hp pbr import project.hpp --dir path/to/Rock_2K-PNG          # UV-mapped set made for this mesh
+hp pbr import project.hpp --dir ... --strength 0.8 --keep-base   # keep the tool's own colours, add only the light
+hp pbr maps project.hpp                                       # what was imported, and the derived sources
+```
+
+It adds layers named "PBR: ..." (cavity shadow from AO, edge light and groove shadow from height or normal,
+gloss spots from roughness, metal tint from metallic). Re-import replaces them, never stacks them.
+The web editor has a "Nhập bộ PBR..." button in the Layers panel. MCP tools: `pbr_import`, `pbr_maps`.
+
+## Asset library (alphas and texture sets)
+
+The tool ships 16 alpha stamps and 8 tiling texture sets, all made by `tools/make_assets.py` and released as CC0.
+Alphas work as brush tips by name; texture sets project onto any mesh, no UVs needed.
+
+```
+hp assets list [--kind alpha|texture]
+hp assets sheet --out library.png
+hp pbr import project.hpp --texture stone_bricks --tile 1.0 --material M_Wall --slot wall
+hp pbr import project.hpp --texture stone_cobble --tile 1.4 --material M_Floor --slot floor
+```
+
+`--texture` projects from three axes (triplanar) by default; `--tile` is the size of one tile in metres.
+Use `--material` and `--slot` to put a different texture on each material; each slot keeps its own layers.
+
+### Adding downloads
+
+Free CC0 sets from ambientCG (ambientcg.com) or Poly Haven (polyhaven.com) work well. Download the PNG zip, then:
+
+```
+hp assets add Rock023_2K-PNG.zip --kind texture --license CC0-1.0 --source ambientCG --url <page>
+hp assets add my_alpha.png --kind alpha --license CC0-1.0 --name crack_big
+```
+
+A licence is required and is kept in `credits.json` next to each item. Only pictures are taken from a zip;
+nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/assets` next to the tool).
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).

@@ -14,11 +14,11 @@ setup_log.txt
 demo_site/
 
 # Generated per-project files (rebuilt by hp evaluate / hp export)
-*.hpp/cache/
-*.hpp/export/
-*.hpp/history/
-*.hpp/locks/
-*.npy
+**/*.hpp/cache/
+**/*.hpp/export/
+**/*.hpp/history/
+**/*.hpp/locks/
+**/*.npy
 
 # Example renders, test outputs and exported test assets
 examples/*.png

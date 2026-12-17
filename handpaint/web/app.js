@@ -38,6 +38,19 @@ const LiveAPI = {
       'X-HP-Token': HP.token, 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Set': set || '' } });
     return r.json();
   },
+  async importPBR(files, opts) {
+    const batch = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    for (const f of files) {
+      const r = await fetch('api/pbr-file', { method: 'POST', body: f, headers: {
+        'X-HP-Token': HP.token, 'X-HP-Batch': batch, 'X-HP-Filename': encodeURIComponent(f.name) } });
+      const j = await r.json();
+      if (!j.ok) return j;
+    }
+    return this.post('api/pbr-import', { batch, ...opts });
+  },
+  pbrTexture(body) { return this.post('api/pbr-texture', body); },
+  async assets() { return this.post('api/run', { cmd: ['assets', 'list'], args: ['--kind', 'texture'] }); },
+  thumbSrc(name) { return `api/asset-thumb?name=${encodeURIComponent(name)}`; },
   tipSrc(name) { return `api/brush-tip?name=${encodeURIComponent(name)}`; },
   async importTip(file, name) {
     const r = await fetch('api/brush-tip', { method: 'POST', body: file, headers: {
@@ -56,7 +69,7 @@ const TYPE_VN = {
   fill: 'màu phẳng', base_palette: 'màu nền', region_fill: 'màu từng vùng', color_variation: 'biến thiên màu',
   form_light: 'sáng tối theo khối', contact_shadow: 'bóng tiếp xúc', cavity: 'khe tối', edge_highlight: 'cạnh sáng',
   wear: 'cũ mòn', brush_breakup: 'nét cọ', lineart: 'nét mực', paint: 'tô tay',
-  color_light: 'ánh sáng màu', image: 'ảnh',
+  color_light: 'ánh sáng màu', image: 'ảnh', tone: 'tông sáng tối',
   gradient_map: 'gradient map', thickness_glow: 'phát sáng chỗ mỏng', slope_blur: 'kéo bẩn', stylize: 'cách điệu nét cọ',
   final_pass: 'hoàn thiện cuối',
 };
@@ -260,7 +273,7 @@ function paramInput(key, val) {
   if (val === null && /_color$/.test(key)) return `<input data-k="${esc(key)}" data-t="nullstr" placeholder="tự động" value="">`;
   if (typeof val === 'string') {
     if (/^#[0-9a-fA-F]{6}$/.test(val)) return `<input type="color" data-k="${esc(key)}" data-t="str" value="${esc(val)}">`;
-    if (key === 'role') return `<select data-k="role" data-t="str">${ROLES.map((r) => `<option value="${r}" ${r === val ? 'selected' : ''}>${ROLE_VN[r]}</option>`).join('')}</select>`;
+    if (key === 'role' || key === 'tint_role') return `<select data-k="${esc(key)}" data-t="str">${ROLES.map((r) => `<option value="${r}" ${r === val ? 'selected' : ''}>${ROLE_VN[r]}</option>`).join('')}</select>`;
     return `<input data-k="${esc(key)}" data-t="str" value="${esc(val)}">`;
   }
   return `<textarea data-k="${esc(key)}" data-t="json">${esc(JSON.stringify(val))}</textarea>`;
@@ -376,6 +389,69 @@ function panelLayers(P) {
     } catch (e) { toast('Không gửi được ảnh: ' + e.message, true); } finally { setBusy(-1); }
   };
   P.append(imp);
+  const pbr = h(`<div class="row needs-draft" style="margin-top:8px">
+    <button class="imp">Nhập bộ PBR…</button><input type="file" accept="image/*" multiple hidden>
+    <label class="small">Độ mạnh <input type="number" class="str" min="0" max="2" step="0.1" value="1" style="width:4em"></label>
+    <label class="small"><input type="checkbox" class="kb"> Giữ màu của tool</label>
+    <span class="muted small">Chọn cùng lúc albedo, AO, height, normal, roughness, metallic. Tool đoán map theo tên file
+    và đổi chúng thành các lớp vẽ tay (bóng khe, sáng mép, mặt sáng tối, điểm bóng). Map chỉ dùng để vẽ, game không cần.</span></div>`);
+  const pIn = pbr.querySelector('input[type=file]');
+  pbr.querySelector('.imp').onclick = () => {
+    if (!API.importPBR) return toast('Bản xem thử không nhập được ảnh.', true);
+    pIn.click();
+  };
+  pIn.onchange = async () => {
+    const files = [...pIn.files]; pIn.value = '';
+    if (!files.length) return;
+    setBusy(1);
+    try {
+      const r = await API.importPBR(files, { set: S.set, strength: Number(pbr.querySelector('.str').value) || 1,
+        keep_base: pbr.querySelector('.kb').checked });
+      if (!r.ok) return toast(errText(r), true);
+      if (r.rev) S.rev = r.rev;
+      await refreshData(); await loadTextures();
+      const n = r.result?.layers?.length || 0;
+      toast(`Đã đổi bộ PBR thành ${n} lớp vẽ tay` + (r.result?.note ? `: ${r.result.note}` : '.'));
+    } catch (e) { toast('Không gửi được bộ PBR: ' + e.message, true); } finally { setBusy(-1); }
+  };
+  P.append(pbr);
+  // tiling texture sets from the asset library, wrapped around the mesh (triplanar)
+  const lib = h(`<div class="needs-draft" style="margin-top:10px"><h4>Thư viện texture</h4>
+    <div class="texgrid muted small">Đang tải…</div>
+    <div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px">
+      <label class="small">Mỗi lần lặp <input type="number" class="tile" min="0.05" step="0.05" value="1" style="width:4.5em"> m</label>
+      <label class="small">Chỉ trên vật liệu <select class="mat"><option value="">cả mesh</option>${Object.keys(S.palettes).map((m) => `<option>${esc(m)}</option>`).join('')}</select></label>
+      <label class="small"><input type="checkbox" class="kb2"> Giữ màu của tool</label>
+    </div>
+    <p class="muted small">Bấm một ô để quấn texture quanh khối theo 3 trục rồi đổi thành lớp vẽ tay. Chọn vật liệu để dùng nhiều texture trên một mesh.</p></div>`);
+  P.append(lib);
+  if (!API.pbrTexture) { lib.querySelector('.texgrid').textContent = 'Bản xem thử không có thư viện.'; return; }
+  API.assets().then((r) => {
+    const grid = lib.querySelector('.texgrid');
+    const rows = r.textures || r.result?.textures || [];
+    if (!rows.length) { grid.textContent = 'Thư viện chưa có texture.'; return; }
+    grid.textContent = '';
+    grid.style.cssText = 'display:grid;grid-template-columns:repeat(auto-fill,minmax(72px,1fr));gap:6px';
+    for (const t of rows) {
+      const b = h(`<button class="tex" title="${esc((t.description || t.name) + ' · ' + (t.license || ''))}" style="padding:2px;text-align:center">
+        <img src="${API.thumbSrc(t.name)}" style="width:100%;aspect-ratio:1;object-fit:cover;display:block" alt="">
+        <span class="small">${esc(t.label || t.name)}</span></button>`);
+      b.onclick = async () => {
+        const mat = lib.querySelector('.mat').value;
+        setBusy(1);
+        try {
+          const res = await API.pbrTexture({ texture: t.name, set: S.set, tile: Number(lib.querySelector('.tile').value) || 1,
+            material: mat || undefined, slot: mat ? t.name.replace(/[^a-z0-9_-]/g, '').slice(0, 32) : undefined,
+            keep_base: lib.querySelector('.kb2').checked });
+          if (!res.ok) return toast(errText(res), true);
+          if (res.rev) S.rev = res.rev;
+          await refreshData(); await loadTextures();
+          toast(`Đã dùng ${t.label || t.name}: ${res.result?.layers?.length || 0} lớp vẽ tay.`);
+        } catch (e) { toast('Không dùng được texture: ' + e.message, true); } finally { setBusy(-1); }
+      };
+      grid.append(b);
+    }
+  }).catch(() => { lib.querySelector('.texgrid').textContent = 'Không tải được thư viện.'; });
 }
 
 function panelColors(P) {

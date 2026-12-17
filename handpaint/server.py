@@ -51,10 +51,26 @@ READ_CMDS = {
 }
 # export: writes only into the project's own export folder; the page passes no arguments
 EXPORT_CMDS = {("export", "web"), ("export", "unity")}
-NO_PROJECT = {("material", "list"), ("material", "show"), ("look", "list"), ("look", "show")}
+NO_PROJECT = {("material", "list"), ("material", "show"), ("look", "list"), ("look", "show"), ("assets", "list")}
 # how many leading words are the command (the rest of `cmd` are positionals before the project)
 CMD_WORDS = {"layer": 2, "palette": 2, "material": 2, "region": 2, "lineart": 2, "pattern": 2,
-             "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2}
+             "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2, "pbr": 2, "assets": 2}
+
+
+_THUMBS: dict = {}
+
+
+def _thumb(f: Path, size=128) -> bytes:
+    import io
+    from PIL import Image
+    key = (str(f), f.stat().st_mtime_ns)
+    if key not in _THUMBS:
+        im = Image.open(f).convert("RGB")
+        im.thumbnail((size, size))
+        b = io.BytesIO()
+        im.save(b, "PNG")
+        _THUMBS[key] = b.getvalue()
+    return _THUMBS[key]
 
 
 class Busy:
@@ -412,6 +428,72 @@ class App:
             pass
         return out
 
+    def pbr_texture(self, body: dict) -> dict:
+        """Wrap a tiling texture set from the asset library around the mesh and paint it in."""
+        self.require()
+        from .assets import NAME_RE
+        name = str(body.get("texture") or "")
+        if not NAME_RE.match(name):
+            raise HPError("bad_request", "pick a texture from the library")
+        argv = ["pbr", "import", str(self.root), "--texture", name]
+        if body.get("set"):
+            argv += ["--set", str(body["set"])]
+        for k, flag in (("tile", "--tile"), ("strength", "--strength")):
+            if body.get(k) is not None:
+                argv += [flag, str(float(body[k]))]
+        if body.get("material"):
+            argv += ["--material", str(body["material"])[:200]]
+        if body.get("slot"):
+            argv += ["--slot", str(body["slot"])[:32]]
+        if body.get("keep_base"):
+            argv.append("--keep-base")
+        with Busy.lock:
+            t0 = time.time()
+            res = run_hp(argv)
+            out = {"result": res, "ok": bool(res.get("ok")), "seconds": round(time.time() - t0, 2)}
+            out["rev"] = self.rev()
+            self.last_ui_rev = out["rev"]
+        return out
+
+    def save_pbr_file(self, batch: str, filename: str, data: bytes) -> dict:
+        """One map of a PBR set; kept under cache/_upload_pbr/<batch>/ until pbr_import runs."""
+        self.require()
+        name = Path(filename or "").name
+        ext = Path(name).suffix.lower()
+        if ext not in IMAGE_EXT:
+            raise HPError("bad_image_format", f"'{name}' is not a picture the editor takes (png, jpg, tga, bmp, webp, tif)")
+        d = self.root / "cache" / "_upload_pbr" / _safe_name(batch, "x")
+        d.mkdir(parents=True, exist_ok=True)
+        (d / (_safe_name(Path(name).stem, "map") + ext)).write_bytes(data)
+        return {"ok": True}
+
+    def pbr_import(self, body: dict) -> dict:
+        self.require()
+        import shutil
+        d = self.root / "cache" / "_upload_pbr" / _safe_name(str(body.get("batch") or ""), "x")
+        if not d.is_dir():
+            raise HPError("bad_request", "upload the maps first")
+        argv = ["pbr", "import", str(self.root), "--dir", str(d)]
+        if body.get("set"):
+            argv += ["--set", str(body["set"])]
+        if body.get("strength") is not None:
+            argv += ["--strength", str(float(body["strength"]))]
+        if body.get("normal_format") in ("gl", "dx"):
+            argv += ["--normal-format", body["normal_format"]]
+        for k in ("keep_base", "keep_pattern_ink", "flip_v"):
+            if body.get(k):
+                argv.append("--" + k.replace("_", "-"))
+        with Busy.lock:
+            t0 = time.time()
+            try:
+                res = run_hp(argv)
+            finally:
+                shutil.rmtree(d, ignore_errors=True)
+            out = {"result": res, "ok": bool(res.get("ok")), "seconds": round(time.time() - t0, 2)}
+            out["rev"] = self.rev()
+            self.last_ui_rev = out["rev"]
+        return out
+
     def lock(self, name: str, note: str) -> dict:
         self.require()
         from .lock import lock
@@ -471,6 +553,9 @@ def make_handler(app: App):
                 ctype = "text/javascript; charset=utf-8"
             self._send(200, f.read_bytes(), ctype, cache=cache)
 
+        def _png_bytes(self, data: bytes):
+            self._send(200, data, "image/png", cache=True)
+
         def _err(self, e: Exception, code=400):
             if isinstance(e, HPError):
                 self._json(e.as_dict(), code)
@@ -510,6 +595,19 @@ def make_handler(app: App):
                     if f is None:
                         return self._json({"ok": False, "error": "unknown_tip"}, 404)
                     return self._file(f)
+                if path == "/api/asset-thumb":
+                    from . import assets as _assets
+                    from .pbr import scan_dir
+                    name = (parse_qs(u.query).get("name") or [""])[0]
+                    if not _assets.NAME_RE.match(name or ""):
+                        return self._json({"ok": False, "error": "unknown_texture"}, 404)
+                    try:
+                        f = scan_dir(_assets.texture_dir(name)).get("albedo")
+                    except HPError:
+                        f = None
+                    if f is None:
+                        return self._json({"ok": False, "error": "unknown_texture"}, 404)
+                    return self._png_bytes(_thumb(f))
                 if path == "/api/info" and app.p is None:
                     return self._json({"ok": True, "empty": True, "mode": "live", "workspace": str(app.workspace)})
                 if path == "/api/rev" and app.p is None:
@@ -559,6 +657,13 @@ def make_handler(app: App):
                     return self._json(app.import_basecolor(unquote(self.headers.get("X-HP-Filename", "")),
                                                            self.rfile.read(n), self.headers.get("X-HP-Set") or None,
                                                            unquote(self.headers.get("X-HP-Material", ""))))
+                if u.path == "/api/pbr-file":
+                    if n > 80_000_000:
+                        raise HPError("too_large", "a picture can be up to 80 MB")
+                    from urllib.parse import unquote
+                    return self._json(app.save_pbr_file(self.headers.get("X-HP-Batch", ""),
+                                                        unquote(self.headers.get("X-HP-Filename", "")),
+                                                        self.rfile.read(n)))
                 if u.path == "/api/brush-tip":
                     if n > 30_000_000:
                         raise HPError("too_large", "a picture can be up to 30 MB")
@@ -574,6 +679,10 @@ def make_handler(app: App):
                     return self._json(app.open(str(body.get("project", ""))))
                 if u.path == "/api/run":
                     return self._json(app.run(body.get("cmd") or [], body.get("args") or [], body.get("set")))
+                if u.path == "/api/pbr-import":
+                    return self._json(app.pbr_import(body))
+                if u.path == "/api/pbr-texture":
+                    return self._json(app.pbr_texture(body))
                 if u.path == "/api/lock":
                     return self._json(app.lock(str(body.get("name", "")), str(body.get("note", ""))[:300]))
                 if u.path == "/api/unlock":

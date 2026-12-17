@@ -83,6 +83,11 @@ LAYER_TYPES = {
     # a picture over the UVs: kind "color" paints it as it is (base colour import); kind "light"
     # multiplies the layers below by twice its value (a frozen color_light); kind "rgba" uses its alpha
     "image": {"file": "", "kind": "color"},
+    # light or shadow painted into the colours below from a map, in flat steps (PBR conversion):
+    # source is a map name (pbr_occlusion, pbr_lit, pbr_ridge, ao, curvature...) or a mask spec;
+    # amount > 0 lightens, < 0 darkens; tint pulls toward the palette role tint_role
+    "tone": {"source": "pbr_occlusion", "levels": [0.0, 1.0], "gamma": 1.0, "steps": 0, "amount": -0.3,
+             "tint_role": "shadow", "tint": 0.4},
     # --- finishing layers (handpaint/finish.py)
     # colour from value: the brightness of the layers below (or a bake) picks a colour from the stops,
     # mixed in OKLab. stops null = each material's own palette (khe, tối, nền, sáng, cạnh).
@@ -207,6 +212,9 @@ class Stack:
         role = layer["params"].get("role")
         if role is not None and role not in ROLES:
             raise HPError("unknown_role", f"unknown palette role '{role}'", known=ROLES)
+        trole = layer["params"].get("tint_role") if layer["type"] == "tone" else None
+        if trole is not None and trole not in ROLES:
+            raise HPError("unknown_role", f"unknown palette role '{trole}'", known=ROLES)
         for mname, over in (layer.get("material_params") or {}).items():
             if mname not in self.materials():
                 raise HPError("unknown_material", f"material_params names unknown material '{mname}'",

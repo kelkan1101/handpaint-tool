@@ -169,6 +169,41 @@ TOOLS = [
            "material": {"type": "string", "description": "only on these materials, comma separated"},
            "opacity": {"type": "number"}, "flip_v": {"type": "boolean", "description": "flip top to bottom"},
            "preview": S_PREVIEW}, ["image"])),
+    ("pbr_import", "Turn a PBR texture set (albedo, AO, height, normal, roughness, metallic) into hand-painted "
+                   "layers: the albedo becomes a base colour image layer, and the other maps become 'tone' layers "
+                   "(cavity shadow from AO, edge highlights and grooves from height or normal, light and dark "
+                   "facets from the normal, darker metal, small shine spots). Everything ends up in the albedo; "
+                   "the game shader never uses the maps. Give a folder (roles guessed from file names) or each map. "
+                   "Re-importing replaces the earlier 'PBR:' layers. Undo takes it back.",
+     _obj({"dir": {"type": "string", "description": "folder with the maps on this computer"},
+           "albedo": {"type": "string"}, "ao": {"type": "string"}, "height": {"type": "string"},
+           "normal": {"type": "string"}, "roughness": {"type": "string"}, "metallic": {"type": "string"},
+           "normal_format": {"type": "string", "enum": ["gl", "dx"], "description": "default: guessed, else gl"},
+           "flip_v": {"type": "boolean"}, "strength": {"type": "number", "description": "0..2, default 1"},
+           "material": {"type": "string", "description": "only on these materials, comma separated"},
+           "keep_base": {"type": "boolean", "description": "skip the albedo layer, keep the tool's own colours"},
+           "keep_pattern_ink": {"type": "boolean", "description": "keep the tool's stone joint ink when an albedo is imported"},
+           "no_layers": {"type": "boolean", "description": "only store the maps (for masks named pbr_*)"},
+           "texture": {"type": "string", "description": "a tiling set from the asset library (assets_list); "
+                                                        "wrapped around the mesh on 3 axes"},
+           "projection": {"type": "string", "enum": ["uv", "triplanar"]},
+           "tile": {"type": "number", "description": "triplanar: metres one repeat covers (default 1)"},
+           "slot": {"type": "string", "description": "keep this set apart (e.g. stone, metal) so several can "
+                                                     "sit on one mesh, usually with material"},
+           "only": {"type": "string", "description": "only these maps, comma separated (e.g. albedo)"},
+           "set": S_SET, "preview": S_PREVIEW})),
+    ("assets_list", "The asset library: brush alphas (usable as brush tips by name) and tiling PBR texture sets "
+                    "(usable with pbr_import texture), each with its source and licence.",
+     _obj({"kind": {"type": "string", "enum": ["alpha", "texture"]}})),
+    ("assets_add", "Add a downloaded alpha picture or PBR texture set (a folder, zip or picture on this computer) "
+                   "to the library. Only pictures are copied, re-saved as PNG. The licence is required and kept.",
+     _obj({"path": {"type": "string"}, "kind": {"type": "string", "enum": ["alpha", "texture"]},
+           "license": {"type": "string", "description": "e.g. CC0-1.0"}, "name": {"type": "string"},
+           "label": {"type": "string"}, "source": {"type": "string"}, "url": {"type": "string"},
+           "author": {"type": "string"}, "force": {"type": "boolean"}}, ["path", "kind", "license"])),
+    ("pbr_maps", "List the PBR maps stored in the project and the derived mask sources (pbr_occlusion, "
+                 "pbr_ridge, pbr_groove, pbr_lit, pbr_shade, pbr_shine...; with a slot they end in @slot).",
+     _obj({"set": S_SET, "slot": {"type": "string"}})),
     ("light_bake", "Freeze a color_light layer (a coloured light painted in steps, with an optional hand-drawn line "
                    "on the light/shadow boundary) into image layers. The color_light layer is switched off, not removed. "
                    "Add one with layer_add type color_light; params azimuth, elevation (degrees, Z up), light_color, "
@@ -303,6 +338,16 @@ class Server:
                 else:
                     res["preview_error"] = pr
             return res, img
+        if name in ("assets_list", "assets_add"):
+            if name == "assets_list":
+                A = ["assets", "list"]; opt("--kind", "kind")
+            else:
+                A = ["assets", "add", args["path"], "--kind", args["kind"], "--license", args["license"]]
+                for k in ("name", "label", "source", "url", "author"):
+                    opt("--" + k, k)
+                if args.get("force"):
+                    A.append("--force")
+            return self.hp(A), None
         P = self.proj(args)
         if name == "project_status":
             A = ["status", P]
@@ -385,6 +430,20 @@ class Server:
             opt("--material", "material"); opt("--opacity", "opacity")
             if args.get("flip_v"):
                 A.append("--flip-v")
+        elif name == "pbr_import":
+            A = ["pbr", "import", P]; set_opt()
+            for k in ("dir", "albedo", "ao", "height", "normal", "roughness", "metallic", "strength", "material",
+                      "texture", "projection", "tile", "slot", "only"):
+                opt("--" + k, k)
+            opt("--normal-format", "normal_format"); opt("--index", "index")
+            for k in ("flip_v", "keep_base", "keep_pattern_ink", "no_layers"):
+                if args.get(k):
+                    A.append("--" + k.replace("_", "-"))
+            if not any(args.get(k) for k in ("dir", "albedo", "ao", "height", "normal", "roughness", "metallic",
+                                              "texture")):
+                raise ToolError("give texture, dir or at least one map")
+        elif name == "pbr_maps":
+            A = ["pbr", "maps", P]; set_opt(); opt("--slot", "slot")
         elif name == "light_bake":
             A = ["light", "bake", P, args["layer_id"]]; set_opt()
         elif name == "style_get":

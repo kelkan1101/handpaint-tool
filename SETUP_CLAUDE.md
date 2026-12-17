@@ -120,7 +120,7 @@ Thứ tự thường dùng qua MCP:
 
 1. `project_create` với `mesh_path` (lowpoly đã cắt UV), `high_mesh` nếu có, `ready: true`. Tool này mở luôn project cho các lệnh sau.
 2. `render_preview` để xem; `material_apply` (stone, brick, wood, roof_tile, cloth, metal, foliage) hoặc `palette_extract` từ ảnh mẫu.
-3. Chỉnh: `palette_set`, `pattern_set`, `style_set`, `layer_update`, `region_update`, `lineart_edit`, `paint_strokes` (có `brush`, `tip`, và `carve_layer` để khoét alpha một layer; `brush_list` để xem cọ). Có ảnh base color sẵn thì dùng `basecolor_import`. Ánh sáng màu: thêm layer `color_light`, chỉnh xong gọi `light_bake`. Các tool sửa nhận `preview: true` để trả kèm ảnh 384 px.
+3. Chỉnh: `palette_set`, `pattern_set`, `style_set`, `layer_update`, `region_update`, `lineart_edit`, `paint_strokes` (có `brush`, `tip`, và `carve_layer` để khoét alpha một layer; `brush_list` để xem cọ). Có ảnh base color sẵn thì dùng `basecolor_import`. Ánh sáng màu: thêm layer `color_light`, chỉnh xong gọi `light_bake`. Có bộ PBR (AO, height, normal, roughness, metallic) thì dùng `pbr_import` để đổi thành các lớp vẽ tay. Thư viện có sẵn: `assets_list` (alpha dùng làm đầu cọ theo tên, texture lặp chiếu lên mesh bằng `pbr_import` với `texture`, `tile`, `material`, `slot`). Thêm bộ CC0 tải về bằng `assets_add`, luôn kèm giấy phép. Các tool sửa nhận `preview: true` để trả kèm ảnh 384 px.
 4. `shader_set` cho viền và bóng trong game, rồi `export_web` hoặc `export_unity`.
 5. Khi xong, gọi `request_lock`. **Chỉ người dùng mới chốt material**, bằng nút Chốt trong trình sửa hoặc `hp.cmd lock` khi gõ đúng tên project. MCP không có tool chốt.
 

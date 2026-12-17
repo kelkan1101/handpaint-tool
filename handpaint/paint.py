@@ -49,6 +49,11 @@ def tip_dirs(project_root=None):
     if project_root is not None:
         out.append(Path(project_root) / "brushes" / "tips")
     out.append(BRUSH_DIR / "tips")
+    try:  # the asset library's alphas work as brush tips too (a tip of the same name above wins)
+        from .assets import alpha_dirs
+        out.extend(reversed(alpha_dirs()))
+    except Exception:  # noqa: BLE001
+        pass
     return out
 
 

@@ -96,11 +96,53 @@ def mask_value(m, bakes: Bakes, materials):
             v = {"multiply": v * w, "add": v + w, "subtract": v - w,
                  "max": np.maximum(v, w), "min": np.minimum(v, w)}[m["op"]]
         v = np.clip(v, 0, 1)
+        if "levels" in m:
+            lo, hi = m["levels"]
+            v = levels(v, lo, hi, m.get("gamma", 1.0))
     else:
         v = np.full((bakes.size, bakes.size), float(m["value"]), np.float32)
     if m.get("invert"):
         v = 1 - v
+    if m.get("steps"):
+        q = int(m["steps"])
+        v = np.round(v * q) / q
     return v.astype(np.float32)
+
+
+def _bake_scalar(bakes, name):
+    try:
+        return bakes.scalar(name)
+    except (KeyError, FileNotFoundError) as e:
+        raise HPError("missing_map", f"map '{name}' is not available: {e}")
+
+
+def tone_layer(p, bakes, materials, below, role, H, W):
+    """Paint light or shadow into the colours below from a map (usually a PBR map), in flat steps.
+    amount > 0 lightens toward white, < 0 darkens; tint pulls the result toward a palette role,
+    so shadows go cool/brown and lights go warm the way they are painted by hand."""
+    src = p.get("source")
+    if isinstance(src, dict):
+        v = mask_value(src, bakes, materials)
+    else:
+        v = _bake_scalar(bakes, str(src))
+    lo, hi = p.get("levels") or [0.0, 1.0]
+    v = levels(np.asarray(v, np.float32), lo, hi, p.get("gamma", 1.0))
+    if p.get("steps"):
+        q = int(p["steps"])
+        v = np.round(v * q) / q
+    amt = float(p.get("amount", 0.0))
+    if amt >= 0:
+        target = below + (1 - below) * amt
+    else:
+        target = below * (1 + amt)
+    t = float(p.get("tint", 0.0))
+    if t > 0:
+        lum = lambda c: (c * np.array([0.299, 0.587, 0.114], np.float32)).sum(-1, keepdims=True)
+        rc = role(p.get("tint_role") or ("shadow" if amt < 0 else "light"))
+        tinted = rc * (lum(target) / np.maximum(lum(rc), 1e-3))
+        target = target + (np.clip(tinted, 0, 1) - target) * t
+    rgb = below + (np.clip(target, 0, 1) - below) * v[..., None]
+    return rgb.astype(np.float32), np.ones((H, W), np.float32)
 
 
 # ------------------------------------------------------------------ generators
@@ -395,6 +437,9 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
 
     if t == "color_light":
         return color_light(p, bakes, below, role, ctx, H, W)
+
+    if t == "tone":
+        return tone_layer(p, bakes, materials, below, role, H, W)
 
     if t == "image":
         img = load_layer_image(p.get("file", ""), (ctx or {}).get("set_dir"), H, W)

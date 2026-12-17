@@ -104,6 +104,20 @@ class ServerTests(unittest.TestCase):
         with self.assertRaises(urllib.error.HTTPError):
             urllib.request.urlopen(self.base + "/api/brush-tip?name=../x", timeout=10)
 
+    def test_pbr_upload_and_import(self):
+        from test_pbr import make_set
+        d = make_set(self.tmp / "srv_maps", 128)
+        batch = "t1"
+        for f in sorted(d.iterdir()):
+            req = urllib.request.Request(self.base + "/api/pbr-file", data=f.read_bytes(),
+                                         headers={"X-HP-Token": self.token, "X-HP-Batch": batch,
+                                                  "X-HP-Filename": f.name})
+            self.assertTrue(json.loads(urllib.request.urlopen(req, timeout=60).read()).get("ok"))
+        r = self.post("/api/pbr-import", {"batch": batch, "strength": 0.8}, self.token)
+        self.assertTrue(r.get("ok"), r)
+        self.assertGreaterEqual(len(r["result"]["layers"]), 5)
+        self.assertFalse((self.P / "cache" / "_upload_pbr" / batch).exists())
+
     def test_editor_refuses_other_commands(self):
         r = self.post("/api/run", {"cmd": ["lock"], "args": []}, self.token)
         self.assertFalse(r.get("ok"), r)

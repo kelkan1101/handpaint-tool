@@ -567,6 +567,185 @@ def cmd_basecolor_import(a):
     return out
 
 
+def _pbr_files(a):
+    from .pbr import ROLES, scan_dir
+
+    files = {}
+    if a.dir:
+        d = Path(a.dir)
+        if not d.is_dir():
+            raise HPError("no_file", f"{d} is not a folder")
+        files.update(scan_dir(d))
+    for r in ROLES:
+        v = getattr(a, r, None)
+        if v:
+            files[r] = Path(v)
+    return files
+
+
+def cmd_pbr_import(a):
+    """Turn a PBR texture set made for this mesh's UVs into hand-painted layers: the albedo as the base
+    colour, and AO, normal/height, roughness and metallic as tone layers that paint shadow, light, edge
+    highlights and shine into the albedo in flat steps. The maps never reach the game shader."""
+    import numpy as np
+
+    from . import pbr
+    from .stack import Stack
+
+    p = Project.open(a.project)
+    p.require_draft()
+    set_name = p.resolve_set(a.set)
+    st = Stack(p, set_name)
+    st.ensure()
+    files = {}
+    texture = getattr(a, "texture", None)
+    if texture:
+        from . import assets
+        files.update(assets.texture_files(texture))
+    files.update(_pbr_files(a))
+    only = [r.strip() for r in (getattr(a, "only", None) or "").split(",") if r.strip()]
+    if only:
+        bad = [r for r in only if r not in pbr.ROLES]
+        if bad:
+            raise HPError("unknown_pbr_map", f"unknown map(s) {bad}", known=list(pbr.ROLES))
+        files = {k: v for k, v in files.items() if k in only}
+    if not files:
+        raise HPError("no_pbr_maps", "give --texture, --dir with the maps or at least one of --albedo --ao "
+                      "--height --normal --roughness --metallic (names like *_AO.png, *_Normal.png are found by --dir)")
+    slot = pbr.check_slot(getattr(a, "slot", None))
+    size = p.data["bakes"].get(set_name, {}).get("size", p.data["texture_size"])
+    set_dir = p.root / "sets" / set_name
+    projection = getattr(a, "projection", None) or ("triplanar" if texture else "uv")
+    sampler, info = None, {"mode": "uv"}
+    if projection == "triplanar":
+        from .maps import Bakes
+        bk = Bakes(p.root / "bakes" / set_name, p.data["mesh"]["materials"])
+        if not bk.has("position") or not bk.has("normal_os"):
+            raise HPError("missing_map", "triplanar needs the position and normal_os bakes; run hp bake first")
+        bmin = np.array(p.data["mesh"]["bbox_min"], np.float32)
+        bsize = np.array(p.data["mesh"].get("bbox_size") or p.data["mesh"]["size"], np.float32)
+        pos_m = bk.raw("position")[..., :3] * bsize + bmin
+        tile = float(getattr(a, "tile", None) or 1.0)
+        if tile <= 0:
+            raise HPError("bad_value", "--tile is a length in metres above 0")
+        sampler = pbr.triplanar_sampler(pos_m, bk.normal(), tile)
+        info = {"mode": "triplanar", "tile_m": tile, "texture": texture}
+        if pos_m.shape[0] != size:
+            size = pos_m.shape[0]
+    res = pbr.import_maps(set_dir, files, size, flip_v=a.flip_v, normal_format=a.normal_format, slot=slot,
+                          sampler=sampler, info=info)
+    have = set(pbr.read_manifest(set_dir, slot)["maps"])
+    out = {"ok": True, "set": set_name, "maps": {r: str(Path(f).name) for r, f in files.items()},
+           "stored": res["maps"], "normal_format": res["normal_format"], "notes": res["notes"],
+           "projection": info, "slot": slot}
+    if a.no_layers:
+        out["layers"] = []
+        return out
+    mask = None
+    if a.material:
+        mats = [m.strip() for m in a.material.split(",") if m.strip()]
+        mask = {"material": mats if len(mats) > 1 else mats[0]}
+    specs = []
+    if "albedo" in have and not a.keep_base:
+        d = _images_dir(p, set_name)
+        name = _next_image_name(d, "pbr_albedo")
+        import shutil
+        shutil.copyfile(pbr.pbr_dir(set_dir, slot) / "albedo.png", d / name)
+        specs.append({"ltype": "image", "name": f"{pbr.layer_prefix(slot)} màu nền (albedo)",
+                      "params": {"file": f"images/{name}", "kind": "color"}, "opacity": 1.0, "mask": mask})
+    for spec in pbr.recipe(have, a.strength, slot):
+        spec["mask"] = mask
+        specs.append(spec)
+    # one undo step: drop the layers of an earlier import, then add the new ones above the palette layers
+    import copy
+    prev = copy.deepcopy(st.data)
+    layers = st.data["layers"]
+    old = [l["id"] for l in layers if str(l.get("name", "")).startswith(pbr.layer_prefix(slot))]
+    st.data["layers"] = [l for l in layers if l["id"] not in old]
+    layers = st.data["layers"]
+    if a.index is not None:
+        index = a.index
+    else:
+        idx = [i for i, l in enumerate(layers) if l["type"] in ("fill", "base_palette", "region_fill", "color_variation")
+               or (l["type"] == "image" and l.get("params", {}).get("kind") == "color")]
+        index = (max(idx) + 1) if idx else 0
+    made = [st._new_layer(index=index + k, **spec) for k, spec in enumerate(specs)]
+    # the albedo brings its own stone joints: switch off the tool's own pattern ink so lines don't double
+    switched = []
+    if "albedo" in have and not a.keep_base and not a.keep_pattern_ink and mask is None and not slot:
+        for l in st.data["layers"]:
+            if l["type"] == "lineart" and l.get("enabled", True) and \
+                    set(l["params"].get("sources") or []) == {"pattern"}:
+                l["enabled"] = False
+                switched.append(l["id"])
+    # with a material: the albedo brings its own joints there, so that material's own pattern goes off
+    pattern_off = []
+    if "albedo" in have and not a.keep_base and not a.keep_pattern_ink and mask is not None:
+        try:
+            from .lineart import LineArt
+            la = LineArt(p, set_name)
+            if la.regions is not None:
+                mats = mask["material"] if isinstance(mask["material"], list) else [mask["material"]]
+                todo = [m for m in mats if (la.regions["patterns"].get(m) or {}).get("type", "none") != "none"]
+                if todo:
+                    before = _texts(p, [f"sets/{set_name}/regions.json"])
+                    for m in todo:
+                        la.set_pattern(m, "none", {})
+                    _record(p, set_name, f"pattern {','.join(todo)}=none (pbr albedo)", texts=before)
+                    pattern_off = todo
+        except HPError:
+            pass
+    st._save(f"pbr import ({', '.join(sorted(have))})", prev)
+    final, _ = _evaluate(p, st)
+    out.update({"layers": [_layer_view(l) for l in made], "replaced": old, "index": index, "albedo": str(final),
+                "switched_off": switched, "pattern_off": pattern_off})
+    if pattern_off:
+        out["note"] = (f"the tool's own stone pattern on {', '.join(pattern_off)} was set to none (the albedo has "
+                       "its own joints); undo twice to bring it back, or hp pattern set to choose another")
+    if switched:
+        out["note"] = "the tool's own stone-pattern ink was switched off (the albedo has its own joints); " \
+                      "turn it back on with layer update --enabled true"
+    return out
+
+
+def cmd_pbr_maps(a):
+    from . import pbr
+
+    p = Project.open(a.project)
+    set_name = p.resolve_set(a.set)
+    sd = p.root / "sets" / set_name
+    slot = pbr.check_slot(getattr(a, "slot", None))
+    man = pbr.read_manifest(sd, slot)
+    slots = sorted(d.name for d in pbr.pbr_dir(sd).iterdir() if d.is_dir()) if pbr.pbr_dir(sd).is_dir() else []
+    at = f"@{slot}" if slot else ""
+    return {"ok": True, "set": set_name, "slot": slot, "slots": slots, "maps": man.get("maps", {}),
+            "normal_format": man.get("normal_format", "gl"), "projection": man.get("projection", {"mode": "uv"}),
+            "derived": [f"pbr_{n}{at}" for n in ("ao", "occlusion", "height", "roughness", "gloss", "metallic",
+                                                 "shine", "ridge", "groove", "lit", "shade")]}
+
+
+def cmd_assets_list(a):
+    from . import assets
+    out = {"ok": True}
+    if a.kind in (None, "alpha"):
+        out["alphas"] = assets.list_alphas()
+    if a.kind in (None, "texture"):
+        out["textures"] = assets.list_textures()
+    out["user_dir"] = str(assets.user_assets())
+    return out
+
+
+def cmd_assets_add(a):
+    from . import assets
+    return assets.add(a.path, a.kind, a.name, a.license, a.source, a.url, a.author, a.label or "",
+                      a.max_size, a.force)
+
+
+def cmd_assets_sheet(a):
+    from . import assets
+    return assets.sheet(Path(a.out))
+
+
 def cmd_light_bake(a):
     """Freeze a color_light layer into image layers: the light as one picture (multiplied over the
     layers below) and, if it has one, the hand-drawn light/shadow line as another. The color_light
@@ -1524,6 +1703,51 @@ def build_parser():
     x.add_argument("--index", type=int, help="layer position (0 = bottom); default above the palette layers")
     x.add_argument("--flip-v", action="store_true", help="flip the picture top to bottom (V up textures)")
     x.set_defaults(fn=cmd_basecolor_import)
+
+    s = sub.add_parser("pbr", help="PBR texture set -> hand-painted layers")
+    ps_ = s.add_subparsers(dest="pbr_cmd", required=True)
+    x = ps_.add_parser("import", help="import albedo/AO/height/normal/roughness/metallic and build tone layers")
+    x.add_argument("project"); x.add_argument("--set")
+    x.add_argument("--dir", help="folder with the maps; roles are found from file names (_AO, _Normal, _Roughness...)")
+    for r in ("albedo", "ao", "height", "normal", "roughness", "metallic"):
+        x.add_argument(f"--{r}", help=f"{r} map (overrides --dir)")
+    x.add_argument("--normal-format", choices=["gl", "dx"], help="normal map convention (default from the name, else gl)")
+    x.add_argument("--flip-v", action="store_true", help="flip the maps top to bottom (V up textures)")
+    x.add_argument("--strength", type=float, default=1.0, help="scale every tone layer's amount")
+    x.add_argument("--material", help="only on these materials (comma separated)")
+    x.add_argument("--keep-base", action="store_true", help="do not add the albedo as the base colour")
+    x.add_argument("--keep-pattern-ink", action="store_true", help="keep the tool's own stone-pattern ink on")
+    x.add_argument("--no-layers", action="store_true", help="only store the maps")
+    x.add_argument("--index", type=int, help="layer position of the first new layer")
+    x.add_argument("--texture", help="a tiling texture set from the asset library (hp assets list)")
+    x.add_argument("--projection", choices=["uv", "triplanar"],
+                   help="uv: maps made for this mesh (default); triplanar: wrap a tiling set around the mesh "
+                        "(default with --texture)")
+    x.add_argument("--tile", type=float, help="triplanar: metres one repeat of the picture covers (default 1)")
+    x.add_argument("--slot", help="keep this set apart from others on the same mesh (e.g. stone, metal); "
+                                  "its layers are named 'PBR <slot>:' and read pbr_*@<slot>")
+    x.add_argument("--only", help="use only these maps, comma separated (e.g. albedo or ao,height)")
+    x.set_defaults(fn=cmd_pbr_import)
+    x = ps_.add_parser("maps", help="list the PBR maps stored for a set")
+    x.add_argument("project"); x.add_argument("--set"); x.add_argument("--slot")
+    x.set_defaults(fn=cmd_pbr_maps)
+
+    s = sub.add_parser("assets", help="asset library: brush alphas and tiling PBR texture sets")
+    as_ = s.add_subparsers(dest="assets_cmd", required=True)
+    x = as_.add_parser("list", help="list alphas and texture sets with their source and licence")
+    x.add_argument("--kind", choices=["alpha", "texture"])
+    x.set_defaults(fn=cmd_assets_list)
+    x = as_.add_parser("add", help="add a downloaded alpha picture or PBR set (folder, zip or picture); "
+                                   "only pictures are copied")
+    x.add_argument("path"); x.add_argument("--kind", required=True, choices=["alpha", "texture"])
+    x.add_argument("--license", required=True, help="e.g. CC0-1.0")
+    x.add_argument("--name"); x.add_argument("--label"); x.add_argument("--source", default="")
+    x.add_argument("--url", default=""); x.add_argument("--author", default="")
+    x.add_argument("--max-size", type=int, default=2048); x.add_argument("--force", action="store_true")
+    x.set_defaults(fn=cmd_assets_add)
+    x = as_.add_parser("sheet", help="one picture showing every alpha and texture set")
+    x.add_argument("--out", required=True)
+    x.set_defaults(fn=cmd_assets_sheet)
 
     s = sub.add_parser("light", help="coloured light layers")
     ls_ = s.add_subparsers(dest="light_cmd", required=True)

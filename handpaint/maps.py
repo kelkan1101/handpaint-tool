@@ -152,6 +152,13 @@ class Bakes:
             v = self.raw("position")[..., 0 if name == "pos_x" else 1]
         elif name in ("up", "normal_z"):
             v = np.clip(self.normal()[..., 2], 0, 1)
+        elif name.startswith("pbr_"):
+            from .pbr import scalar as pbr_scalar
+
+            v = pbr_scalar(self.dir.parent.parent / "sets" / self.dir.name, name)
+            if v.shape[0] != self.size:
+                from PIL import Image
+                v = np.asarray(Image.fromarray(np.asarray(v, np.float32), "F").resize((self.size, self.size), Image.BILINEAR))
         else:
             raise KeyError(name)
         self._c[key] = v.astype(np.float32)
