@@ -1,0 +1,4 @@
+{
+  "default_look": "anime_tuoi",
+  "_note": "Look applied to every new asset made with hp new --ready (also the web editor's Open / Import mesh and MCP project_create with ready). Set to \"none\" to start from the plain preset."
+}

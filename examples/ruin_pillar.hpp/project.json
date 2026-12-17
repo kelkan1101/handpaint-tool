@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "name": "ruin_pillar",
+  "created": "2026-12-16T03:34:12+00:00",
+  "state": "draft",
+  "texture_size": 1024,
+  "mesh": {
+    "source": "/mnt/attach/project-files/handpaint-tool/assets/out/ruin_pillar.glb",
+    "file": "mesh/ruin_pillar.glb",
+    "faces": 52,
+    "triangles": 52,
+    "vertices": 40,
+    "uv_layers": [
+      "UVMap"
+    ],
+    "materials": [
+      "M_Floor",
+      "M_Stone"
+    ],
+    "bbox_min": [
+      -0.8,
+      -0.8,
+      0.0
+    ],
+    "bbox_max": [
+      0.8,
+      0.8,
+      1.65
+    ],
+    "size": [
+      1.6,
+      1.6,
+      1.65
+    ],
+    "bbox_size": [
+      1.6,
+      1.6,
+      1.65
+    ]
+  },
+  "sets": [
+    {
+      "name": "main",
+      "materials": [
+        "M_Floor",
+        "M_Stone"
+      ]
+    }
+  ],
+  "bake": {
+    "bevel_radius": 0.0336,
+    "ao_distance": 0.8401,
+    "curv_distance": 0.084,
+    "samples": 16,
+    "node_samples": 16,
+    "smooth_px": 1.2,
+    "margin_px": 8,
+    "cage_extrusion": 0.02,
+    "maps": [
+      "ao",
+      "curvature",
+      "normal_os",
+      "position",
+      "id",
+      "thickness"
+    ]
+  },
+  "bakes": {
+    "main": {
+      "size": 1024,
+      "maps": {
+        "ao": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/ao.png",
+          "bits": 8,
+          "seconds": 19.2,
+          "from_highpoly": false
+        },
+        "curvature": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/curvature.png",
+          "bits": 16,
+          "seconds": 26.2,
+          "from_highpoly": false
+        },
+        "normal_os": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/normal_os.png",
+          "bits": 16,
+          "seconds": 10.5,
+          "from_highpoly": false
+        },
+        "position": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/position.png",
+          "bits": 16,
+          "seconds": 0.7,
+          "from_highpoly": false
+        },
+        "id": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/id.png",
+          "bits": 8,
+          "seconds": 0.4,
+          "from_highpoly": false
+        },
+        "thickness": {
+          "file": "/mnt/attach/project-files/handpaint-tool/examples/ruin_pillar.hpp/bakes/main/thickness.png",
+          "bits": 8,
+          "seconds": 9.0,
+          "from_highpoly": false
+        }
+      }
+    }
+  },
+  "modified": "2026-12-16T03:36:45+00:00",
+  "style": {
+    "preset": "default",
+    "knobs": {
+      "light_dark": 0.6,
+      "edge_emphasis": 0.5,
+      "cleanliness": 0.35,
+      "detail_density": 0.5,
+      "warmth": 0.5
+    }
+  },
+  "lock_request": {
+    "set": "main",
+    "note": "Pillar look ready: bigger shaft blocks, weathered style, moss at the base.",
+    "time": "2026-12-16T03:36:45+00:00"
+  }
+}

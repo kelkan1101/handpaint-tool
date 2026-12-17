@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "name": "stone",
+  "group": "stone",
+  "label": "Đá",
+  "description": "Sa thạch ấm xếp hàng, mặt trên lát đá; viền nâu, mòn sáng ở cạnh.",
+  "palette": {
+    "base": "#c8a173",
+    "light": "#ead2a2",
+    "shadow": "#8a6448",
+    "edge": "#f4e4bf",
+    "cavity": "#5b3c2b",
+    "ink": "#3a2216",
+    "wear": "#a88460"
+  },
+  "pattern": {
+    "type": "ashlar",
+    "row_h": 0.22,
+    "brick_len": 0.42,
+    "jitter": 0.35,
+    "caps": "flagstone",
+    "warp": 0.025,
+    "seed": 1
+  },
+  "layer_params": {},
+  "source": "builtin"
+}

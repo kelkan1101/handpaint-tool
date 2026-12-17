@@ -1,0 +1,101 @@
+{
+  "_note": "Brush presets. A stroke with \"brush\": \"<name>\" takes these values for fields it leaves out. Tips are brushes/tips/<tip>.png (white = paint).",
+  "brushes": {
+    "tron": {
+      "label": "Tròn cứng",
+      "tip": "round",
+      "hardness": 0.85,
+      "spacing": 0.12,
+      "flow": 1.0
+    },
+    "mem": {
+      "label": "Tròn mềm",
+      "tip": "soft",
+      "hardness": 0.2,
+      "spacing": 0.1,
+      "flow": 0.35
+    },
+    "co_long": {
+      "label": "Cọ lông",
+      "tip": "bristle",
+      "hardness": 0.6,
+      "spacing": 0.08,
+      "flow": 0.6,
+      "follow": true,
+      "size_jitter": 0.15
+    },
+    "phan": {
+      "label": "Phấn khô",
+      "tip": "chalk",
+      "hardness": 0.5,
+      "spacing": 0.2,
+      "flow": 0.55,
+      "angle_jitter": 1.0
+    },
+    "hat": {
+      "label": "Hạt sần",
+      "tip": "grain",
+      "hardness": 0.4,
+      "spacing": 0.3,
+      "flow": 0.45,
+      "angle_jitter": 1.0,
+      "scatter": 0.2
+    },
+    "reu": {
+      "label": "Rêu, mốc",
+      "tip": "moss",
+      "hardness": 0.3,
+      "spacing": 0.35,
+      "flow": 0.7,
+      "angle_jitter": 1.0,
+      "size_jitter": 0.5,
+      "scatter": 0.5
+    },
+    "me_canh": {
+      "label": "Mẻ cạnh",
+      "tip": "chip",
+      "hardness": 0.7,
+      "spacing": 0.9,
+      "flow": 1.0,
+      "angle_jitter": 1.0,
+      "size_jitter": 0.5,
+      "scatter": 0.3
+    },
+    "vet_nut": {
+      "label": "Vết nứt",
+      "tip": "crack",
+      "hardness": 0.9,
+      "spacing": 0.85,
+      "flow": 1.0,
+      "follow": true,
+      "angle_jitter": 0.05,
+      "size_jitter": 0.25
+    },
+    "cham": {
+      "label": "Chấm li ti",
+      "tip": "dots",
+      "hardness": 0.8,
+      "spacing": 0.6,
+      "flow": 1.0,
+      "angle_jitter": 1.0,
+      "scatter": 0.4
+    },
+    "vet_xuoc": {
+      "label": "Vết xước",
+      "tip": "scratch",
+      "hardness": 0.8,
+      "spacing": 0.7,
+      "flow": 0.9,
+      "angle_jitter": 0.3,
+      "size_jitter": 0.4
+    },
+    "vuong": {
+      "label": "Vuông dẹt",
+      "tip": "square",
+      "hardness": 1.0,
+      "spacing": 0.08,
+      "flow": 0.3,
+      "follow": true
+    }
+  }
+}

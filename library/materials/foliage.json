@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "name": "foliage",
+  "group": "foliage",
+  "label": "Cây cỏ",
+  "description": "Lá và cỏ xanh ấm chia thành từng búi, mực giữa các búi mảnh và đứt.",
+  "palette": {
+    "base": "#6f8a3c",
+    "light": "#9fb455",
+    "shadow": "#3f5a2a",
+    "edge": "#c3cf78",
+    "cavity": "#26371b",
+    "ink": "#1f2a14",
+    "wear": "#8aa04a"
+  },
+  "pattern": {
+    "type": "clumps",
+    "cell": 0.2,
+    "jitter": 0.95,
+    "warp": 0.2,
+    "seed": 1
+  },
+  "layer_params": {
+    "region_fill": {
+      "hue_var": 0.025,
+      "value_var": 0.1,
+      "toward": "light"
+    },
+    "form_light": {
+      "wrap": 0.5
+    },
+    "edge_highlight": {
+      "threshold": 0.3
+    },
+    "wear": {
+      "enabled": false
+    },
+    "lineart@ink pattern": {
+      "pattern_width_px": 1.3,
+      "breakup": 0.7
+    }
+  },
+  "source": "builtin"
+}

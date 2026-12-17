@@ -1,0 +1,28 @@
+{
+ "schema_version": 1,
+ "patterns": {
+  "M_Floor": {
+   "type": "flagstone",
+   "cell": 0.3,
+   "jitter": 0.85,
+   "seed": 1,
+   "sides": "ashlar",
+   "warp": 0.08
+  },
+  "M_Stone": {
+   "type": "ashlar",
+   "row_h": 0.28,
+   "brick_len": 0.5,
+   "jitter": 0.35,
+   "row_jitter": 0.0,
+   "seed": 1,
+   "caps": "flagstone",
+   "warp": 0.025
+  }
+ },
+ "overrides": {
+  "R1300000ab40a8cd": {
+   "color": "#a98a6c"
+  }
+ }
+}

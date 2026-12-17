@@ -1,0 +1,355 @@
+# HandPaint
+
+Small hand-painted texturing tool driven by a CLI (`hp`) and, from step 5, an MCP server.
+Spec: "Spec đầu vào: công cụ vẽ handpaint có CLI và MCP" (Claude Doc).
+
+## Setup (once per machine)
+
+Step-by-step for Claude Code on your own computer, including MCP: `SETUP_CLAUDE.md`.
+
+Needs Python 3.11 (Blender 4.2 as a Python module only supports 3.11). About 400 MB.
+
+- **Windows:** run `setup.cmd` (double-click). Then double-click `Mo HandPaint.cmd` to open the editor, or use `hp.cmd ...` in a terminal.
+- **Linux, macOS:** `bash setup.sh`, then `bash open_editor.sh`, or `bash hp ...`.
+
+Everything installs into `.venv` next to these files. `HP_PYTHON` points the launcher at another Python.
+On a noexec mount call the launcher as `bash hp ...`.
+
+## Import a mesh (OBJ, FBX, glTF)
+
+In the editor, press **Mở / Nhập mesh**:
+
+- pick the lowpoly with UVs (for OBJ, pick the `.mtl` at the same time so material names stay), an optional highpoly for the normal bake, a name and a texture size, then **Nhập và bake**. It bakes the maps, makes ink lines, sets up the basic layers and opens the painted asset (about 30 s to 2 min);
+- or press **Dùng mẫu này** on a sample mesh from `examples/meshes/`;
+- or open a project you already have.
+
+Imported projects go to `~/HandPaint` (`%USERPROFILE%\HandPaint` on Windows; change with `--workspace` or `HP_WORKSPACE`).
+
+The same from a terminal or an agent:
+
+    hp new examples/meshes/stone_wall_block_low.obj --high examples/meshes/stone_wall_block_high.obj --ready
+
+`--ready` bakes, generates ink lines, adds the `basic` layers and evaluates; without it `hp new` only makes the project.
+The lowpoly needs a UV map (UV0, no overlaps); without one `hp new` stops with `no_uv`.
+
+Sample meshes in `examples/meshes/`: `stone_wall_block_low.obj` + `_high.obj`, `ruin_pillar_low.obj`, `sample_block_low.obj` (each with its `.mtl`).
+
+## Step 1 commands
+
+    bash hp new  mesh.glb [--high high.glb] [--size 1024] [--out X.hpp]   # import, weld, check UVs
+    bash hp info  X.hpp
+    bash hp check X.hpp                    # overlap, padding, out of 0..1, density, topology
+    bash hp bake  X.hpp [--maps ao,curvature] [--samples 16] [--bevel 0.03]
+    bash hp bake import X.hpp --map ao --file my_ao.png
+    bash hp render X.hpp --bakes [--camera iso_game,three_quarter]   # contact sheet PNG
+    bash hp validate X.hpp
+
+Every command prints one JSON object on stdout (errors: `{"ok": false, "error": code, ...}`,
+exit code 2); progress goes to stderr.
+
+## Step 2 commands (layer stack)
+
+    bash hp stack init X.hpp [--preset basic|empty]      # base_palette, form_light, cavity, edge_highlight
+    bash hp layer list X.hpp
+    bash hp layer add X.hpp --type fill --params '{"color":"#aa7744"}' --mask '{"material":"M_Floor"}'
+    bash hp layer update X.hpp L4 --params '{"threshold":0.3}' --opacity 0.6
+    bash hp layer move X.hpp L4 --to 1          # 0 = bottom
+    bash hp layer remove X.hpp L4
+    bash hp mask set X.hpp L3 --mask '{"op":"multiply","inputs":[{"material":"M_Wall"},{"bake":"ao","invert":true}]}'
+    bash hp palette get X.hpp
+    bash hp palette set X.hpp --material M_Wall --role base --color "#c8a173"
+    bash hp history X.hpp ;  bash hp undo X.hpp
+    bash hp evaluate X.hpp                      # cache/<set>/albedo.png, about 1 s at 1024
+    bash hp render X.hpp --steps --game [--camera iso_game,three_quarter]
+
+Layer types: fill, base_palette, form_light, cavity, edge_highlight. Blends: normal, multiply,
+screen, overlay, soft_light, add, color. Mask sources: bake (ao, curvature, convex, concave,
+thickness, height, pos_x, pos_y, up) with levels/gamma/invert, material, value, and op
+(multiply, add, subtract, max, min) over inputs. Palette roles: base, light, shadow, edge,
+cavity, ink, wear (per material).
+
+## Notes
+
+- Bake maps are linear PNG (16-bit for curvature, normal_os, position, normal_ts).
+- Without a highpoly, edges come from the Cycles Bevel node (`bevel_radius`, default 1.2 % of
+  the bounding-box diagonal). AO-based maps are baked at low sample counts and smoothed inside
+  the UV islands (`smooth_px`).
+- Test asset: `assets/make_stone_wall_block.py` -> `assets/out/stone_wall_block.glb`;
+  baked example in `examples/stone_wall_block.hpp`.
+
+## Step 3: line art and regions
+
+```
+bash hp lineart generate P.hpp [--angle 30]      # ink strokes from hard edges, material borders, open edges
+bash hp lineart list P.hpp [--kind open_edge]
+bash hp lineart edit P.hpp --stroke E14,E41 --enabled false   # or --width 1.5
+bash hp pattern get P.hpp
+bash hp pattern set P.hpp --material M_Floor --type flagstone --params '{"cell":0.3}'
+bash hp region list P.hpp [--material M_Wall] [--limit 20]
+bash hp inspect P.hpp --pos=0.3,-0.3,0.22        # or --uv=0.4,0.2 ; use = when a value starts with -
+bash hp region update P.hpp R600000e5a8bb6f --color "#7aa0b8"   # or --role shadow, --merge-into Rxxx, --clear
+bash hp render P.hpp --steps --regions --game --camera iso_game,front
+```
+
+- `stack init` (basic) now gives 6 layers: base_palette, region_fill, form_light, cavity, edge_highlight, lineart.
+- Patterns: `ashlar` (coursed blocks, flagstone caps on top faces) and `flagstone` (jittered Voronoi; sides get vertical joints). `none` makes one region per face group.
+- Region ids stay the same while the mesh and pattern settings stay the same, so overrides survive a re-evaluate.
+- form_light now lights the colours below it (`keep_colors`), so region colours survive.
+- Region and stroke edits are not in `hp undo` yet; take them back with `region update --clear` or `lineart edit --enabled true`.
+- Camera-dependent silhouette outlines belong to the shader (step 8).
+
+## Step 4: more generators and style knobs
+
+```
+bash hp style get P.hpp
+bash hp style set P.hpp light_dark=0.7 edge_emphasis=0.8      # knobs 0..1, 0.5 = layer params as written
+bash hp style set P.hpp --preset dam_cu warmth=0.6            # start from a preset in styles/
+bash hp style save-preset P.hpp my_look --note "..."
+```
+
+- New layer types: `color_variation` (3D noise drift of hue, saturation, value), `contact_shadow` (broad AO darkening, stronger on floors and in joints), `wear` (noise-broken patches on convex edges and stone joints), `brush_breakup` (streaky brush value change along each face plus dabs). `cavity` and `edge_highlight` gained `breakup`.
+- `stack init` (basic) now gives 10 layers: base_palette, region_fill, color_variation, form_light, contact_shadow, cavity, edge_highlight, wear, brush_breakup, lineart.
+- Knobs: light_dark, edge_emphasis, cleanliness, detail_density, warmth. The mapping from knobs to layer params is `KNOB_MAP` in handpaint/style.py. detail_density also scales stone sizes, which changes region ids.
+- Noise runs on baked 3D positions, so it has no UV seams. Evaluate with 10 layers at 1024: about 5 s.
+
+## Step 5: full CLI and MCP server
+
+New commands:
+
+```
+bash hp status P.hpp                                  # sets, bakes, layers, ink, regions, style, lock, problems
+bash hp preview P.hpp --camera iso_game,back --light game --channel final --size 512 [--with-uv]
+     # channel: final, upto:<layer>, solo:<layer>, regions, ink, bake:<map>; --overlay regions|ink
+bash hp inspect P.hpp --screen 192,250 --camera iso_game --res 384 --layers   # pick a pixel on a preview
+bash hp paint P.hpp --strokes '[{"space":"screen","camera":"iso_game","res":384,
+     "points":[[110,235],[220,262]],"radius":8,"color":"#7a8443","opacity":0.7}]' [--layer L12] [--clear]
+bash hp undo P.hpp --steps 3
+bash hp request-lock P.hpp --note "ready"             # agents ask; only a person locks
+bash hp lock P.hpp / bash hp unlock P.hpp             # a person types the project name
+bash hp mcp [--project P.hpp]                         # MCP server on stdio
+```
+
+- `stack init` (basic) now gives 11 layers: the ink is split into `ink pattern` (stone joints) and
+  `ink form` (hard edges, material borders, open edges), so each has its own opacity and width.
+- Layer type `paint`: strokes in `pos` (metres), `uv` or `screen` space (pixels on a preview,
+  turned into points on the mesh when added). Colour, palette role or erase; opacity, hardness, jitter.
+- Screen picking uses the camera matrices (cached in `cache/cameras_<res>.json`) and the baked
+  position map, so it needs no extra render.
+
+MCP: 29 tools (project, bake, stack, layers, masks, palette, line art, patterns, regions, paint,
+style, evaluate, render_preview, inspect_point, history, request_lock), resources
+`hp://project/status`, `hp://project/stack/<set>`, `hp://project/lineart/<set>`. Each tool runs the
+same `hp` command in its own process. Edit tools take `preview: true` to return a 384 px picture.
+There is no lock or unlock tool. Material library tools come in step 6, export in step 8.
+
+Client config (Claude Code `.mcp.json` or any MCP client):
+
+```json
+{"mcpServers": {"handpaint": {"command": "bash",
+  "args": ["/mnt/project-files/handpaint-tool/hp", "mcp"]}}}
+```
+
+Test run: `examples/mcp_run/` holds the log and pictures of an agent building
+`examples/ruin_pillar.hpp` from `assets/out/ruin_pillar.glb` through MCP only
+(`tests/mcp_client.py` is the small client used).
+
+## Step 6: Material Library and palette extract
+
+The library is shared by all projects, in `/mnt/project-files/handpaint-lib/materials/` (move it with `HP_LIB`).
+It starts with 7 materials: `stone`, `brick`, `wood`, `roof_tile`, `cloth`, `metal`, `foliage`.
+Each entry holds a 7-role palette, a joint pattern, and layer settings for that material only
+(stored on each layer as `material_params`, so other materials of the set keep theirs).
+
+```
+hp material list [--group wood]
+hp material show wood
+hp material apply wood P.hpp --material M_Door        # one undo step; also sets the joints
+hp material save-from P.hpp --material M_Stone --as my_stone [--group stone] [--force]
+hp palette extract ref.png [--crop x0,y0,x1,y1] [--out swatch.png]
+                   [--project P.hpp --material M_Stone] [--save-as name --group stone]
+```
+
+New joint patterns: `bricks`, `planks`, `shingles`, `panels`, `clumps` (besides `ashlar`, `flagstone`).
+`palette extract` drops a flat background, groups colours in Lab, takes the biggest colour family as the
+material (lit side = base, since references are painted with light already) and returns other hues
+(moss on stone) as `accents`. `save-from` stores layer settings changed from the defaults plus that
+material's own settings; paint strokes stay with the mesh.
+
+MCP adds 5 tools (34 in all): `material_list`, `material_show`, `material_apply`, `material_save`,
+`palette_extract`. Review sheets: `examples/material_library_step6.png`, `examples/palette_extract_step6.png`.
+The sample mesh is `assets/make_sample_block.py` → `examples/sample_block.hpp`.
+
+Known limits: roof tiles are flat rows (no curved tile or overlap shape yet, that needs mesh or the
+step 8 shader); metal rust shows along every edge; the extracted shadow colour follows the reference's
+painted shade, so it can read greyer than the stack's own shading.
+
+## Step 7: web editor and lock
+
+```
+bash hp serve [examples/stone_wall_block.hpp]            # then open http://127.0.0.1:8765
+bash hp texture P --channel final|regions|ink|upto:L5|solo:L4|bake:ao --out x.png
+bash hp lock P --note "bản giao game"                  # asks you to type the project name
+bash hp unlock P
+/opt/hp-venv/bin/python tools/build_demo.py examples/stone_wall_block.hpp demo_site   # static demo page
+```
+
+- The page shows the asset in 3D (flat or game light, fixed game camera) and has tabs for layers, palette colours,
+  regions and ink, style knobs, the material library and history. Tools: orbit, pick region (Shift adds),
+  edit ink strokes, brush (paints into a "tô tay" layer). Ctrl+Z undoes.
+- Every edit on the page runs the same `hp` command an agent would run, so it lands in history and undo works for it.
+  Region colours, ink edits, pattern and style changes now also go into history.
+- Changes made by an agent or in a terminal show up on the page within about 2 seconds, with a note saying so.
+- Lock is a person's step: the page asks for the project name to be typed, `hp lock` needs a terminal, and MCP has
+  no lock tool (agents can only call `request_lock`, which shows a banner on the page). Lock writes `locks/NNN/`
+  and `export/<name>_<set>_albedo.png`; while locked every write answers `locked`.
+- The server listens on 127.0.0.1 only and every write needs the per-run token that is written into the page.
+- `demo_site/` is a copy of the page with the stone wall data built in. With no server it can recolour regions,
+  undo that and try the lock; other edits say they need `hp serve`.
+
+## Step 8: game shader, web and Unity export
+
+The look in the game = the painted albedo (light and shade already painted in) + a tinted cast shadow + a dark outline around the silhouette that follows the camera. The same maths runs in three.js, in Unity (URP) and in the Blender preview.
+
+```
+bash hp shader get P                     # current settings and help
+bash hp shader set P outline_width=3 shadow_strength=0.8 shadow_tint=#5a4a6e
+bash hp preview P --light game --size 768 --out /tmp/game.png
+bash hp export web P [--out DIR]         # .glb + albedo PNGs + .handpaint.json + hp_material.js
+bash hp export unity P [--out DIR] [--no-zip]
+```
+
+Settings: `shadow_tint`, `shadow_strength`, `exposure`, `ambient_tint`, `outline_color`, `outline_width` (pixels at 1080p), `outline_opacity`. `shader set` is undoable and blocked while the project is locked. MCP tools: `shader_get`, `shader_set`, `export_web`, `export_unity`. The editor has a "Shader game" tab with the same settings.
+
+A locked project exports the lock snapshot; an unlocked one exports a fresh evaluation and the manifest says `"state": "draft"`.
+
+### three.js
+
+```js
+import { loadHandpaintAsset, setupShadowLight } from './hp_material.js';
+const asset = await loadHandpaintAsset('export/web/stone_wall_block.handpaint.json');
+scene.add(asset.scene);
+setupShadowLight(sun, asset.scene);   // renderer.shadowMap.enabled = true
+```
+
+### Unity (URP 17, Unity 6)
+
+1. Unzip `<name>_unity.zip` into the Unity project root so `Assets/HandPaint/` lands inside `Assets/`.
+2. On import, `HandPaintPostprocessor.cs` bakes smoothed normals into UV3 for the outline, creates `<name>_<set>.mat` with the `HandPaint/Painted` shader, remaps the FBX materials and makes `<name>.prefab`.
+3. Menu `Tools/HandPaint/Set Up All Assets` redoes this for every asset.
+
+Shadow softness and distance come from the URP asset, not from the material. The Unity shader and script were not compiled here (no Unity in this environment).
+
+## Looks (ready-made art directions)
+
+A look sets style knobs, layer settings, palette and the game shader in one step. `hp undo` takes it back, and re-applying a look never stacks colours (the palette starts from the one before the first look).
+
+```
+hp look list
+hp look show anime_tuoi
+hp look apply examples/stone_wall_block.hpp anime_tuoi
+hp evaluate examples/stone_wall_block.hpp
+```
+
+| look | what it gives |
+|---|---|
+| `anime_tuoi` | Bright anime: clean saturated colours, 3-step cel light, cool violet shadows, thin ink, little dirt |
+| `anime_mem` | Soft pastel: light colours, smooth light with no steps, very light ink |
+| `anime_chieu` | Warm evening sun: rich colours, sharp 2-step light, strong violet shadows, clearer outline |
+
+MCP: `look_list`, `look_apply`. Web editor: Style tab, "Look có sẵn". Looks live in `looks/*.json`; copy one to make your own.
+
+Default look: every new asset made with `hp new --ready` (also the web editor's Open / Import mesh and MCP `project_create` with `ready`) starts with `default_look` from `settings.json`, now `anime_tuoi`. Use `hp new mesh.obj --ready --look none` for one asset without a look, or set `"default_look": "none"` to turn it off.
+
+## Hand-drawn silhouette outline
+
+The game-shader outline can vary in thickness like a brush line instead of an even width:
+
+```
+hp shader set examples/stone_wall_block.hpp outline_jitter=0.6 outline_jitter_scale=0.3
+```
+
+- `outline_jitter` 0..1: 0 is an even line, 1 is strong thick-thin with tapering ends.
+- `outline_jitter_scale` (m): length of one thick-thin swing on the model. Smaller gives a busier line.
+
+The width comes from a 3D noise on the model, so it stays put on the object when the camera moves. three.js splits long edges so the width changes along them. In Unity the width changes per vertex only, so a long edge with no vertices in the middle tapers between its ends instead of wobbling.
+Web editor: Shader tab, "Độ rung nét viền" and "Cỡ nhịp dày mỏng".
+
+See `examples/anime_looks_stone_wall.png` and `examples/outline_hand_drawn_compare.png`.
+
+## Brushes and alpha carving
+
+Strokes can use an alpha tip (a grey picture stamped along the line) or a named preset.
+Tips live in `brushes/tips/*.png` (and `<project>/brushes/tips/` for tips that travel with a project);
+presets in `brushes/presets.json`. See `examples/bo_dau_co.png`.
+
+```
+hp brush list [project]                      # presets and tips
+hp paint P --strokes '{"space":"pos","points":[[x,y,z],...],"radius":0.03,"brush":"vet_nut","color":"#3a2a20"}'
+hp paint P --brush reu --strokes '[...]'     # default preset for strokes that name none
+hp brush import crack.png --name "Vết nứt to" --preset [--invert] [--project P]
+```
+
+Stroke fields beyond the old ones: `brush`, `tip`, `spacing` (0.02–2, × diameter), `flow`, `angle`,
+`angle_jitter`, `size_jitter`, `scatter`, `follow` (turn the tip along the stroke), `seed`.
+Strokes are stamped on the 3D surface (tangent frame from the baked normals), so they wrap edges.
+
+Carving: `hp paint P --carve L10 --strokes '[...]'` cuts holes in any layer's alpha (default erase);
+add `"restore": true` to a stroke to paint it back, `--clear` to drop all cuts. Undo works.
+Web editor: Vẽ tay tool, mode Vẽ / Tẩy / Khoét / Trả lại, preset list with tip preview, "+ Đầu cọ" imports a picture.
+See `examples/bo_co_va_khoet_alpha.png`.
+
+Extra stroke options (from the hand-painted workflow): `"brush": "vuong"` is a flat square tip for blocky strokes; `"pressure": [..]` gives pen pressure 0..1 per point, which scales flow along a tip stroke; `"mirror": "x"|"y"|"z"` also paints the stroke mirrored across the model's middle. In the editor: **Đối xứng** picks the mirror axis, **Lực bút** uses a stylus's pressure, and **Hút màu** (key P) takes the colour under the next click.
+
+## Coloured light baked into a layer
+
+`hp layer add P --type color_light --params '{"color":"#ffd9a0","shadow_color":"#6a5a9a","azimuth":35,"elevation":50,"bands":3,"line":true}'`
+lights the model with a coloured light computed live (heavy). When it looks right,
+`hp light bake P <layer>` writes it into still picture layers (light, shadow and the optional
+hand-drawn line on the light/shadow edge) and turns the live layer off, so the game reads only a texture.
+Web editor: the layer shows sliders for direction and amount, and "Chốt thành layer ảnh".
+See `examples/anh_sang_mau_chot_layer.png`.
+
+## Base colour from a picture
+
+`hp basecolor import P albedo.png [--material M_Stone]` adds an `image` layer under the light and ink layers,
+read in the mesh's UVs (RGBA alpha is kept). Looks, regions and cel mode work on top of it.
+Web editor: "Nhập base color từ ảnh…" in the Layers panel. See `examples/base_color_tu_anh.png`.
+
+## Dynamic cel mode (optional)
+
+`hp shader set P light_mode=cel cel_bands=2|3 cel_softness=... ` makes the game shader split light into
+bands from the real light direction (three.js and Unity). The export then ships a flat albedo with the baked
+light left out. The default stays `light_mode=baked`.
+
+## Finishing layers
+
+Five layer types for the last stage of a hand-painted texture. Add them with `hp layer add <project> --type <type>`
+(or "Thêm lớp" in the editor); each works on the layers under it.
+
+- `gradient_map`: the brightness of the layers below picks a colour from `stops` (`[[0, "#hex"], ..., [1, "#hex"]]`),
+  mixed in OKLab. With `stops: null` each material uses its own palette (cavity, shadow, base, light, edge). Give a
+  material its own ramp with `material_params`. `source` can also be a bake (`ao`, `height`, ...). Default opacity 0.6.
+- `thickness_glow`: thin parts glow as if lit from behind (`azimuth`, `elevation`, `facing`). `levels: null` picks the
+  thinnest part of each asset by itself. Blends with `screen`.
+- `slope_blur`: dirt from a mask (creases and outer edges by default, any mask node in `source`) running down the form
+  in 3D, stopping at UV seams. `length_px`, `decay`, `noise`, `role`/`color`. About 1.5 s at 1024 px.
+- `stylize`: a Kuwahara filter on the layers below: flat patches with crisp edges, like broad strokes (`radius_px`).
+  Put it under the ink layers so the lines stay sharp.
+- `final_pass`: bounce light from the ground (`bounce_*`), greyer and a bit darker near the ground (`desat_bottom`,
+  `dark_bottom`, `fade_height`), a soft highlight on top surfaces (`top_gloss`) and light value noise (`noise_amount`).
+  Put it on top of the stack.
+
+Suggested order, bottom to top: ... cavity, `gradient_map`, edge_highlight, wear, `slope_blur`, brush_breakup,
+`stylize`, `thickness_glow`, lineart, `final_pass`.
+
+## Tests
+
+`hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).
+On Windows, double-click `test.cmd`. Add `--slow` to also import a mesh from scratch (bake, layers, default look).
+
+What it covers: mesh and UV check, the texture is the same every time for the same stack,
+undo after layer, palette and look edits, region colours, web and Unity export files,
+the MCP tool list (and that it has no lock tool), edits and undo through MCP,
+the web editor's guards (writes need the page's token, lock needs the typed project name),
+brushes and carving, coloured light bake, base colour import and cel mode export.
+Run it after setup, and before and after any change to the code.

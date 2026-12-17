@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "name": "pale_sandstone_ref",
+  "group": "stone",
+  "label": "Sa thạch nhạt (ảnh mẫu)",
+  "description": "Sa thạch nhạt trích từ ảnh trụ đá mẫu của anh F, ngày 16/12",
+  "source": "saved",
+  "saved_from": {
+    "project": "ruin_pillar",
+    "set": "main",
+    "material": "M_Stone",
+    "state": "draft",
+    "based_on": null,
+    "time": "2026-12-16T04:13:06+00:00"
+  },
+  "palette": {
+    "base": "#d6c3a0",
+    "light": "#ecdec0",
+    "shadow": "#7c705f",
+    "edge": "#fbefd7",
+    "cavity": "#52483b",
+    "ink": "#221b13",
+    "wear": "#ded1b9"
+  },
+  "pattern": {
+    "type": "ashlar",
+    "row_h": 0.28,
+    "brick_len": 0.5,
+    "jitter": 0.15,
+    "row_jitter": 0.0,
+    "seed": 1,
+    "caps": "flagstone",
+    "warp": 0.004
+  },
+  "layer_params": {}
+}

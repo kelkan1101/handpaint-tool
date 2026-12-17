@@ -1,0 +1,5 @@
+{
+ "name": "sach_nhe",
+ "note": "sạch, nhẹ",
+ "knobs": {"light_dark": 0.25, "edge_emphasis": 0.25, "cleanliness": 0.9, "detail_density": 0.3, "warmth": 0.35}
+}

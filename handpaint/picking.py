@@ -1,0 +1,95 @@
+"""Screen picking: a pixel on a preview picture -> a point on the mesh, with no extra render.
+
+Uses the camera matrices that blender_ops.camera_matrices returns (cached in
+cache/cameras_<res>.json) and the baked position map: every texel is projected to the
+screen and a z-buffer keeps the nearest one per pixel.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import numpy as np
+
+from .project import HPError
+
+
+def camera_info(project, cameras, res: int, log=None) -> dict:
+    """Matrices per camera, from the cache or from Blender once."""
+    f = project.root / "cache" / f"cameras_{res}.json"
+    have = json.loads(f.read_text()) if f.exists() else {}
+    missing = [c for c in cameras if c not in have]
+    if missing:
+        from . import blender_ops
+        try:
+            have.update(blender_ops.camera_matrices(project.mesh_path, missing, res))
+        except ValueError as e:
+            raise HPError("unknown_camera", str(e), known=list(blender_ops.CAMERAS)) from None
+        f.parent.mkdir(parents=True, exist_ok=True)
+        f.write_text(json.dumps(have, indent=1))
+    return {c: have[c] for c in cameras}
+
+
+def project_points(P: np.ndarray, cam: dict):
+    """World points (N,3) -> screen x, y (pixels, origin top left), depth (smaller = nearer)."""
+    M = np.array(cam["matrix"], np.float64)
+    h = np.concatenate([P.astype(np.float64), np.ones((len(P), 1))], 1) @ M.T
+    w = h[:, 3:4]
+    ndc = h[:, :3] / w
+    res = cam["res"]
+    sx = (ndc[:, 0] + 1) * 0.5 * res
+    sy = (1 - ndc[:, 1]) * 0.5 * res
+    return sx, sy, ndc[:, 2], w[:, 0]
+
+
+def px_per_metre(cam: dict, w: float = 1.0) -> float:
+    M = np.array(cam["matrix"], np.float64)
+    return float(np.linalg.norm(M[0, :3]) * cam["res"] / 2 / max(w, 1e-6))
+
+
+class ScreenMap:
+    """For one camera: which texel is seen at each screen pixel."""
+
+    def __init__(self, P_m: np.ndarray, valid: np.ndarray, cam: dict):
+        self.cam = cam
+        self.res = res = cam["res"]
+        ys, xs = np.nonzero(valid)
+        sx, sy, z, w = project_points(P_m[ys, xs], cam)
+        ix, iy = np.floor(sx).astype(np.int64), np.floor(sy).astype(np.int64)
+        ok = (ix >= 0) & (ix < res) & (iy >= 0) & (iy < res)
+        pix = iy[ok] * res + ix[ok]
+        order = np.lexsort((z[ok], pix))
+        pix_s = pix[order]
+        first = np.ones(len(pix_s), bool)
+        first[1:] = pix_s[1:] != pix_s[:-1]
+        sel = order[first]
+        self.tex = np.full(res * res, -1, np.int64)
+        tex_index = (ys[ok] * valid.shape[1] + xs[ok])
+        self.tex[pix_s[first]] = tex_index[sel]
+        self.w = np.zeros(res * res, np.float64)
+        self.w[pix_s[first]] = w[ok][sel]
+        self.size = valid.shape[1]
+
+    def lookup(self, x: float, y: float, search: int = 4):
+        """Texel (row, col) seen at screen pixel x, y, or None. Looks a few pixels around holes."""
+        res = self.res
+        cx, cy = int(np.floor(x)), int(np.floor(y))
+        best = None
+        for r in range(search + 1):
+            for dy in range(-r, r + 1):
+                for dx in range(-r, r + 1):
+                    if max(abs(dx), abs(dy)) != r:
+                        continue
+                    px, py = cx + dx, cy + dy
+                    if 0 <= px < res and 0 <= py < res:
+                        t = self.tex[py * res + px]
+                        if t >= 0:
+                            d = dx * dx + dy * dy
+                            if best is None or d < best[0]:
+                                best = (d, t, self.w[py * res + px])
+            if best is not None:
+                break
+        if best is None:
+            return None
+        t = int(best[1])
+        return divmod(t, self.size), best[2]

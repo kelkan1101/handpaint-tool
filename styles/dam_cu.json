@@ -1,0 +1,11 @@
+{
+ "name": "dam_cu",
+ "note": "\u0111\u1eadm, c\u0169",
+ "knobs": {
+  "light_dark": 0.85,
+  "edge_emphasis": 0.85,
+  "cleanliness": 0.1,
+  "detail_density": 0.75,
+  "warmth": 0.75
+ }
+}

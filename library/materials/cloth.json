@@ -1,0 +1,42 @@
+{
+  "schema_version": 1,
+  "name": "cloth",
+  "group": "cloth",
+  "label": "Vải",
+  "description": "Vải đỏ bạc màu, không có mạch, nếp gấp là vệt cọ dọc, mép không mòn.",
+  "palette": {
+    "base": "#a8473d",
+    "light": "#c9675a",
+    "shadow": "#6e2c27",
+    "edge": "#dc8a7c",
+    "cavity": "#43201c",
+    "ink": "#351814",
+    "wear": "#b9837a"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.1,
+      "scale": 0.3
+    },
+    "brush_breakup": {
+      "direction": "vertical",
+      "amount": 0.08,
+      "length": 8.0
+    },
+    "edge_highlight": {
+      "threshold": 0.4,
+      "softness": 0.4
+    },
+    "cavity": {
+      "ao_weight": 1.0,
+      "curv_weight": 0.4
+    },
+    "wear": {
+      "amount": 0.3
+    }
+  },
+  "source": "builtin"
+}

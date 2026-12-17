@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "name": "brick",
+  "group": "brick",
+  "label": "Gạch",
+  "description": "Gạch nung đỏ cam xếp so le, mạch đều, màu từng viên lệch nhẹ.",
+  "palette": {
+    "base": "#b5654a",
+    "light": "#d98b66",
+    "shadow": "#7a3c2e",
+    "edge": "#e8a97f",
+    "cavity": "#4a2219",
+    "ink": "#3a1a12",
+    "wear": "#c98a6a"
+  },
+  "pattern": {
+    "type": "bricks",
+    "row_h": 0.09,
+    "brick_len": 0.24,
+    "jitter": 0.06,
+    "warp": 0.008,
+    "seed": 1
+  },
+  "layer_params": {
+    "region_fill": {
+      "hue_var": 0.02,
+      "value_var": 0.14,
+      "sat_var": 0.12
+    },
+    "lineart@ink pattern": {
+      "pattern_width_px": 2.4
+    },
+    "wear": {
+      "threshold": 0.66,
+      "joint": 0.3
+    }
+  },
+  "source": "builtin"
+}

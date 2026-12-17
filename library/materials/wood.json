@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "name": "wood",
+  "group": "wood",
+  "label": "Gỗ",
+  "description": "Ván gỗ nâu ấm chạy dài, vân gỗ là vệt cọ kéo dọc ván, cạnh sáng mảnh.",
+  "palette": {
+    "base": "#9a6a44",
+    "light": "#c08a5a",
+    "shadow": "#5e3d27",
+    "edge": "#d6a874",
+    "cavity": "#3b2418",
+    "ink": "#2e1a10",
+    "wear": "#b58a62"
+  },
+  "pattern": {
+    "type": "planks",
+    "row_h": 0.14,
+    "brick_len": 1.1,
+    "jitter": 0.6,
+    "warp": 0.0,
+    "seed": 1
+  },
+  "layer_params": {
+    "region_fill": {
+      "hue_var": 0.015,
+      "value_var": 0.12,
+      "sat_var": 0.08
+    },
+    "brush_breakup": {
+      "amount": 0.16,
+      "length": 14.0,
+      "scale": 0.02,
+      "dab": 0.12
+    },
+    "color_variation": {
+      "value_amount": 0.05
+    },
+    "edge_highlight": {
+      "threshold": 0.3
+    },
+    "wear": {
+      "threshold": 0.7,
+      "joint": 0.4
+    }
+  },
+  "source": "builtin"
+}

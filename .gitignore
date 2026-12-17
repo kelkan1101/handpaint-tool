@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+*.egg-info/
+
+# Logs and local state
+setup_log.txt
+*.log
+
+# Release zip and generated demo site (rebuild with tools/build_demo.py)
+*.zip
+demo_site/
+
+# Generated per-project files (rebuilt by hp evaluate / hp export)
+*.hpp/cache/
+*.hpp/export/
+*.hpp/history/
+*.hpp/locks/
+*.npy
+
+# Example renders, test outputs and exported test assets
+examples/*.png
+examples/mcp_run/
+examples/stone_pillar/
+examples/stone_pillar_basic/
+examples/stone_pillar_procedural/

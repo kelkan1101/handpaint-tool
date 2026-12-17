@@ -1,0 +1,112 @@
+{
+  "schema_version": 1,
+  "name": "stone_wall_block",
+  "created": "2026-12-16T02:35:12+00:00",
+  "state": "draft",
+  "texture_size": 1024,
+  "mesh": {
+    "source": "/mnt/attach/project-files/handpaint-tool/assets/out/stone_wall_block.glb",
+    "file": "mesh/stone_wall_block.glb",
+    "faces": 78,
+    "triangles": 78,
+    "vertices": 44,
+    "uv_layers": [
+      "UVMap"
+    ],
+    "materials": [
+      "M_Floor",
+      "M_Wall"
+    ],
+    "bbox_min": [
+      -1.0,
+      -1.0,
+      0.0
+    ],
+    "bbox_max": [
+      1.0,
+      1.0,
+      1.2486
+    ],
+    "size": [
+      2.0,
+      2.0,
+      1.2486
+    ],
+    "bbox_size": [
+      2.0,
+      2.0,
+      1.2486
+    ]
+  },
+  "sets": [
+    {
+      "name": "main",
+      "materials": [
+        "M_Floor",
+        "M_Wall"
+      ]
+    }
+  ],
+  "bake": {
+    "bevel_radius": 0.0371,
+    "ao_distance": 0.9275,
+    "curv_distance": 0.0928,
+    "samples": 16,
+    "margin_px": 8,
+    "cage_extrusion": 0.02,
+    "maps": [
+      "ao",
+      "curvature",
+      "normal_os",
+      "position",
+      "id",
+      "thickness"
+    ],
+    "node_samples": 16,
+    "smooth_px": 1.2
+  },
+  "bakes": {
+    "main": {
+      "size": 1024,
+      "maps": {
+        "ao": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/ao.png",
+          "bits": 8,
+          "seconds": 18.1,
+          "from_highpoly": false
+        },
+        "curvature": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/curvature.png",
+          "bits": 16,
+          "seconds": 24.1,
+          "from_highpoly": false
+        },
+        "normal_os": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/normal_os.png",
+          "bits": 16,
+          "seconds": 9.4,
+          "from_highpoly": false
+        },
+        "position": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/position.png",
+          "bits": 16,
+          "seconds": 0.7,
+          "from_highpoly": false
+        },
+        "id": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/id.png",
+          "bits": 8,
+          "seconds": 0.5,
+          "from_highpoly": false
+        },
+        "thickness": {
+          "file": "/mnt/project-files/handpaint-tool/examples/stone_wall_block.hpp/bakes/main/thickness.png",
+          "bits": 8,
+          "seconds": 8.4,
+          "from_highpoly": false
+        }
+      }
+    }
+  },
+  "modified": "2026-12-16T03:08:37+00:00"
+}

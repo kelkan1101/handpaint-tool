@@ -1,0 +1,559 @@
+"""HandPaint MCP server (stdio, JSON-RPC 2.0, MCP protocol).
+
+Every tool runs the same `hp` command an artist or a script would run, in its own process,
+so the CLI and MCP can never drift apart and a crash in Blender never takes the server down.
+Write tools accept `preview: true` and then also return a small picture of the result.
+
+There is no tool that locks or unlocks a material: `request_lock` only asks the artist.
+
+Run: bash hp mcp [--project path/to/asset.hpp]
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from .cli import VERSION
+
+ROOT = Path(__file__).resolve().parent.parent
+PROTOCOLS = ["2025-06-18", "2025-03-26", "2024-11-05"]
+
+S_SET = {"type": "string", "description": "texture set (default: the only/first set)"}
+S_PREVIEW = {"type": "boolean", "description": "also return a 384 px picture of the result (iso_game)"}
+S_PROJECT = {"type": "string", "description": "project folder (.hpp); default: the open project"}
+LAYER_TYPES = ["fill", "base_palette", "region_fill", "color_variation", "form_light", "contact_shadow",
+               "cavity", "edge_highlight", "wear", "brush_breakup", "lineart", "paint", "color_light", "image",
+               "gradient_map", "thickness_glow", "slope_blur", "stylize", "final_pass"]
+ROLES = ["base", "light", "shadow", "edge", "cavity", "ink", "wear"]
+CAMERAS = ["iso_game", "front", "three_quarter", "top", "back"]
+STROKE = {
+    "type": "object",
+    "description": ("One stroke. space 'pos': points [[x,y,z]] in metres, object space, Z up, radius in metres. "
+                    "space 'uv': points [[u,v]], radius in UV units. space 'screen': points [[x,y]] in pixels on "
+                    "a render_preview tile, with camera and res, radius in pixels. Give color (#rrggbb), role "
+                    "(palette role of the material underneath) or erase: true. Add brush (a preset) or tip (an alpha picture) "
+                    "to stamp a textured brush instead of a plain round line."),
+    "properties": {
+        "space": {"type": "string", "enum": ["pos", "uv", "screen"]},
+        "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "radius": {"type": "number"},
+        "color": {"type": "string"}, "role": {"type": "string", "enum": ROLES},
+        "erase": {"type": "boolean"},
+        "opacity": {"type": "number"}, "hardness": {"type": "number"}, "jitter": {"type": "number"},
+        "camera": {"type": "string", "enum": CAMERAS}, "res": {"type": "integer"},
+        "restore": {"type": "boolean", "description": "carve only: put the layer's alpha back"},
+        "brush": {"type": "string", "description": "brush preset (brush_list); its values fill fields left out"},
+        "tip": {"type": "string", "description": "alpha tip picture (brush_list tips); stamps dabs along the line"},
+        "spacing": {"type": "number"}, "flow": {"type": "number"}, "angle": {"type": "number"},
+        "angle_jitter": {"type": "number"}, "size_jitter": {"type": "number"}, "scatter": {"type": "number"},
+        "follow": {"type": "boolean"}, "seed": {"type": "integer"},
+        "pressure": {"type": "array", "items": {"type": "number"},
+                     "description": "pen pressure 0..1, one per point; scales flow along a tip stroke"},
+        "mirror": {"type": "string", "enum": ["x", "y", "z"],
+                   "description": "pos strokes: also paint the stroke mirrored across the model's middle on this axis"},
+    },
+    "required": ["space", "points", "radius"],
+}
+
+
+def _obj(props: dict, required=(), desc=None):
+    d = {"type": "object", "properties": {"project": S_PROJECT, **props}}
+    if required:
+        d["required"] = list(required)
+    return d
+
+
+TOOLS = [
+    ("project_create", "Create a project from a lowpoly mesh with UVs (glb, fbx, obj). Opens it for later calls.",
+     _obj({"mesh_path": {"type": "string"}, "name": {"type": "string"}, "out": {"type": "string"},
+           "resolution": {"type": "integer", "enum": [256, 512, 1024, 2048, 4096]},
+           "high_mesh": {"type": "string", "description": "optional highpoly for baking"},
+           "ready": {"type": "boolean", "description": "also bake, make ink lines, add the basic layers and "
+                     "evaluate in the same call (about 30 s to 2 min); default false"},
+           "style_preset": {"type": "string"}}, ["mesh_path"])),
+    ("project_open", "Open a project (.hpp folder) for the following calls and return its status.",
+     _obj({"path": {"type": "string"}}, ["path"])),
+    ("project_status", "Sets, bakes, layers, ink, regions, style knobs, lock state and open problems.", _obj({})),
+    ("bake_maps", "Bake maps with Blender (about a minute at 1024).",
+     _obj({"set": S_SET, "maps": {"type": "array", "items": {"type": "string"}},
+           "samples": {"type": "integer"}})),
+    ("stack_init", "Create the layer stack (preset basic: 11 layers, or empty).",
+     _obj({"set": S_SET, "preset": {"type": "string", "enum": ["basic", "empty"]},
+           "force": {"type": "boolean"}, "preview": S_PREVIEW})),
+    ("layer_list", "Layers bottom first, with all parameters.", _obj({"set": S_SET})),
+    ("layer_add", "Add a layer. index 0 = bottom; default top.",
+     _obj({"set": S_SET, "type": {"type": "string", "enum": LAYER_TYPES}, "name": {"type": "string"},
+           "params": {"type": "object"}, "blend": {"type": "string"}, "opacity": {"type": "number"},
+           "mask": {"type": "object"}, "index": {"type": "integer"}, "preview": S_PREVIEW}, ["type"])),
+    ("layer_update", "Change a layer: params are merged; enabled, opacity, blend, name, mask (null removes).",
+     _obj({"set": S_SET, "layer_id": {"type": "string"}, "params": {"type": "object"},
+           "name": {"type": "string"}, "opacity": {"type": "number"}, "blend": {"type": "string"},
+           "enabled": {"type": "boolean"}, "mask": {"type": ["object", "null"]}, "preview": S_PREVIEW},
+          ["layer_id"])),
+    ("layer_remove", "Remove a layer.", _obj({"set": S_SET, "layer_id": {"type": "string"},
+                                              "preview": S_PREVIEW}, ["layer_id"])),
+    ("layer_move", "Move a layer to a new index (0 = bottom).",
+     _obj({"set": S_SET, "layer_id": {"type": "string"}, "to": {"type": "integer"}, "preview": S_PREVIEW},
+          ["layer_id", "to"])),
+    ("mask_set", "Set a layer mask (node tree JSON) or null to remove it.",
+     _obj({"set": S_SET, "layer_id": {"type": "string"}, "mask": {"type": ["object", "null"]},
+           "preview": S_PREVIEW}, ["layer_id", "mask"])),
+    ("palette_get", "Palette colours per material and role.", _obj({"set": S_SET})),
+    ("palette_set", "Set one palette colour.",
+     _obj({"set": S_SET, "material": {"type": "string"}, "role": {"type": "string", "enum": ROLES},
+           "color": {"type": "string"}, "preview": S_PREVIEW}, ["material", "role", "color"])),
+    ("lineart_generate", "Ink strokes from hard edges, material borders and open edges.",
+     _obj({"set": S_SET, "angle": {"type": "number", "description": "degrees, default 30"},
+           "preview": S_PREVIEW})),
+    ("lineart_list", "Ink strokes with id, kind, length and edits.",
+     _obj({"set": S_SET, "kind": {"type": "string", "enum": ["hard_edge", "material_border", "open_edge"]}})),
+    ("lineart_edit", "Turn ink strokes off/on or change their width factor.",
+     _obj({"set": S_SET, "stroke_ids": {"type": "array", "items": {"type": "string"}},
+           "enabled": {"type": "boolean"}, "width": {"type": "number"}, "preview": S_PREVIEW},
+          ["stroke_ids"])),
+    ("pattern_get", "Stone pattern per material.", _obj({"set": S_SET})),
+    ("pattern_set", "Joint pattern for a material: none, ashlar (stone courses), flagstone (paving), "
+     "bricks, planks (wood), shingles (roof tiles), panels (metal), clumps (leaves), rings (round paving around cx, cy).",
+     _obj({"set": S_SET, "material": {"type": "string"},
+           "type": {"type": "string", "enum": ["none", "ashlar", "flagstone", "bricks", "planks",
+                                               "shingles", "panels", "clumps", "rings"]},
+           "params": {"type": "object"}, "preview": S_PREVIEW}, ["material", "type"])),
+    ("material_list", "Material Library entries (shared by all projects): name, group, pattern, palette.",
+     _obj({"group": {"type": "string", "enum": ["stone", "brick", "wood", "roof_tile", "cloth", "metal",
+                                                 "foliage"]}})),
+    ("material_show", "One Material Library entry in full: palette, joint pattern, layer settings.",
+     _obj({"name": {"type": "string"}}, ["name"])),
+    ("material_apply", "Put a library material on materials of the texture set: palette, joints and its "
+     "own layer settings. Other materials keep theirs. One undo step.",
+     _obj({"set": S_SET, "name": {"type": "string"},
+           "materials": {"type": "array", "items": {"type": "string"},
+                         "description": "mesh materials to change; leave out when the set has one"},
+           "preview": S_PREVIEW}, ["name"])),
+    ("material_save", "Store one material of the set as a new library entry for later assets. "
+     "Will not replace an entry unless force is true.",
+     _obj({"set": S_SET, "material": {"type": "string"}, "as_name": {"type": "string"},
+           "group": {"type": "string"}, "label": {"type": "string"}, "description": {"type": "string"},
+           "force": {"type": "boolean"}}, ["material", "as_name"])),
+    ("palette_extract", "Pull a 7-role palette (and accent colours such as moss) from a reference "
+     "picture. Give material to also put it on that material of the open project.",
+     _obj({"image_path": {"type": "string"}, "crop": {"type": "array", "items": {"type": "integer"},
+                                                     "description": "x0, y0, x1, y1 pixels"},
+           "material": {"type": "string"}, "set": S_SET, "save_as": {"type": "string"},
+           "group": {"type": "string"}, "swatch": {"type": "boolean", "description": "return a swatch picture"},
+           "preview": S_PREVIEW}, ["image_path"])),
+    ("region_list", "Regions enclosed by ink (stones, slabs, faces): id, material, area, centre, colour.",
+     _obj({"set": S_SET, "material": {"type": "string"}, "limit": {"type": "integer"}})),
+    ("region_update", "Colour regions (color or palette role), merge them into another, or clear edits.",
+     _obj({"set": S_SET, "region_ids": {"type": "array", "items": {"type": "string"}},
+           "color": {"type": "string"}, "role": {"type": "string", "enum": ROLES},
+           "merge_into": {"type": "string"}, "clear": {"type": "boolean"}, "preview": S_PREVIEW},
+          ["region_ids"])),
+    ("paint_strokes", "Paint strokes on a paint layer (new one under the ink unless layer_id is given). "
+                      "With carve_layer, the strokes cut holes in that layer's alpha instead (any layer type; "
+                      "a stroke with restore: true puts the alpha back).",
+     _obj({"set": S_SET, "strokes": {"type": "array", "items": STROKE}, "layer_id": {"type": "string"},
+           "carve_layer": {"type": "string"}, "brush": {"type": "string"},
+           "name": {"type": "string"}, "clear": {"type": "boolean"}, "preview": S_PREVIEW}, ["strokes"])),
+    ("brush_list", "Brush presets (name, tip, hardness, spacing, flow, jitters) and alpha tip pictures.", _obj({})),
+    ("look_list", "Ready-made art directions (looks), e.g. bright anime cel shading. Each sets style knobs, layers, palette and the game shader at once.", _obj({})),
+    ("look_apply", "Apply a look to the project (undo takes it back). Re-applying never stacks: the palette starts from the one before the first look.",
+     _obj({"name": {"type": "string"}, "set": S_SET, "preview": S_PREVIEW}, ["name"])),
+    ("basecolor_import", "Add a picture made for the mesh's UVs (PNG, JPG, TGA...) as a base colour layer, above the "
+                         "palette layers and below the lighting, wear and ink layers, so those still work on top of it. "
+                         "Resized to the bake size. Undo takes it back.",
+     _obj({"image": {"type": "string", "description": "path to the picture on this computer"}, "set": S_SET,
+           "material": {"type": "string", "description": "only on these materials, comma separated"},
+           "opacity": {"type": "number"}, "flip_v": {"type": "boolean", "description": "flip top to bottom"},
+           "preview": S_PREVIEW}, ["image"])),
+    ("light_bake", "Freeze a color_light layer (a coloured light painted in steps, with an optional hand-drawn line "
+                   "on the light/shadow boundary) into image layers. The color_light layer is switched off, not removed. "
+                   "Add one with layer_add type color_light; params azimuth, elevation (degrees, Z up), light_color, "
+                   "light_amount, shadow_color, shadow_amount, wrap, bands, softness, line, line_color, line_width_px, "
+                   "line_opacity, line_jitter, line_scale, line_all_steps.",
+     _obj({"layer_id": {"type": "string"}, "set": S_SET, "preview": S_PREVIEW}, ["layer_id"])),
+    ("style_get", "Style knobs 0..1 (0.5 = defaults).", _obj({})),
+    ("style_set", "Set style knobs and/or start from a preset.",
+     _obj({"knobs": {"type": "object", "properties": {k: {"type": "number"} for k in
+                     ["light_dark", "edge_emphasis", "cleanliness", "detail_density", "warmth"]}},
+           "preset": {"type": "string"}, "preview": S_PREVIEW})),
+    ("shader_get", "Game shader settings (cast shadow tint, silhouette outline) used by web and Unity.", _obj({})),
+    ("shader_set", "Change game shader settings: shadow_tint, shadow_strength, shadow_softness, outline_color, "
+                   "outline_width_px, outline_opacity, outline_jitter (0..1, hand-drawn thick-thin outline), outline_jitter_scale (m), exposure, ambient_tint. "
+                   "light_mode: baked (light painted in the texture, default) or cel (texture keeps flat paint, the shader splits the game light into steps "
+                   "using each material's palette); cel tuning: cel_bands (2, 3 or auto), cel_softness (0..1 or auto), cel_wrap (0..1 or auto), "
+                   "cel_shadow_mix (0..1, shadow colour toward shadow_tint). Only light_mode changes which texture is exported.",
+     _obj({"values": {"type": "object", "description": "name: value"}}, ["values"])),
+    ("export_web", "Write <name>.glb, albedo PNGs, <name>.handpaint.json and hp_material.js for a three.js game. "
+                   "Uses the locked texture if locked, else the current draft (state says which).",
+     _obj({"out": {"type": "string", "description": "folder; default <project>/export/web"}})),
+    ("export_unity", "Write an Assets/HandPaint folder (FBX, albedo, URP shader, import script) and a zip for Unity. "
+                     "Uses the locked texture if locked, else the current draft.",
+     _obj({"out": {"type": "string", "description": "folder; default <project>/export/unity"}})),
+    ("evaluate", "Compute the albedo texture (about 5 s at 1024).", _obj({"set": S_SET})),
+    ("render_preview", "Picture of the mesh from one or more cameras, side by side.",
+     _obj({"set": S_SET, "cameras": {"type": "array", "items": {"type": "string", "enum": CAMERAS}},
+           "light": {"type": "string", "enum": ["flat", "game"]},
+           "channel": {"type": "string",
+                       "description": "final, upto:<layer>, solo:<layer>, regions, ink, bake:<map>"},
+           "overlay": {"type": "string", "enum": ["regions", "ink"]},
+           "size": {"type": "integer"}, "with_uv": {"type": "boolean"}})),
+    ("inspect_point", "What is at a point: material, region, bake values, and with layers: true the colour "
+                      "after each layer. Give uv [u,v], pos [x,y,z] or screen [x,y] with camera and res.",
+     _obj({"set": S_SET, "uv": {"type": "array", "items": {"type": "number"}},
+           "pos": {"type": "array", "items": {"type": "number"}},
+           "screen": {"type": "array", "items": {"type": "number"}},
+           "camera": {"type": "string", "enum": CAMERAS}, "res": {"type": "integer"},
+           "layers": {"type": "boolean"}})),
+    ("history_list", "Edits of the layer stack, oldest first.", _obj({"set": S_SET})),
+    ("history_undo", "Undo the last stack edit(s).",
+     _obj({"set": S_SET, "steps": {"type": "integer"}, "preview": S_PREVIEW})),
+    ("request_lock", "Ask the artist to lock the set. Agents cannot lock or unlock.",
+     _obj({"set": S_SET, "note": {"type": "string"}})),
+]
+WRITE_TOOLS = {n for n, _, s in TOOLS if "preview" in s["properties"]}
+
+
+class Server:
+    def __init__(self, default_project=None):
+        self.project = str(Path(default_project).resolve()) if default_project else None
+
+    # ------------------------------------------------------------------ hp runner
+    def hp(self, argv):
+        from .cli import in_process_ok, run_in_process
+
+        if in_process_ok(argv):
+            try:
+                return run_in_process(argv)
+            except Exception as e:
+                return {"ok": False, "error": "hp_failed", "message": str(e)}
+        env = dict(os.environ)
+        env["PYTHONPATH"] = str(ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        r = subprocess.run([sys.executable, "-m", "handpaint.cli", *argv], cwd="/tmp" if os.path.isdir("/tmp") else None,
+                           env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+        try:
+            out = json.loads(r.stdout) if r.stdout.strip() else None
+        except json.JSONDecodeError:
+            out = None
+        if out is None:
+            tail = "\n".join(r.stderr.strip().splitlines()[-12:])
+            out = {"ok": False, "error": "hp_failed", "message": f"hp exited with {r.returncode}", "log": tail}
+        return out
+
+    def proj(self, args):
+        p = args.get("project") or self.project
+        if not p:
+            raise ToolError("no_project: call project_open or project_create first, or pass project")
+        return p
+
+    # ------------------------------------------------------------------ tools
+    def call(self, name, args):
+        A = []
+        def opt(flag, key, fmt=str):
+            if args.get(key) is not None:
+                A.extend([flag, fmt(args[key])])
+        def set_opt():
+            opt("--set", "set")
+
+        j = lambda v: json.dumps(v, ensure_ascii=False)
+        if name == "project_create":
+            A = ["new", args["mesh_path"]]
+            opt("--name", "name"); opt("--out", "out"); opt("--size", "resolution"); opt("--high", "high_mesh")
+            if args.get("ready"):
+                A.append("--ready")
+            res = self.hp(A)
+            if res.get("ok"):
+                self.project = res["project"]
+                if args.get("style_preset"):
+                    res["style"] = self.hp(["style", "set", self.project, "--preset", args["style_preset"]])
+            return res, None
+        if name == "project_open":
+            path = str(Path(args["path"]).expanduser().resolve())
+            res = self.hp(["status", path])
+            if res.get("ok"):
+                self.project = path
+            return res, None
+        if name == "material_list":
+            A = ["material", "list"]; opt("--group", "group")
+            return self.hp(A), None
+        if name == "material_show":
+            return self.hp(["material", "show", args["name"]]), None
+        if name == "palette_extract":
+            A = ["palette", "extract", str(Path(args["image_path"]).expanduser().resolve())]
+            if args.get("crop"):
+                A += ["--crop", ",".join(str(int(v)) for v in args["crop"])]
+            if args.get("material"):
+                A += ["--project", self.proj(args), "--material", args["material"]]; set_opt()
+            opt("--save-as", "save_as"); opt("--group", "group")
+            sw = None
+            if args.get("swatch"):
+                import tempfile
+                sw = str(Path(tempfile.mkdtemp(prefix="hp_sw_")) / "swatch.png")
+                A += ["--out", sw]
+            res = self.hp(A)
+            img = res.get("swatch") if res.get("ok") else None
+            if res.get("ok") and args.get("material") and args.get("preview"):
+                pv = ["preview", self.proj(args), "--size", "384"] + (["--set", args["set"]] if args.get("set") else [])
+                pr = self.hp(pv)
+                if pr.get("ok"):
+                    img = pr.get("image")
+                else:
+                    res["preview_error"] = pr
+            return res, img
+        P = self.proj(args)
+        if name == "project_status":
+            A = ["status", P]
+        elif name == "bake_maps":
+            A = ["bake", P]; set_opt(); opt("--samples", "samples")
+            if args.get("maps"):
+                A += ["--maps", ",".join(args["maps"])]
+        elif name == "stack_init":
+            A = ["stack-init", P]; set_opt(); opt("--preset", "preset")
+            if args.get("force"):
+                A.append("--force")
+        elif name == "layer_list":
+            A = ["layer", "list", P]; set_opt()
+        elif name == "layer_add":
+            A = ["layer", "add", P, "--type", args["type"]]; set_opt(); opt("--name", "name")
+            opt("--params", "params", j); opt("--blend", "blend"); opt("--opacity", "opacity")
+            opt("--mask", "mask", j); opt("--index", "index")
+        elif name == "layer_update":
+            A = ["layer", "update", P, args["layer_id"]]; set_opt(); opt("--params", "params", j)
+            opt("--name", "name"); opt("--opacity", "opacity"); opt("--blend", "blend")
+            if args.get("enabled") is not None:
+                A += ["--enabled", "true" if args["enabled"] else "false"]
+            if "mask" in args:
+                A += ["--mask", "none" if args["mask"] is None else j(args["mask"])]
+        elif name == "layer_remove":
+            A = ["layer", "remove", P, args["layer_id"]]; set_opt()
+        elif name == "layer_move":
+            A = ["layer", "move", P, args["layer_id"], "--to", str(args["to"])]; set_opt()
+        elif name == "mask_set":
+            A = ["mask-set", P, args["layer_id"], "--mask", "none" if args.get("mask") is None else j(args["mask"])]
+            set_opt()
+        elif name == "palette_get":
+            A = ["palette", "get", P]; set_opt()
+        elif name == "palette_set":
+            A = ["palette", "set", P, "--material", args["material"], "--role", args["role"],
+                 "--color", args["color"]]; set_opt()
+        elif name == "lineart_generate":
+            A = ["lineart", "generate", P]; set_opt(); opt("--angle", "angle")
+        elif name == "lineart_list":
+            A = ["lineart", "list", P]; set_opt(); opt("--kind", "kind")
+        elif name == "lineart_edit":
+            A = ["lineart", "edit", P, "--stroke", ",".join(args["stroke_ids"])]; set_opt()
+            if args.get("enabled") is not None:
+                A += ["--enabled", "true" if args["enabled"] else "false"]
+            opt("--width", "width")
+        elif name == "material_apply":
+            A = ["material", "apply", args["name"], P]; set_opt()
+            if args.get("materials"):
+                A += ["--material", ",".join(args["materials"])]
+        elif name == "material_save":
+            A = ["material", "save-from", P, "--material", args["material"], "--as", args["as_name"]]
+            set_opt(); opt("--group", "group"); opt("--label", "label"); opt("--description", "description")
+            if args.get("force"):
+                A.append("--force")
+        elif name == "pattern_get":
+            A = ["pattern", "get", P]; set_opt()
+        elif name == "pattern_set":
+            A = ["pattern", "set", P, "--material", args["material"], "--type", args["type"]]; set_opt()
+            opt("--params", "params", j)
+        elif name == "region_list":
+            A = ["region", "list", P]; set_opt(); opt("--material", "material"); opt("--limit", "limit")
+        elif name == "region_update":
+            A = ["region", "update", P, ",".join(args["region_ids"])]; set_opt()
+            opt("--color", "color"); opt("--role", "role"); opt("--merge-into", "merge_into")
+            if args.get("clear"):
+                A.append("--clear")
+        elif name == "paint_strokes":
+            A = ["paint", P, "--strokes", j(args["strokes"])]; set_opt()
+            opt("--layer", "layer_id"); opt("--name", "name"); opt("--carve", "carve_layer"); opt("--brush", "brush")
+            if args.get("clear"):
+                A.append("--clear")
+        elif name == "brush_list":
+            A = ["brush", "list", P]
+        elif name == "look_list":
+            A = ["look", "list"]
+        elif name == "look_apply":
+            A = ["look", "apply", P, args["name"]]; set_opt()
+        elif name == "basecolor_import":
+            A = ["basecolor", "import", P, args["image"]]; set_opt()
+            opt("--material", "material"); opt("--opacity", "opacity")
+            if args.get("flip_v"):
+                A.append("--flip-v")
+        elif name == "light_bake":
+            A = ["light", "bake", P, args["layer_id"]]; set_opt()
+        elif name == "style_get":
+            A = ["style", "get", P]
+        elif name == "style_set":
+            A = ["style", "set", P] + [f"{k}={v}" for k, v in (args.get("knobs") or {}).items()]
+            opt("--preset", "preset")
+        elif name == "shader_get":
+            A = ["shader", "get", P]
+        elif name == "shader_set":
+            vals = args.get("values") or {}
+            if not vals:
+                raise ToolError("values is empty")
+            A = ["shader", "set", P] + [f"{k}={v}" for k, v in vals.items()]
+        elif name in ("export_web", "export_unity"):
+            A = ["export", name.split("_")[1], P]; opt("--out", "out")
+        elif name == "evaluate":
+            A = ["evaluate", P]; set_opt()
+        elif name == "render_preview":
+            A = ["preview", P]; set_opt()
+            if args.get("cameras"):
+                A += ["--camera", ",".join(args["cameras"])]
+            opt("--light", "light"); opt("--channel", "channel"); opt("--overlay", "overlay")
+            opt("--size", "size")
+            if args.get("with_uv"):
+                A.append("--with-uv")
+            res = self.hp(A)
+            return res, res.get("image") if res.get("ok") else None
+        elif name == "inspect_point":
+            A = ["inspect", P]; set_opt()
+            if args.get("uv"):
+                A += ["--uv", ",".join(map(str, args["uv"]))]
+            elif args.get("pos"):
+                A += [f"--pos={','.join(map(str, args['pos']))}"]
+            elif args.get("screen"):
+                A += ["--screen", ",".join(map(str, args["screen"]))]
+                opt("--camera", "camera"); opt("--res", "res")
+            if args.get("layers"):
+                A.append("--layers")
+        elif name == "history_list":
+            A = ["history", P]; set_opt()
+        elif name == "history_undo":
+            A = ["undo", P]; set_opt(); opt("--steps", "steps")
+        elif name == "request_lock":
+            A = ["request-lock", P]; set_opt(); opt("--note", "note")
+        else:
+            raise ToolError(f"unknown tool '{name}'")
+        res = self.hp(A)
+        img = None
+        if name in WRITE_TOOLS and args.get("preview") and res.get("ok"):
+            pv = ["preview", P, "--size", "384"] + (["--set", args["set"]] if args.get("set") else [])
+            pr = self.hp(pv)
+            img = pr.get("image") if pr.get("ok") else None
+            if not pr.get("ok"):
+                res["preview_error"] = pr
+        return res, img
+
+    # ------------------------------------------------------------------ resources
+    def resources(self):
+        if not self.project:
+            return []
+        out = [{"uri": "hp://project/status", "name": "project status", "mimeType": "application/json"}]
+        st = self.hp(["status", self.project])
+        for s in st.get("sets", []):
+            out.append({"uri": f"hp://project/stack/{s['name']}", "name": f"layer stack '{s['name']}'",
+                        "mimeType": "application/json"})
+            out.append({"uri": f"hp://project/lineart/{s['name']}", "name": f"ink and regions '{s['name']}'",
+                        "mimeType": "application/json"})
+        return out
+
+    def read_resource(self, uri):
+        if not self.project:
+            raise ToolError("no project is open")
+        root = Path(self.project)
+        if uri == "hp://project/status":
+            return json.dumps(self.hp(["status", self.project]), ensure_ascii=False, indent=1)
+        for prefix, files in (("hp://project/stack/", ["stack.json"]),
+                              ("hp://project/lineart/", ["lineart.json", "regions.json"])):
+            if uri.startswith(prefix):
+                name = uri[len(prefix):]
+                if "/" in name or name in ("", ".", ".."):
+                    break
+                data = {}
+                for f in files:
+                    fp = root / "sets" / name / f
+                    if fp.exists():
+                        data[f] = json.loads(fp.read_text())
+                if not data:
+                    raise ToolError(f"nothing at {uri}")
+                return json.dumps(data, ensure_ascii=False, indent=1)
+        raise ToolError(f"unknown resource {uri}")
+
+    # ------------------------------------------------------------------ protocol
+    def handle(self, msg):
+        method = msg.get("method")
+        params = msg.get("params") or {}
+        if method == "initialize":
+            v = params.get("protocolVersion")
+            return {"protocolVersion": v if v in PROTOCOLS else PROTOCOLS[0],
+                    "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
+                    "serverInfo": {"name": "handpaint", "version": VERSION},
+                    "instructions": ("HandPaint paints stylized hand-painted textures. Usual order: project_create "
+                                     "or project_open, bake_maps, stack_init, lineart_generate, then style_set, "
+                                     "pattern_set, region_update, layer_update and paint_strokes, checking with "
+                                     "render_preview. Use preview: true on edits to see the result. Only the artist "
+                                     "locks a material; call request_lock when the look is ready.")}
+        if method == "ping":
+            return {}
+        if method == "tools/list":
+            return {"tools": [{"name": n, "description": d, "inputSchema": s} for n, d, s in TOOLS]}
+        if method == "tools/call":
+            name, args = params.get("name"), params.get("arguments") or {}
+            try:
+                res, img = self.call(name, args)
+            except ToolError as e:
+                return {"content": [{"type": "text", "text": str(e)}], "isError": True}
+            content = [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=1)}]
+            if img and Path(img).exists():
+                content.append({"type": "image", "mimeType": "image/png",
+                                "data": base64.b64encode(Path(img).read_bytes()).decode()})
+            return {"content": content, "isError": not res.get("ok", False)}
+        if method == "resources/list":
+            return {"resources": self.resources()}
+        if method == "resources/templates/list":
+            return {"resourceTemplates": [
+                {"uriTemplate": "hp://project/stack/{set}", "name": "layer stack of a set", "mimeType": "application/json"},
+                {"uriTemplate": "hp://project/lineart/{set}", "name": "ink strokes and regions of a set",
+                 "mimeType": "application/json"}]}
+        if method == "resources/read":
+            uri = params.get("uri", "")
+            return {"contents": [{"uri": uri, "mimeType": "application/json", "text": self.read_resource(uri)}]}
+        raise RpcError(-32601, f"method not found: {method}")
+
+
+class ToolError(Exception):
+    pass
+
+
+class RpcError(Exception):
+    def __init__(self, code, message):
+        super().__init__(message)
+        self.code = code
+
+
+def serve(default_project=None, stdin=None, stdout=None):
+    srv = Server(default_project)
+    inp = stdin or sys.stdin
+    out = stdout or sys.stdout
+    for line in inp:
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            msg = json.loads(line)
+        except json.JSONDecodeError:
+            out.write(json.dumps({"jsonrpc": "2.0", "id": None,
+                                  "error": {"code": -32700, "message": "parse error"}}) + "\n")
+            out.flush()
+            continue
+        if "id" not in msg:  # notification
+            continue
+        try:
+            result = srv.handle(msg)
+            reply = {"jsonrpc": "2.0", "id": msg["id"], "result": result}
+        except RpcError as e:
+            reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": e.code, "message": str(e)}}
+        except ToolError as e:
+            reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32602, "message": str(e)}}
+        except Exception as e:  # keep serving
+            reply = {"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32603, "message": f"{type(e).__name__}: {e}"}}
+        out.write(json.dumps(reply, ensure_ascii=False) + "\n")
+        out.flush()

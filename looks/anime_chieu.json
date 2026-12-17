@@ -1,0 +1,117 @@
+{
+ "name": "anime_chieu",
+ "label": "Anime nắng chiều",
+ "note": "Nắng vàng ấm, màu đậm và tươi, bóng tím rõ, sáng tối 2 tầng sắc nét, cạnh sáng nổi bật, viền bao rõ hơn. Hợp cảnh hoàng hôn, sa mạc.",
+ "knobs": {
+  "light_dark": 0.7,
+  "edge_emphasis": 0.55,
+  "cleanliness": 0.88,
+  "detail_density": 0.5,
+  "warmth": 0.85
+ },
+ "palette": {
+  "sat": 1.32,
+  "value": 1.02,
+  "light_lift": 0.45,
+  "shadow_hue": "#4b3f93",
+  "shadow_mix": 0.42,
+  "shadow_sat": 1.1,
+  "shadow_value": 0.95,
+  "cavity_to_shadow": 0.4,
+  "ink_from_shadow": 0.4,
+  "ink_value": 0.45,
+  "edge_white": 0.35,
+  "wear_to_light": 0.6
+ },
+ "layers": {
+  "form_light": {
+   "params": {
+    "bands": 2,
+    "band_softness": 0.08,
+    "wrap": 0.2,
+    "shadow_amount": 0.95,
+    "light_amount": 0.9,
+    "height_dark": 0.12
+   }
+  },
+  "region_fill": {
+   "params": {
+    "value_var": 0.06,
+    "sat_var": 0.07,
+    "hue_var": 0.01
+   }
+  },
+  "color_variation": {
+   "params": {
+    "value_amount": 0.04,
+    "sat_amount": 0.06,
+    "hue_amount": 0.006
+   }
+  },
+  "contact_shadow": {
+   "params": {
+    "strength": 0.45,
+    "gamma": 1.5
+   }
+  },
+  "cavity": {
+   "opacity": 0.5,
+   "params": {
+    "breakup": 0.0,
+    "levels": [
+     0.18,
+     0.65
+    ]
+   }
+  },
+  "edge_highlight": {
+   "opacity": 0.95,
+   "params": {
+    "threshold": 0.16,
+    "softness": 0.08,
+    "breakup": 0.0,
+    "up_bias": 0.95
+   }
+  },
+  "wear": {
+   "enabled": false
+  },
+  "brush_breakup": {
+   "params": {
+    "amount": 0.015,
+    "dab": 0.1
+   }
+  },
+  "lineart_pattern": {
+   "opacity": 0.6,
+   "params": {
+    "pattern_width_px": 2.0,
+    "width_px": 2.0,
+    "wobble": 0.08,
+    "breakup": 0.03,
+    "taper_px": 4.0
+   }
+  },
+  "lineart_form": {
+   "opacity": 0.9,
+   "params": {
+    "width_px": 2.8,
+    "wobble": 0.05,
+    "breakup": 0.0,
+    "taper_px": 4.0
+   }
+  }
+ },
+ "shader": {
+  "shadow_tint": "#5f4f9e",
+  "shadow_strength": 0.55,
+  "shadow_softness": 0.1,
+  "outline_color": "",
+  "outline_width_px": 1.8,
+  "outline_opacity": 1.0,
+  "exposure": 1.0,
+  "ambient_tint": "#fff4e6",
+  "outline_jitter": 0.65,
+  "outline_jitter_scale": 0.22
+ }
+}

@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>HandPaint</title>
+<meta name="claude:search" content="HandPaint, a small hand-painted texture editor in the browser. A 3D view of a stone wall block with a layer list, palette swatches, stone regions you click to recolor, ink line controls, style sliders, a material library, undo history and a lock button. Dark warm brown interface, similar to a slimmed-down Substance Painter.">
+<link rel="stylesheet" href="web/style.css">
+<script type="importmap">
+{ "imports": { "three": "./web/vendor/three.module.min.js" } }
+</script>
+<script>window.HP = { token: "__HP_TOKEN__", mode: "__HP_MODE__" };</script>
+</head>
+<body>
+<header id="top">
+  <div class="brand">HandPaint</div>
+  <button id="openBtn" title="Mở project khác, nhập OBJ/FBX/glTF hoặc dùng mesh mẫu">Mở / Nhập mesh</button>
+  <div id="projName" class="proj"></div>
+  <select id="setSel" title="Bộ texture"></select>
+  <label class="lbl">Xem
+    <select id="chanSel"></select>
+  </label>
+  <div class="seg" id="lightSeg">
+    <button data-light="flat" class="on" title="Màu texture đúng như vẽ">Phẳng</button>
+    <button data-light="game" title="Thêm ánh sáng và bóng đổ như trong game">Ánh sáng game</button>
+  </div>
+  <div class="grow"></div>
+  <span id="busy" class="busy" hidden>Đang tính…</span>
+  <span id="statePill" class="pill">Đang sửa</span>
+  <button id="lockBtn" class="primary">Chốt material</button>
+</header>
+
+<div id="banner" class="banner" hidden></div>
+
+<main>
+  <aside id="side">
+    <nav id="tabs">
+      <button data-tab="layers" class="on">Lớp</button>
+      <button data-tab="colors">Màu</button>
+      <button data-tab="regions">Vùng &amp; nét</button>
+      <button data-tab="style">Phong cách</button>
+      <button data-tab="shader">Shader game</button>
+      <button data-tab="library">Thư viện</button>
+      <button data-tab="history">Lịch sử</button>
+    </nav>
+    <section id="panel"></section>
+  </aside>
+
+  <section id="viewWrap">
+    <div id="tools" class="tools">
+      <button data-tool="orbit" class="on" title="Kéo để xoay, cuộn để zoom">Xoay</button>
+      <button data-tool="pick" title="Bấm lên mesh để chọn một vùng (viên đá)">Chọn vùng</button>
+      <button data-tool="ink" title="Bấm gần một nét mực để tắt, bật hoặc đổi độ dày">Sửa nét</button>
+      <button data-tool="brush" title="Kéo trên mesh để tô">Cọ</button>
+      <span class="sep"></span>
+      <button id="undoBtn" title="Hoàn tác thay đổi cuối (Ctrl+Z)">Hoàn tác</button>
+      <button id="resetCam" title="Về góc nhìn game">Góc game</button>
+    </div>
+    <div id="brushBar" class="brushbar" hidden>
+      <label>Cọ <img id="brushTipImg" class="tipimg" alt="">
+        <select id="brushPreset"><option value="">Tròn trơn</option></select>
+      </label>
+      <button id="brushTipImport" title="Thêm ảnh trắng đen làm đầu cọ alpha (trắng là phần tô)">+ Đầu cọ</button>
+      <input type="file" id="brushTipFile" accept="image/*" hidden>
+      <label>Kiểu
+        <select id="brushMode">
+          <option value="paint">Tô màu</option>
+          <option value="erase">Tẩy nét đã tô</option>
+          <option value="carve">Khoét layer</option>
+          <option value="restore">Trả lại chỗ đã khoét</option>
+        </select>
+      </label>
+      <label id="brushTargetL" hidden>Layer <select id="brushTarget"></select></label>
+      <span id="brushColorGroup" class="row">
+        <label>Màu <input type="color" id="brushColor" value="#c8a173"></label>
+        <label>hoặc
+          <select id="brushRole">
+            <option value="">(màu tự chọn)</option>
+            <option value="base">nền</option><option value="light">sáng</option>
+            <option value="shadow">tối</option><option value="edge">cạnh</option>
+            <option value="cavity">khe</option><option value="ink">mực</option>
+            <option value="wear">mòn</option>
+          </select>
+        </label>
+      </span>
+      <label>Cỡ <input type="range" id="brushSize" min="1" max="40" value="6"> <span id="brushSizeV">6 cm</span></label>
+      <label>Độ đậm <input type="range" id="brushOpacity" min="5" max="100" value="80"></label>
+      <label title="Mỗi lần chấm cọ đậm bao nhiêu; thấp thì tô chồng nhiều lần mới đậm">Dòng chảy <input type="range" id="brushFlow" min="5" max="100" value="100"></label>
+      <label title="Cạnh cọ cứng hay mềm">Độ cứng <input type="range" id="brushHard" min="0" max="100" value="60"></label>
+      <label title="Khoảng cách giữa các lần chấm cọ">Giãn <input type="range" id="brushSpacing" min="5" max="150" value="25"></label>
+      <label title="Vẽ thêm nét đối xứng qua giữa model">Đối xứng
+        <select id="brushMirror"><option value="">không</option><option value="x">trái phải (X)</option><option value="y">trước sau (Y)</option><option value="z">trên dưới (Z)</option></select>
+      </label>
+      <label title="Bút cảm ứng: ấn mạnh thì đậm, ấn nhẹ thì nhạt (cần chọn một đầu cọ)"><input type="checkbox" id="brushPressure" checked> Lực bút</label>
+      <button id="brushPick" title="Hút màu: bấm lên model để lấy màu chỗ đó (phím P)">Hút màu</button>
+    </div>
+    <div id="view"></div>
+    <div id="boot" class="boot">
+      <img id="bootImg" alt="Ảnh mẫu đã vẽ sẵn" hidden>
+      <p id="bootMsg">Đang tải…</p>
+    </div>
+    <div id="samples" class="samples" hidden></div>
+    <div id="inspector" class="inspector" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+    <div id="hint" class="hint"></div>
+  </section>
+</main>
+
+<dialog id="lockDlg">
+  <form method="dialog" id="lockForm">
+    <h2 id="lockTitle">Chốt material</h2>
+    <div id="lockBody"></div>
+    <label class="block">Gõ tên project <b id="lockName"></b> để xác nhận
+      <input id="lockInput" autocomplete="off" spellcheck="false">
+    </label>
+    <label class="block" id="lockNoteWrap">Ghi chú (không bắt buộc)
+      <input id="lockNote" maxlength="300">
+    </label>
+    <p id="lockErr" class="err"></p>
+    <div class="row end">
+      <button value="cancel" formnovalidate>Huỷ</button>
+      <button id="lockGo" class="primary" value="ok" disabled>Chốt</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="importDlg" class="wide">
+  <form method="dialog" id="importForm">
+    <h2>Mở hoặc nhập mesh</h2>
+    <p id="impDemo" class="note" hidden>Bản xem thử trên web không bake được map, nên chỉ mở được 3 mẫu đã bake sẵn bên dưới. Để nhập OBJ, FBX hoặc glTF của bạn, cài HandPaint trên máy rồi mở trình sửa từ đó.</p>
+
+    <h3>Nhập mesh của bạn</h3>
+    <label class="block">Lowpoly đã cắt UV (.obj kèm .mtl, .fbx, .glb, .gltf kèm .bin)
+      <input type="file" id="impLow" multiple accept=".obj,.mtl,.fbx,.glb,.gltf,.bin">
+    </label>
+    <label class="block">Highpoly để bake normal (không bắt buộc)
+      <input type="file" id="impHigh" accept=".obj,.fbx,.glb,.gltf">
+    </label>
+    <div class="row">
+      <label>Tên project <input id="impName" placeholder="tự lấy theo tên file" maxlength="60" spellcheck="false"></label>
+      <label>Cỡ texture
+        <select id="impSize"><option>512</option><option selected>1024</option><option>2048</option></select>
+      </label>
+    </div>
+    <div class="row end"><button type="button" id="impGo" class="primary">Nhập và bake</button></div>
+
+    <h3>Mesh mẫu</h3>
+    <div id="impSamples" class="list"></div>
+
+    <h3>Project đã có</h3>
+    <div id="impProjects" class="list"></div>
+
+    <p id="impStatus" class="status"></p>
+    <p id="impErr" class="err"></p>
+    <div class="row end"><button value="cancel" id="impClose" formnovalidate>Đóng</button></div>
+  </form>
+</dialog>
+
+<dialog id="askDlg">
+  <form method="dialog">
+    <p id="askMsg"></p>
+    <div class="row end"><button value="cancel">Không</button><button value="ok" class="primary">Đồng ý</button></div>
+  </form>
+</dialog>
+
+<script type="module" src="web/app.js" id="appScript"></script>
+<script>
+{
+  // Boot messages: say what is loading, and show any error on the page instead of a blank view.
+  const msg = (t, bad) => { const m = document.getElementById('bootMsg'); const b = document.getElementById('boot');
+    if (!m || !b) return; b.hidden = false; m.textContent = t; m.className = bad ? 'bad' : ''; };
+  window.HP_boot = { msg, done() { const b = document.getElementById('boot'); if (b) b.hidden = true; clearTimeout(slow); } };
+  // Browser notices that are not errors (a resize that settled on the next frame) are ignored.
+  const benign = (t) => /ResizeObserver loop/i.test(String(t || ''));
+  // Before the page is up, an error replaces the loading message; after that it is a short note that
+  // goes away, so it never covers the 3D view.
+  let up = false;
+  const report = (t) => {
+    if (benign(t)) return;
+    console.error(t);
+    if (!up) return msg('Lỗi khi mở trang: ' + t, true);
+    if (window.HP_toast) window.HP_toast('Lỗi trên trang: ' + t, true);
+  };
+  const done0 = window.HP_boot.done;
+  window.HP_boot.done = () => { up = true; done0(); };
+  window.addEventListener('error', (e) => { if (benign(e.message)) { e.preventDefault(); e.stopImmediatePropagation(); return; } report(e.message || 'không rõ'); });
+  window.addEventListener('unhandledrejection', (e) => report((e.reason && e.reason.message) || e.reason || 'không rõ'));
+  const app = document.getElementById('appScript');
+  if (app) app.addEventListener('error', () => msg('Không tải được phần chính của trang (web/app.js). Tải lại trang thử nhé.', true));
+  // demo page: show a painted picture of the sample at once, before the 3D view is ready
+  const HPc = window.HP || {};
+  if (HPc.mode === 'demo') {
+    const img = document.getElementById('bootImg');
+    const dirs = { 'ruin-pillar': 'data_ruin_pillar', 'sample-block': 'data_sample_block' };
+    const key = (location.hash || '').replace('#', '');
+    const show = (src) => { img.src = src; img.hidden = false; };
+    if (dirs[key]) fetch(dirs[key] + '/poster.jpg').then((r) => r.ok ? r.blob() : null)
+      .then((b) => b && show(URL.createObjectURL(b))).catch(() => {});
+    else if (HPc.poster) show(HPc.poster);
+    msg(dirs[key] ? 'Đang tải mẫu…' : 'Đang tải mẫu tường đá…');
+  }
+  const slow = setTimeout(() => msg('Vẫn đang tải… Nếu lâu quá, bấm tải lại trang.'), 20000);
+}
+</script>
+</body>
+</html>

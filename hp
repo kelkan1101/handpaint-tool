@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# HandPaint CLI launcher (Linux, macOS). Needs the HandPaint Python (see setup.sh).
+HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
+if [ -n "$HP_PYTHON" ]; then PY="$HP_PYTHON"
+elif [ -x "$HERE/.venv/bin/python" ]; then PY="$HERE/.venv/bin/python"
+else PY="/opt/hp-venv/bin/python"; fi
+PYTHONUTF8=1 PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m handpaint.cli "$@"

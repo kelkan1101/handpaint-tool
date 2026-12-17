@@ -1,0 +1,44 @@
+{
+  "schema_version": 1,
+  "name": "roof_tile",
+  "group": "roof_tile",
+  "label": "Ngói",
+  "description": "Ngói đất nung xếp hàng so le, mép dưới mỗi viên cong phủ lên hàng dưới, bóng đậm dưới mép.",
+  "palette": {
+    "base": "#8e4a34",
+    "light": "#b8694a",
+    "shadow": "#552a1f",
+    "edge": "#d68a64",
+    "cavity": "#2f1510",
+    "ink": "#2a120c",
+    "wear": "#a66e55"
+  },
+  "pattern": {
+    "type": "shingles",
+    "row_h": 0.11,
+    "brick_len": 0.15,
+    "jitter": 0.05,
+    "warp": 0.012,
+    "seed": 1,
+    "round": 0.5
+  },
+  "layer_params": {
+    "region_fill": {
+      "hue_var": 0.025,
+      "value_var": 0.16,
+      "sat_var": 0.15
+    },
+    "contact_shadow": {
+      "joint_weight": 0.75,
+      "joint_px": 10.0
+    },
+    "form_light": {
+      "bands": 3,
+      "band_softness": 0.3
+    },
+    "lineart@ink pattern": {
+      "pattern_width_px": 2.8
+    }
+  },
+  "source": "builtin"
+}

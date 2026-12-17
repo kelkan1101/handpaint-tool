@@ -1,0 +1,24 @@
+{
+ "schema_version": 1,
+ "patterns": {
+  "M_Floor": {
+   "type": "flagstone",
+   "cell": 0.3,
+   "jitter": 0.85,
+   "seed": 1,
+   "sides": "ashlar",
+   "warp": 0.08
+  },
+  "M_Wall": {
+   "type": "ashlar",
+   "row_h": 0.22,
+   "brick_len": 0.42,
+   "jitter": 0.35,
+   "row_jitter": 0.0,
+   "seed": 1,
+   "caps": "flagstone",
+   "warp": 0.025
+  }
+ },
+ "overrides": {}
+}

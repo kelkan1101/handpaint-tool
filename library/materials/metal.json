@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "name": "metal",
+  "group": "metal",
+  "label": "Kim loại",
+  "description": "Sắt sẫm chia tấm vuông, cạnh sáng gắt, sáng tối chia bậc, gỉ nâu đọng ở khe, mối nối và phần dưới, chảy vệt xuống.",
+  "palette": {
+    "base": "#6b6660",
+    "light": "#9a948a",
+    "shadow": "#3e3a36",
+    "edge": "#d8cfbf",
+    "cavity": "#24211e",
+    "ink": "#1b1916",
+    "wear": "#9a6a46"
+  },
+  "pattern": {
+    "type": "panels",
+    "row_h": 0.45,
+    "brick_len": 0.45,
+    "jitter": 0.0,
+    "warp": 0.0,
+    "seed": 1
+  },
+  "layer_params": {
+    "region_fill": {
+      "value_var": 0.05,
+      "hue_var": 0.005
+    },
+    "form_light": {
+      "bands": 3,
+      "band_softness": 0.2
+    },
+    "edge_highlight": {
+      "threshold": 0.12,
+      "softness": 0.2
+    },
+    "wear": {
+      "noise_scale": 0.03,
+      "threshold": 0.66,
+      "amount": 0.75,
+      "edge": 0.1,
+      "joint": 0.6,
+      "top_bias": 0.0,
+      "cavity": 0.8,
+      "bottom": 0.25,
+      "drip": 0.9
+    },
+    "brush_breakup": {
+      "amount": 0.03
+    }
+  },
+  "source": "builtin"
+}

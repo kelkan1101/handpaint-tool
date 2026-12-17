@@ -1,0 +1,146 @@
+# Cài HandPaint trên máy (hướng dẫn cho Claude Code)
+
+File này viết cho Claude Code chạy trên máy của người dùng. Claude làm lần lượt từng bước và báo kết quả mỗi bước. Câu lệnh viết cho Windows (cmd). Linux và macOS xem cuối file.
+
+HandPaint là công cụ vẽ texture handpaint có CLI (`hp`) và MCP server. Nó dùng Blender 4.2 dạng module Python (`bpy`) để bake map, nên không cần cài Blender riêng.
+
+## Trước khi bắt đầu
+
+- Cần **Windows 10/11 64-bit**, khoảng **1,5 GB** ổ trống và mạng để tải gói từ PyPI (khoảng 400 MB).
+- Cần **Python 3.11**. `bpy==4.2.0` chỉ chạy trên Python 3.11, không chạy trên 3.12 hay 3.13.
+- Những việc phải hỏi người dùng trước khi làm:
+  - cài Python 3.11 nếu máy chưa có;
+  - đổi thư mục cài.
+- Mọi gói Python khác chỉ cài vào `.venv` trong thư mục HandPaint, không đụng tới Python chung của máy.
+
+## Bước 1. Giải nén
+
+Giải nén `handpaint_tool.zip` vào một thư mục có đường dẫn ngắn, không có dấu tiếng Việt và không có khoảng trắng. Mặc định dùng `C:\Tools\HandPaint`.
+
+```cmd
+mkdir C:\Tools
+tar -xf "%USERPROFILE%\Downloads\handpaint_tool.zip" -C C:\Tools
+dir C:\Tools\HandPaint
+```
+
+Nếu file zip nằm chỗ khác, hỏi người dùng đường dẫn. Trong thư mục phải thấy `hp.cmd`, `setup.cmd`, `handpaint\`, `examples\`.
+
+## Bước 2. Kiểm tra Python 3.11
+
+```cmd
+py -3.11 --version
+```
+
+- Nếu in ra `Python 3.11.x`, sang bước 3.
+- Nếu báo không tìm thấy, hỏi người dùng có muốn cài không. Nếu đồng ý:
+
+```cmd
+winget install -e --id Python.Python.3.11
+```
+
+Sau đó mở lại terminal rồi chạy lại `py -3.11 --version`.
+
+## Bước 3. Tạo môi trường và cài gói
+
+Đừng chạy `setup.cmd` từ Claude, vì file đó dừng ở `pause` chờ bấm phím. Chạy thẳng các lệnh sau:
+
+```cmd
+cd /d C:\Tools\HandPaint
+py -3.11 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade pip
+.venv\Scripts\python.exe -m pip install "bpy==4.2.0" numpy pillow scipy jsonschema
+.venv\Scripts\python.exe -c "import bpy; print('Blender', bpy.app.version_string)"
+```
+
+Lệnh cuối phải in ra `Blender 4.2.0`. Bước cài `bpy` có thể mất vài phút.
+
+## Bước 4. Chạy thử từ đầu đến cuối
+
+```cmd
+cd /d C:\Tools\HandPaint
+hp.cmd --version
+hp.cmd new examples\meshes\sample_block_low.obj --out "%TEMP%\hp_test\sample_block.hpp" --size 512 --ready
+hp.cmd preview "%TEMP%\hp_test\sample_block.hpp" --light game --size 512 --out "%TEMP%\hp_test\preview.png"
+```
+
+- Mỗi lệnh in ra một khối JSON có `"ok": true`.
+- `new ... --ready` mất khoảng 20 đến 60 giây: bake map, tạo nét mực, thêm lớp cơ bản, tính texture.
+- Mở `%TEMP%\hp_test\preview.png` cho người dùng xem: một khối có màu đá, viền nâu đậm, bóng đổ.
+- Nếu lỗi, xem mục Lỗi thường gặp ở dưới.
+
+Sau đó chạy bộ test (khoảng 1 phút, không cần cài thêm gì):
+
+```cmd
+hp.cmd selftest --slow
+```
+
+Kết quả phải có `"ok": true` và `"failed": []`. Nếu có test lỗi, đưa nguyên khối JSON và phần chữ phía trên nó cho người dùng.
+
+## Bước 5. Nối MCP vào Claude Code
+
+Cho mọi project của người dùng:
+
+```cmd
+claude mcp add handpaint -s user -- cmd /c C:\Tools\HandPaint\hp.cmd mcp
+claude mcp list
+```
+
+Trên Windows cần `cmd /c` vì `hp.cmd` là file batch. Sau khi thêm, người dùng mở lại phiên Claude Code để thấy 38 tool `handpaint`.
+
+Nếu dùng file `.mcp.json` trong một project thay cho lệnh trên:
+
+```json
+{
+  "mcpServers": {
+    "handpaint": {
+      "command": "cmd",
+      "args": ["/c", "C:\\Tools\\HandPaint\\hp.cmd", "mcp"]
+    }
+  }
+}
+```
+
+Claude Desktop dùng đúng khối `handpaint` này trong `claude_desktop_config.json`.
+
+## Bước 6. Mở trình sửa
+
+Người dùng bấm đúp `C:\Tools\HandPaint\Mo HandPaint.cmd`, hoặc chạy:
+
+```cmd
+C:\Tools\HandPaint\hp.cmd serve --open
+```
+
+Trình duyệt mở http://127.0.0.1:8765. Nút **Mở / Nhập mesh** nhận OBJ (chọn cùng file `.mtl`), FBX, glTF, có thể kèm highpoly. Project nhập vào lưu ở `%USERPROFILE%\HandPaint`. Server chỉ nghe trên máy này.
+
+Trình sửa và agent cùng sửa một project: agent đổi gì qua MCP, trang tự hiện lên sau khoảng 2 giây.
+
+## Cách agent làm một asset
+
+Thứ tự thường dùng qua MCP:
+
+1. `project_create` với `mesh_path` (lowpoly đã cắt UV), `high_mesh` nếu có, `ready: true`. Tool này mở luôn project cho các lệnh sau.
+2. `render_preview` để xem; `material_apply` (stone, brick, wood, roof_tile, cloth, metal, foliage) hoặc `palette_extract` từ ảnh mẫu.
+3. Chỉnh: `palette_set`, `pattern_set`, `style_set`, `layer_update`, `region_update`, `lineart_edit`, `paint_strokes` (có `brush`, `tip`, và `carve_layer` để khoét alpha một layer; `brush_list` để xem cọ). Có ảnh base color sẵn thì dùng `basecolor_import`. Ánh sáng màu: thêm layer `color_light`, chỉnh xong gọi `light_bake`. Các tool sửa nhận `preview: true` để trả kèm ảnh 384 px.
+4. `shader_set` cho viền và bóng trong game, rồi `export_web` hoặc `export_unity`.
+5. Khi xong, gọi `request_lock`. **Chỉ người dùng mới chốt material**, bằng nút Chốt trong trình sửa hoặc `hp.cmd lock` khi gõ đúng tên project. MCP không có tool chốt.
+
+Cùng việc đó bằng CLI: `hp.cmd --help` và `hp.cmd <lệnh> --help`. README.md có đủ lệnh.
+
+## Lỗi thường gặp
+
+- **`HandPaint is not set up yet`:** chưa có `.venv`. Làm lại bước 3 trong đúng thư mục HandPaint.
+- **pip không tìm thấy `bpy==4.2.0`:** venv đang dùng Python khác 3.11. Xoá `.venv`, tạo lại bằng `py -3.11 -m venv .venv`.
+- **`no_uv`:** lowpoly chưa có UV. Người dùng cần cắt UV (UV0, không chồng nhau) rồi nhập lại.
+- **Lỗi mã hoá ký tự tiếng Việt:** `hp.cmd` đã đặt `PYTHONUTF8=1`. Nếu gọi Python trực tiếp, đặt biến này trước.
+- **Cổng 8765 đang bận:** `hp.cmd serve --port 8777 --open`.
+- **Bake chậm:** thử `--size 512` khi tạo project. Bake chạy trên CPU.
+
+## Linux và macOS
+
+```bash
+cd ~/Tools/HandPaint            # nơi đã giải nén
+bash setup.sh                   # cần python3.11; cài vào .venv
+bash hp new examples/meshes/sample_block_low.obj --out /tmp/hp_test/sample_block.hpp --size 512 --ready
+claude mcp add handpaint -s user -- bash ~/Tools/HandPaint/hp mcp
+bash open_editor.sh             # mở trình sửa
+```
