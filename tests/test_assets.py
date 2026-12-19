@@ -68,7 +68,7 @@ class AssetLibrary(unittest.TestCase):
     def test_add_texture_zip_keeps_only_pictures(self):
         src = self.tmp / "set_src"
         make_set(src, size=128)
-        (src / "readme.txt").write_text("not a picture")
+        (src / "readme.txt").write_text("not a picture", encoding="utf-8")
         z = self.tmp / "Rock_1K-PNG.zip"
         with zipfile.ZipFile(z, "w") as zf:
             for f in src.iterdir():

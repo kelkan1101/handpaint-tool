@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 class Client:
     def __init__(self, log=None):
         self.p = subprocess.Popen(["bash", str(ROOT / "hp"), "mcp"], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd="/tmp")
+                                  stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, cwd="/tmp", encoding="utf-8", errors="replace")
         self.n = 0
         self.log = log
         self.rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},

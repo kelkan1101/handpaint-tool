@@ -17,7 +17,7 @@ from .project import HPError
 def camera_info(project, cameras, res: int, log=None) -> dict:
     """Matrices per camera, from the cache or from Blender once."""
     f = project.root / "cache" / f"cameras_{res}.json"
-    have = json.loads(f.read_text()) if f.exists() else {}
+    have = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     missing = [c for c in cameras if c not in have]
     if missing:
         from . import blender_ops
@@ -26,7 +26,7 @@ def camera_info(project, cameras, res: int, log=None) -> dict:
         except ValueError as e:
             raise HPError("unknown_camera", str(e), known=list(blender_ops.CAMERAS)) from None
         f.parent.mkdir(parents=True, exist_ok=True)
-        f.write_text(json.dumps(have, indent=1))
+        f.write_text(json.dumps(have, indent=1), encoding="utf-8")
     return {c: have[c] for c in cameras}
 
 

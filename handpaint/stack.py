@@ -131,7 +131,7 @@ class Stack:
         self.path = self.dir / "stack.json"
         self.hist_dir = project.root / "history" / set_name
         if self.path.exists():
-            self.data = json.loads(self.path.read_text())
+            self.data = json.loads(self.path.read_text(encoding="utf-8"))
         else:
             self.data = None
 
@@ -358,9 +358,9 @@ class Stack:
         # next number after the highest one; counting files would reuse a number after an undo
         n = max((int(f.stem) for f in self.hist_dir.glob("*.json") if f.stem.isdigit()), default=0) + 1
         (self.hist_dir / f"{n:04d}.json").write_text(json.dumps(
-            {"op": op, "time": now(), "before": prev, **(extra or {})}, ensure_ascii=False) + "\n")
+            {"op": op, "time": now(), "before": prev, **(extra or {})}, ensure_ascii=False) + "\n", encoding="utf-8")
         tmp = self.path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n")
+        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, self.path)
 
     def record(self, op, files_before=None, style_before=None):
@@ -379,7 +379,7 @@ class Stack:
     def history(self):
         out = []
         for f in sorted(self.hist_dir.glob("*.json")):
-            d = json.loads(f.read_text())
+            d = json.loads(f.read_text(encoding="utf-8"))
             out.append({"n": int(f.stem), "op": d["op"], "time": d["time"]})
         return out
 
@@ -389,13 +389,13 @@ class Stack:
         if not files:
             raise HPError("nothing_to_undo", "no history for this set")
         last = files[-1]
-        d = json.loads(last.read_text())
+        d = json.loads(last.read_text(encoding="utf-8"))
         self.data = d["before"]
         if self.data is None:
             self.path.unlink(missing_ok=True)
         else:
             tmp = self.path.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n")
+            tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             os.replace(tmp, self.path)
         if d.get("patterns_before"):
             # a material apply also changed the joint pattern; put the old one back
@@ -412,7 +412,7 @@ class Stack:
                 f.unlink(missing_ok=True)
             else:
                 tmp = f.with_suffix(".tmp")
-                tmp.write_text(txt)
+                tmp.write_text(txt, encoding="utf-8")
                 os.replace(tmp, f)
         if "style_before" in d:
             self.p.data["style"] = d["style_before"]

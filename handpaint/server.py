@@ -100,10 +100,11 @@ def run_hp(argv: list[str], timeout=600) -> dict:
 def _run_hp_subprocess(argv: list[str], timeout=600) -> dict:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+    env["PYTHONUTF8"] = "1"   # UTF-8 files and pipes even on a Windows code page
     try:
         r = subprocess.run([sys.executable, "-m", "handpaint.cli", *argv],
                            cwd="/tmp" if os.path.isdir("/tmp") else None, env=env,
-                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout)
+                           capture_output=True, text=True, stdin=subprocess.DEVNULL, timeout=timeout, encoding="utf-8", errors="replace")
     except subprocess.TimeoutExpired:
         return {"ok": False, "error": "timeout", "message": f"hp {' '.join(argv[:2])} took too long"}
     try:
@@ -161,7 +162,7 @@ class App:
                 if not f.is_file():
                     continue
                 try:
-                    data = json.loads(f.read_text())
+                    data = json.loads(f.read_text(encoding="utf-8"))
                 except Exception:  # noqa: BLE001
                     continue
                 out.append({"name": data.get("name", d.stem), "path": str(d.resolve()),
@@ -614,7 +615,7 @@ def make_handler(app: App, bind_host: str = "127.0.0.1"):
             path = u.path
             try:
                 if path in ("/", "/index.html"):
-                    html = (WEB / "index.html").read_text()
+                    html = (WEB / "index.html").read_text(encoding="utf-8")
                     html = html.replace("__HP_TOKEN__", app.token).replace("__HP_MODE__", "live")
                     return self._send(200, html.encode(), "text/html; charset=utf-8")
                 if path.startswith("/web/"):

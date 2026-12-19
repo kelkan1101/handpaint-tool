@@ -152,7 +152,7 @@ def ensure_builtins() -> list[str]:
     for name, d in BUILTINS.items():
         f = md / f"{name}.json"
         if not f.exists():
-            f.write_text(json.dumps(_entry(name, d, "builtin"), indent=2, ensure_ascii=False) + "\n")
+            f.write_text(json.dumps(_entry(name, d, "builtin"), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
             written.append(name)
     return written
 
@@ -192,7 +192,7 @@ def load(name: str) -> dict:
     if not f.exists():
         raise HPError("unknown_material", f"no material '{name}' in the library",
                       known=[m["name"] for m in list_all()], library=str(lib_dir()))
-    e = json.loads(f.read_text())
+    e = json.loads(f.read_text(encoding="utf-8"))
     validate(e)
     return e
 
@@ -202,7 +202,7 @@ def list_all(group: str | None = None) -> list[dict]:
     out = []
     for f in sorted(_mat_dir().glob("*.json")):
         try:
-            e = json.loads(f.read_text())
+            e = json.loads(f.read_text(encoding="utf-8"))
         except json.JSONDecodeError:
             out.append({"name": f.stem, "error": "not valid JSON"})
             continue
@@ -288,7 +288,7 @@ def save_from(project, set_name: str, material: str, as_name: str, group: str | 
     ensure_builtins()
     f = _mat_dir() / f"{as_name}.json"
     if f.exists() and not force:
-        old = json.loads(f.read_text())
+        old = json.loads(f.read_text(encoding="utf-8"))
         raise HPError("exists", f"library already has '{as_name}' ({old.get('source')}); pass --force to replace it")
     applied = (st.data.get("applied") or {}).get(material, {})
     base = {}
@@ -333,6 +333,6 @@ def save_from(project, set_name: str, material: str, as_name: str, group: str | 
     if e["group"] not in GROUPS:
         raise HPError("unknown_group", f"unknown group '{e['group']}'", known=GROUPS)
     validate(e)
-    f.write_text(json.dumps(e, indent=2, ensure_ascii=False) + "\n")
+    f.write_text(json.dumps(e, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return {"ok": True, "saved": as_name, "file": str(f), "group": e["group"],
             "layer_settings": sorted(layer_params), "pattern": pattern["type"]}

@@ -44,8 +44,8 @@ class NewRobust(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.tmp = Path(tempfile.mkdtemp(prefix="hp_new_"))
-        (cls.tmp / "two_objects.obj").write_text(TWO)
-        (cls.tmp / "no_uv.obj").write_text(NO_UV)
+        (cls.tmp / "two_objects.obj").write_text(TWO, encoding="utf-8")
+        (cls.tmp / "no_uv.obj").write_text(NO_UV, encoding="utf-8")
 
     @classmethod
     def tearDownClass(cls):
@@ -73,7 +73,7 @@ class NewRobust(unittest.TestCase):
         ok("new", self.tmp / "two_objects.obj", "--out", out, "--size", "256")   # cleaned up by itself
         other = self.tmp / "foreign"
         other.mkdir()
-        (other / "notes.txt").write_text("mine")
+        (other / "notes.txt").write_text("mine", encoding="utf-8")
         code, data = hp("new", self.tmp / "two_objects.obj", "--out", other, "--size", "256")
         self.assertEqual(data.get("error"), "exists")
         self.assertTrue((other / "notes.txt").exists())
@@ -87,11 +87,11 @@ class NewRobust(unittest.TestCase):
         env = dict(os.environ, PYTHONUTF8="1", PYTHONPATH=str(ROOT))
         out = self.tmp / "quiet.hpp"
         r = subprocess.run([PY, "-m", "handpaint.cli", "new", str(self.tmp / "two_objects.obj"), "--out", str(out),
-                            "--size", "256"], capture_output=True, text=True, env=env, cwd=tempfile.gettempdir())
+                            "--size", "256"], capture_output=True, text=True, env=env, cwd=tempfile.gettempdir(), encoding="utf-8", errors="replace")
         self.assertEqual(r.returncode, 0)
         self.assertNotIn("Not freed memory blocks", r.stdout + r.stderr)
         h = subprocess.run([PY, "-m", "handpaint.cli", "--help"], capture_output=True, text=True, env=env,
-                           cwd=tempfile.gettempdir())
+                           cwd=tempfile.gettempdir(), encoding="utf-8", errors="replace")
         self.assertIn("hp stack init", h.stdout)
 
 

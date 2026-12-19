@@ -121,7 +121,7 @@ def load_preset(name):
         if name == "default":
             return {"name": "default", "knobs": dict(DEFAULT_KNOBS)}
         raise HPError("unknown_preset", f"no style preset '{name}'", known=list_presets())
-    return json.loads(f.read_text())
+    return json.loads(f.read_text(encoding="utf-8"))
 
 
 def save_preset(name, knobs, note=""):
@@ -131,6 +131,6 @@ def save_preset(name, knobs, note=""):
     STYLES_DIR.mkdir(exist_ok=True)
     f = STYLES_DIR / f"{name}.json"
     tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps({"name": name, "note": note, "knobs": knobs}, indent=1) + "\n")
+    tmp.write_text(json.dumps({"name": name, "note": note, "knobs": knobs}, indent=1) + "\n", encoding="utf-8")
     os.replace(tmp, f)
     return str(f)

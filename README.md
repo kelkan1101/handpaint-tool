@@ -413,6 +413,11 @@ nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/
 - Web editor: only answers requests addressed to 127.0.0.1, localhost or ::1 (and a cross-site Origin is refused), so a web page cannot reach it through DNS rebinding. With `--host 0.0.0.0` you chose the network, and any name is accepted.
 - MCP: arguments are checked against each tool's schema; a missing, mistyped or unknown argument gives a readable tool error instead of `-32603 KeyError`. Results are compact JSON. `lineart_list` returns 100 strokes per call by default, with `limit`, `offset` and `next_offset` (CLI: `hp lineart list --limit --offset`).
 
+## Changes in 0.1.2 (19/12)
+
+- Every file HandPaint reads or writes (library, projects, stacks, history, manifests) is opened as UTF-8 by name, so it works on a Windows code page and under `python -I` (which ignores `PYTHONUTF8`); before, `material apply` could stop with `UnicodeDecodeError` in `library.py`. The CLI also sets its own console streams to UTF-8, and the MCP server and web editor start `hp` with UTF-8 pipes.
+- Scripts that import HandPaint and use bpy in the same process now exit with their own code (0 at a normal end, 1 after an uncaught exception, the number given to `sys.exit`), not with the code bpy's exit handlers leave (5 was seen on Windows), and without bpy's "Not freed memory blocks" line. `handpaint.shutdown(code)` ends such a script on the spot. `HP_KEEP_BPY_EXIT=1` keeps bpy's own exit. `raise SystemExit(n)` is not seen; use `sys.exit(n)`. Importing `handpaint.blender_ops` also changes the working directory to a temp folder, so use absolute paths in such scripts. The CLI stays the simplest way to drive HandPaint from a pipeline.
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).

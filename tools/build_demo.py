@@ -35,7 +35,7 @@ def glb_to_gltf(b: bytes) -> dict:
 
 
 def hp(*argv):
-    r = subprocess.run(["bash", str(ROOT / "hp"), *argv], capture_output=True, text=True, cwd="/tmp")
+    r = subprocess.run(["bash", str(ROOT / "hp"), *argv], capture_output=True, text=True, cwd="/tmp", encoding="utf-8", errors="replace")
     out = json.loads(r.stdout)
     if not out.get("ok"):
         raise SystemExit(f"hp {argv[:2]} failed: {out}")
@@ -56,8 +56,8 @@ def main(src, out):
     lic = out / "web" / "vendor" / "THREE_LICENSE"
     if lic.exists():
         lic.rename(lic.with_suffix(".txt"))
-    html = (web / "index.html").read_text().replace("__HP_TOKEN__", "").replace("__HP_MODE__", "demo")
-    (out / "index.html").write_text(html)
+    html = (web / "index.html").read_text(encoding="utf-8").replace("__HP_TOKEN__", "").replace("__HP_MODE__", "demo")
+    (out / "index.html").write_text(html, encoding="utf-8")
 
     P = str(work)
     status = hp("status", P)
@@ -82,8 +82,8 @@ def main(src, out):
             s["last_edit"] = {k: s["last_edit"][k] for k in ("n", "op", "time")}
     data["library"] = [{k: e.get(k) for k in ("name", "group", "label", "description", "palette", "pattern")}
                        for e in data["library"]]
-    glb = work / "mesh" / Path(json.loads((work / "project.json").read_text())["mesh"]["file"]).name
-    (out / "data" / "mesh.gltf.json").write_text(json.dumps(glb_to_gltf(glb.read_bytes())))
+    glb = work / "mesh" / Path(json.loads((work / "project.json").read_text(encoding="utf-8"))["mesh"]["file"]).name
+    (out / "data" / "mesh.gltf.json").write_text(json.dumps(glb_to_gltf(glb.read_bytes())), encoding="utf-8")
 
     channels = ["final", "regions", "ink"] + [f"bake:{m}" for m in status["sets"][0]["baked"]]
     channels += [f"solo:{l['id']}" for l in layers] + [f"upto:{l['id']}" for l in layers]
@@ -126,7 +126,7 @@ def main(src, out):
         regions.append({"id": region_name(int(rid)), "material": mats[mi] if mi < len(mats) else "?", "color": col})
     clash = sum(v - 1 for v in seen.values() if v > 1)
     data["regions"] = regions
-    (out / "data" / "data.json").write_text(json.dumps(data, ensure_ascii=False))
+    (out / "data" / "data.json").write_text(json.dumps(data, ensure_ascii=False), encoding="utf-8")
     print(json.dumps({"ok": True, "out": str(out), "regions": len(regions), "colour_clashes": clash,
                       "textures": len(data["textures"])}))
 

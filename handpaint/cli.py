@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.1"
+VERSION = "0.1.2"
 
 
 def log(*a):
@@ -149,7 +149,7 @@ def _run_check(p: Project, obj_already=None):
     layout.parent.mkdir(exist_ok=True)
     bl.save_uv_layout(obj, layout, min(p.data["texture_size"], 1024), label=label)
     rep["uv_layout"] = str(layout)
-    (p.root / "cache" / "check.json").write_text(json.dumps(rep, indent=2) + "\n")
+    (p.root / "cache" / "check.json").write_text(json.dumps(rep, indent=2) + "\n", encoding="utf-8")
     return rep
 
 
@@ -226,7 +226,7 @@ def cmd_render(a):
         views[cam] = _bl().render_maps_on_mesh(p.mesh_path, bdir, maps, vdir, camera=cam,
                                                res=a.res, log=log)
     check_file = p.root / "cache" / "check.json"
-    chk = json.loads(check_file.read_text()) if check_file.exists() else None
+    chk = json.loads(check_file.read_text(encoding="utf-8")) if check_file.exists() else None
     notes = [f"{p.name}  ·  {p.data['mesh'].get('triangles', '?')} tris  ·  "
              f"texture {p.data['texture_size']} px  ·  set '{set_name}'  ·  bevel "
              f"{p.data['bake']['bevel_radius']} m"]
@@ -422,7 +422,7 @@ def cmd_palette_extract(a):
         if f.exists() and not a.force:
             raise HPError("exists", f"library already has '{a.save_as}'; pass --force to replace it")
         library.validate(e)
-        f.write_text(json.dumps(e, indent=2, ensure_ascii=False) + "\n")
+        f.write_text(json.dumps(e, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         out["saved"] = a.save_as
     return out
 
@@ -833,7 +833,7 @@ def _px_per_m(p):
     chk = p.root / "cache" / "check.json"
     if chk.exists():
         try:
-            return float(json.loads(chk.read_text())["texel_density"]["px_per_m_median"])
+            return float(json.loads(chk.read_text(encoding="utf-8"))["texel_density"]["px_per_m_median"])
         except Exception:
             pass
     return 200.0
@@ -993,7 +993,7 @@ def _texts(p, rels):
     out = {}
     for rel in rels:
         f = p.root / rel
-        out[rel] = f.read_text() if f.exists() else None
+        out[rel] = f.read_text(encoding="utf-8") if f.exists() else None
     return out
 
 
@@ -1189,7 +1189,7 @@ def _read_json_or_file(txt, what):
         f = Path(txt[1:])
         if not f.exists():
             raise HPError("missing_file", f"--{what} file not found", file=str(f))
-        txt = f.read_text()
+        txt = f.read_text(encoding="utf-8")
     return _json_arg(txt, what)
 
 
@@ -1402,10 +1402,10 @@ def cmd_brush_import(a):
     res = {"ok": True, "tip": name, "file": str(dest)}
     if a.preset:
         pf = bdir / "presets.json"
-        data = json.loads(pf.read_text()) if pf.is_file() else {"brushes": {}}
+        data = json.loads(pf.read_text(encoding="utf-8")) if pf.is_file() else {"brushes": {}}
         data.setdefault("brushes", {})[name] = {"label": a.label or name, "tip": name, "hardness": 0.7,
                                                  "spacing": 0.3, "flow": 1.0, "angle_jitter": 1.0}
-        pf.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n")
+        pf.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         res["preset"] = name
     return res
 
@@ -2020,7 +2020,18 @@ def run_in_process(argv) -> dict:
     return json.loads(json.dumps(res, ensure_ascii=False, default=str))
 
 
+def _utf8_streams():
+    """Text on stdin/stdout/stderr is UTF-8 whatever the console code page, also under `python -I`
+    (which ignores PYTHONUTF8): Vietnamese names and messages must not raise UnicodeEncodeError."""
+    for s in (sys.stdin, sys.stdout, sys.stderr):
+        try:
+            s.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError, OSError):
+            pass
+
+
 def main(argv=None):
+    _utf8_streams()
     argv = list(sys.argv[1:] if argv is None else argv)
     # `hp bake import ...` is spelled with a space in the spec
     joined = {("bake", "import"): "bake-import", ("stack", "init"): "stack-init", ("mask", "set"): "mask-set"}

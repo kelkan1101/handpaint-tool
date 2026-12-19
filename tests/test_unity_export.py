@@ -19,7 +19,7 @@ def fake_unity(into: Path) -> Path:
     u = into / "UnityProj"
     (u / "Assets").mkdir(parents=True)
     (u / "ProjectSettings").mkdir()
-    (u / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.0f1\n")
+    (u / "ProjectSettings" / "ProjectVersion.txt").write_text("m_EditorVersion: 2022.3.0f1\n", encoding="utf-8")
     return u
 
 
@@ -30,8 +30,8 @@ def add_metas(folder: Path) -> dict:
         if f.is_file() and not f.name.endswith(".meta"):
             m = f.with_name(f.name + ".meta")
             if not m.exists():
-                m.write_text(f"fileFormatVersion: 2\nguid: {sha(f)[:32]}\n")
-            out[m.name] = m.read_text()
+                m.write_text(f"fileFormatVersion: 2\nguid: {sha(f)[:32]}\n", encoding="utf-8")
+            out[m.name] = m.read_text(encoding="utf-8")
     return out
 
 
@@ -84,7 +84,7 @@ class UnityReexport(unittest.TestCase):
 
         self.assertEqual(sorted(x.name for x in self.A.iterdir()), files, "files appeared or went away")
         for name, text in metas.items():
-            self.assertEqual((self.A / name).read_text(), text, f"{name} changed")
+            self.assertEqual((self.A / name).read_text(encoding="utf-8"), text, f"{name} changed")
 
     def test_3_another_project_cannot_take_the_asset(self):
         other = copy_example("sample_block", self.tmp / "other")

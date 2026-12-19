@@ -63,7 +63,7 @@ def _first_ink(p) -> str:
 
 def get(p) -> dict:
     f = p.root / FILE
-    saved = json.loads(f.read_text()) if f.exists() else {}
+    saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     out = defaults(p)
     out.update({k: v for k, v in saved.items() if k in SETTINGS and v is not None})
     return out
@@ -113,11 +113,11 @@ def set_values(p, items: list[str]) -> tuple[dict, dict]:
             raise HPError("unknown_param", f"no shader setting '{k}'", known=list(SETTINGS))
         kv[k] = _coerce(k, v)
     f = p.root / FILE
-    saved = json.loads(f.read_text()) if f.exists() else {}
+    saved = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     saved.update(kv)
     saved = {k: v for k, v in saved.items() if v is not None}
     tmp = f.with_suffix(".tmp")
-    tmp.write_text(json.dumps(saved, indent=2) + "\n")
+    tmp.write_text(json.dumps(saved, indent=2) + "\n", encoding="utf-8")
     tmp.replace(f)
     return kv, get(p)
 

@@ -102,7 +102,7 @@ def apply(project, look_name: str, sets=None):
     sets = sets or project.set_names()
     style_before = copy.deepcopy(project.data.get("style"))
     shader_file = project.root / shader.FILE
-    shader_before = shader_file.read_text() if shader_file.exists() else None
+    shader_before = shader_file.read_text(encoding="utf-8") if shader_file.exists() else None
 
     # project-wide parts first: knobs and shader
     knobs = dict(style.DEFAULT_KNOBS, **(L.get("knobs") or {}))

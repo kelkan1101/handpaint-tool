@@ -95,7 +95,7 @@ def export_web(p: Project, out_dir: Path) -> dict:
     man["albedo"] = next(iter(sets.values()))[0]   # one-set loaders
     man["materials"] = materials                   # material name → albedo file
     mf = out_dir / f"{p.name}.handpaint.json"
-    mf.write_text(json.dumps(man, indent=2, ensure_ascii=False) + "\n")
+    mf.write_text(json.dumps(man, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     shutil.copy2(HERE / "web" / "hp_material.js", out_dir / "hp_material.js")
     return {"ok": True, "target": "web", "state": state, "lock_n": lock_n, "dir": str(out_dir),
             "files": sorted(x.name for x in out_dir.iterdir()),

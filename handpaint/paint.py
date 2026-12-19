@@ -99,7 +99,7 @@ def presets(project_root=None):
     for f in [BRUSH_DIR / "presets.json"] + ([Path(project_root) / "brushes" / "presets.json"] if project_root else []):
         if f.is_file():
             try:
-                out.update(json.loads(f.read_text()).get("brushes", {}))
+                out.update(json.loads(f.read_text(encoding="utf-8")).get("brushes", {}))
             except json.JSONDecodeError as e:
                 raise HPError("bad_json", f"{f.name}: {e}")
     return out

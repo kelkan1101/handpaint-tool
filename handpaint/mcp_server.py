@@ -283,8 +283,9 @@ class Server:
                 return {"ok": False, "error": "hp_failed", "message": str(e)}
         env = dict(os.environ)
         env["PYTHONPATH"] = str(ROOT) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        env["PYTHONUTF8"] = "1"   # UTF-8 files and pipes even on a Windows code page
         r = subprocess.run([sys.executable, "-m", "handpaint.cli", *argv], cwd="/tmp" if os.path.isdir("/tmp") else None,
-                           env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL)
+                           env=env, capture_output=True, text=True, stdin=subprocess.DEVNULL, encoding="utf-8", errors="replace")
         try:
             out = json.loads(r.stdout) if r.stdout.strip() else None
         except json.JSONDecodeError:
@@ -559,7 +560,7 @@ class Server:
                 for f in files:
                     fp = root / "sets" / name / f
                     if fp.exists():
-                        data[f] = json.loads(fp.read_text())
+                        data[f] = json.loads(fp.read_text(encoding="utf-8"))
                 if not data:
                     raise ToolError(f"nothing at {uri}")
                 return json.dumps(data, ensure_ascii=False, indent=1)

@@ -69,8 +69,8 @@ class LineArt:
         self.path = project.root / "sets" / set_name / "lineart.json"
         self.regions_path = project.root / "sets" / set_name / "regions.json"
         self.fg_path = project.root / "cache" / set_name / "facegroup.npy"
-        self.data = json.loads(self.path.read_text()) if self.path.exists() else None
-        self.regions = (json.loads(self.regions_path.read_text()) if self.regions_path.exists()
+        self.data = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else None
+        self.regions = (json.loads(self.regions_path.read_text(encoding="utf-8")) if self.regions_path.exists()
                         else None)
 
     def ensure(self):
@@ -86,7 +86,7 @@ class LineArt:
     def _write(self, path, data):
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n")
+        tmp.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, path)
 
     def save(self):

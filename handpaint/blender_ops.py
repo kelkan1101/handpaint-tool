@@ -20,6 +20,10 @@ import bpy  # noqa: E402
 import bmesh  # noqa: E402,F401
 import numpy as np  # noqa: E402
 
+from .runtime import install_clean_exit  # noqa: E402
+
+install_clean_exit()   # in-process scripts: exit with their own code, not bpy's (see runtime.py)
+
 from .project import HPError  # noqa: E402
 
 LOWPOLY = "HP_Low"

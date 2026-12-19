@@ -51,7 +51,7 @@ def lock(p: Project, by: str, note: str = "") -> dict:
         raise HPError("nothing_to_lock", "no set has a layer stack yet")
     info = {"n": n, "time": now(), "by": by, "note": note, "snapshot": f"locks/{n:03d}", "exports": exports}
     (snap / "lock.json").write_text(json.dumps(
-        {**info, "style": p.data.get("style"), "project": p.name}, indent=2, ensure_ascii=False) + "\n")
+        {**info, "style": p.data.get("style"), "project": p.name}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     p.data["state"] = "locked"
     p.data["locked_at"] = info["time"]
     p.data["lock"] = info

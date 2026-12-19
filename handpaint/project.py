@@ -109,14 +109,14 @@ class Project:
         p = cls(Path(path))
         if not p.json_path.exists():
             raise HPError("not_a_project", f"{p.root} has no project.json")
-        p.data = json.loads(p.json_path.read_text())
+        p.data = json.loads(p.json_path.read_text(encoding="utf-8"))
         p.validate()
         return p
 
     def save(self):
         self.data["modified"] = now()
         tmp = self.json_path.with_suffix(".json.tmp")
-        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n")
+        tmp.write_text(json.dumps(self.data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         os.replace(tmp, self.json_path)
 
     def validate(self):
