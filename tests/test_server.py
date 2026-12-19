@@ -71,6 +71,20 @@ class ServerTests(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return json.loads(e.read() or b"{}")
 
+    def get_with_host(self, host, origin=None):
+        req = urllib.request.Request(self.base + "/", headers={"Host": host, **({"Origin": origin} if origin else {})})
+        try:
+            return urllib.request.urlopen(req, timeout=10).status
+        except urllib.error.HTTPError as e:
+            return e.code
+
+    def test_other_host_names_refused(self):
+        # DNS rebinding: a page on evil.example re-pointed at 127.0.0.1 must not get the page or the token
+        self.assertEqual(self.get_with_host("evil.example:%d" % self.port), 421)
+        self.assertEqual(self.get_with_host("127.0.0.1:%d" % self.port, origin="http://evil.example"), 421)
+        self.assertEqual(self.get_with_host("localhost:%d" % self.port), 200)
+        self.assertEqual(self.get_with_host("127.0.0.1:%d" % self.port), 200)
+
     def test_page_loads(self):
         self.assertIn("<html", self.html.lower())
 

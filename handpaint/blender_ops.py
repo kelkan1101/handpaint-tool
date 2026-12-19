@@ -53,6 +53,10 @@ def import_as_single_mesh(path: Path, name: str):
     meshes = [o for o in new if o.type == "MESH"]
     if not meshes:
         raise HPError("no_mesh", f"{path.name} contains no mesh")
+    # keep names, not references: join() removes the joined objects, and a stale reference
+    # raises "StructRNA of type Object has been removed" (files with several objects)
+    others = [o.name for o in new if o.type != "MESH"]
+    part_names = [o.name for o in meshes]
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in meshes:
@@ -64,8 +68,11 @@ def import_as_single_mesh(path: Path, name: str):
     # unparent (glTF importer may add empties) while keeping the world transform
     bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
     bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
-    for o in [o for o in new if o.type != "MESH"]:
-        bpy.data.objects.remove(o, do_unlink=True)
+    for nm in others:
+        o = bpy.data.objects.get(nm)
+        if o is not None and o != obj:
+            bpy.data.objects.remove(o, do_unlink=True)
+    obj["hp_parts"] = ",".join(part_names)
     obj.name = name
     obj.data.name = name
     _weld(obj)
@@ -108,6 +115,7 @@ def mesh_info(obj) -> dict:
         "bbox_min": [round(float(x), 4) for x in lo],
         "bbox_max": [round(float(x), 4) for x in hi],
         "size": [round(float(x), 4) for x in hi - lo],
+        "parts": [x for x in str(obj.get("hp_parts", "")).split(",") if x],
     }
 
 

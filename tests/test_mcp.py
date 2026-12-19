@@ -86,3 +86,41 @@ class McpTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+class McpArgumentChecks(unittest.TestCase):
+    """Missing or wrong arguments get a readable tool error, never a JSON-RPC -32603 KeyError."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = Path(tempfile.mkdtemp(prefix="hp_mcp_args_"))
+        cls.P = copy_example("sample_block", cls.tmp)
+        cls.m = Mcp()
+        cls.m.tool("project_open", path=str(cls.P))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.m.close()
+        shutil.rmtree(cls.tmp, ignore_errors=True)
+
+    def err(self, name, **args):
+        r = self.m.rpc("tools/call", {"name": name, "arguments": args})
+        self.assertTrue(r.get("isError"), r)
+        return r["content"][0]["text"]
+
+    def test_missing_wrong_and_unknown(self):
+        self.assertIn("'layer_id' is required", self.err("layer_update"))
+        self.assertIn("must be one of", self.err("palette_set", material="M", role="nope", color="#000000"))
+        self.assertIn("should be integer", self.err("lineart_list", limit="5"))
+        self.assertIn("unknown argument 'projct'", self.err("project_status", projct="x"))
+        self.assertIn("unknown_tool", self.err("no_such_tool"))
+
+    def test_lineart_list_is_paged_and_compact(self):
+        r = self.m.rpc("tools/call", {"name": "lineart_list", "arguments": {"limit": 5}})
+        text = r["content"][0]["text"]
+        self.assertNotIn("\n", text, "tool results are compact JSON")
+        d = json.loads(text)
+        if d.get("ok"):
+            self.assertLessEqual(len(d["strokes"]), 5)
+            if d["count"] > 5:
+                self.assertEqual(d["next_offset"], 5)
+

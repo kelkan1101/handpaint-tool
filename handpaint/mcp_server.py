@@ -112,8 +112,11 @@ TOOLS = [
     ("lineart_generate", "Ink strokes from hard edges, material borders and open edges.",
      _obj({"set": S_SET, "angle": {"type": "number", "description": "degrees, default 30"},
            "preview": S_PREVIEW})),
-    ("lineart_list", "Ink strokes with id, kind, length and edits.",
-     _obj({"set": S_SET, "kind": {"type": "string", "enum": ["hard_edge", "material_border", "open_edge"]}})),
+    ("lineart_list", "Ink strokes with id, kind, length and edits, a page at a time (default 100; "
+     "next_offset is set when there are more).",
+     _obj({"set": S_SET, "kind": {"type": "string", "enum": ["hard_edge", "material_border", "open_edge"]},
+           "limit": {"type": "integer", "minimum": 1, "maximum": 1000},
+           "offset": {"type": "integer", "minimum": 0}})),
     ("lineart_edit", "Turn ink strokes off/on or change their width factor.",
      _obj({"set": S_SET, "stroke_ids": {"type": "array", "items": {"type": "string"}},
            "enabled": {"type": "boolean"}, "width": {"type": "number"}, "preview": S_PREVIEW},
@@ -179,6 +182,7 @@ TOOLS = [
                    "the game shader never uses the maps. Give a folder (roles guessed from file names) or each map. "
                    "Re-importing replaces the earlier 'PBR:' layers. Undo takes it back.",
      _obj({"dir": {"type": "string", "description": "folder with the maps on this computer"},
+           "index": {"type": "integer", "description": "layer position of the first new layer"},
            "albedo": {"type": "string"}, "ao": {"type": "string"}, "height": {"type": "string"},
            "normal": {"type": "string"}, "roughness": {"type": "string"}, "metallic": {"type": "string"},
            "normal_format": {"type": "string", "enum": ["gl", "dx"], "description": "default: guessed, else gl"},
@@ -401,7 +405,8 @@ class Server:
         elif name == "lineart_generate":
             A = ["lineart", "generate", P]; set_opt(); opt("--angle", "angle")
         elif name == "lineart_list":
-            A = ["lineart", "list", P]; set_opt(); opt("--kind", "kind")
+            A = ["lineart", "list", P, "--limit", str(args.get("limit") or 100)]; set_opt(); opt("--kind", "kind")
+            opt("--offset", "offset")
         elif name == "lineart_edit":
             A = ["lineart", "edit", P, "--stroke", ",".join(args["stroke_ids"])]; set_opt()
             if args.get("enabled") is not None:
@@ -581,10 +586,22 @@ class Server:
         if method == "tools/call":
             name, args = params.get("name"), params.get("arguments") or {}
             try:
-                res, img = self.call(name, args)
+                if not isinstance(args, dict):
+                    raise ToolError("bad_arguments: arguments must be an object")
+                schema = TOOL_SCHEMAS.get(name)
+                if schema is None:
+                    raise ToolError(f"unknown_tool: no tool '{name}' (see tools/list)")
+                problems = check_args(args, schema)
+                if problems:
+                    raise ToolError("bad_arguments: " + "; ".join(problems))
+                try:
+                    res, img = self.call(name, args)
+                except KeyError as e:   # a field the schema did not mark required but this call needs
+                    raise ToolError(f"bad_arguments: '{e.args[0]}' is needed for {name}") from None
             except ToolError as e:
                 return {"content": [{"type": "text", "text": str(e)}], "isError": True}
-            content = [{"type": "text", "text": json.dumps(res, ensure_ascii=False, indent=1)}]
+            # compact JSON: results go into the agent's context
+            content = [{"type": "text", "text": json.dumps(res, ensure_ascii=False, separators=(",", ":"))}]
             if img and Path(img).exists():
                 content.append({"type": "image", "mimeType": "image/png",
                                 "data": base64.b64encode(Path(img).read_bytes()).decode()})
@@ -604,6 +621,64 @@ class Server:
 
 class ToolError(Exception):
     pass
+
+
+TOOL_SCHEMAS = {n: s for n, _, s in TOOLS}
+_PY_TYPES = {"string": str, "integer": int, "number": (int, float), "boolean": bool,
+             "array": list, "object": dict, "null": type(None)}
+
+
+def _type_ok(v, t) -> bool:
+    ts = t if isinstance(t, list) else [t]
+    for x in ts:
+        py = _PY_TYPES.get(x)
+        if py is None:
+            return True
+        if x in ("integer", "number") and isinstance(v, bool):
+            continue
+        if isinstance(v, py):
+            return True
+    return False
+
+
+def check_args(args: dict, schema: dict, where: str = "") -> list:
+    """The small part of JSON Schema the tool list uses: required, type, enum, minimum, maximum, items."""
+    out = []
+    props = schema.get("properties") or {}
+    for k in schema.get("required") or []:
+        if args.get(k) is None:
+            out.append(f"'{where}{k}' is required")
+    for k, v in args.items():
+        sp = props.get(k)
+        if sp is None:
+            if props and not where:       # top level only: nested objects may carry extra fields
+                out.append(f"unknown argument '{k}'")
+            continue
+        out += _check_value(v, sp, f"{where}{k}")
+    return out
+
+
+def _check_value(v, sp, path):
+    if v is None:
+        return []
+    if "type" in sp and not _type_ok(v, sp["type"]):
+        return [f"'{path}' should be {sp['type']}, got {type(v).__name__}"]
+    out = []
+    if "enum" in sp and v not in sp["enum"]:
+        out.append(f"'{path}' must be one of {sp['enum']}")
+    if isinstance(v, (int, float)) and not isinstance(v, bool):
+        if "minimum" in sp and v < sp["minimum"]:
+            out.append(f"'{path}' must be at least {sp['minimum']}")
+        if "maximum" in sp and v > sp["maximum"]:
+            out.append(f"'{path}' must be at most {sp['maximum']}")
+    if isinstance(v, list) and isinstance(sp.get("items"), dict):
+        for i, x in enumerate(v[:2000]):
+            out += _check_value(x, sp["items"], f"{path}[{i}]")
+            if len(out) > 8:
+                break
+    if isinstance(v, dict) and sp.get("type") == "object" and sp.get("properties"):
+        out += check_args(v, sp, f"{path}.")
+    return out
 
 
 class RpcError(Exception):

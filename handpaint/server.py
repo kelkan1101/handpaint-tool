@@ -534,12 +534,47 @@ class App:
             return {"ok": True, "dismissed": req, "rev": self.rev()}
 
 
-def make_handler(app: App):
+LOCAL_NAMES = {"127.0.0.1", "localhost", "::1", "[::1]"}
+
+
+def _host_name(value: str) -> str:
+    """'127.0.0.1:8765' -> '127.0.0.1', '[::1]:8765' -> '::1', 'http://x:1/' -> 'x' (lower case)."""
+    v = (value or "").strip().lower()
+    if "://" in v:
+        v = urlparse(v).netloc
+    if v.startswith("["):
+        return v[1:v.find("]")] if "]" in v else v
+    return v.rsplit(":", 1)[0] if v.count(":") == 1 else v
+
+
+def make_handler(app: App, bind_host: str = "127.0.0.1"):
+    # Only names that really point at this server are accepted in Host (and Origin), so a web page
+    # cannot reach the editor through a domain re-pointed at 127.0.0.1 (DNS rebinding) and read the token.
+    allowed = set(LOCAL_NAMES)
+    open_to_network = bind_host in ("0.0.0.0", "", "::")
+    if not open_to_network:
+        allowed.add(_host_name(bind_host))
+
     class H(BaseHTTPRequestHandler):
         server_version = "HandPaint"
 
         def log_message(self, fmt, *a):  # quiet; errors still go to stderr below
             pass
+
+        def _host_ok(self) -> bool:
+            if open_to_network:      # the user chose --host 0.0.0.0: any name may reach it
+                return True
+            host = _host_name(self.headers.get("Host", ""))
+            if host not in allowed:
+                return False
+            origin = self.headers.get("Origin")
+            if origin and origin != "null" and _host_name(origin) not in allowed:
+                return False
+            return True
+
+        def _refuse_host(self):
+            self._send(421, json.dumps({"ok": False, "error": "bad_host",
+                                        "message": "open the editor at http://127.0.0.1:<port>/"}).encode())
 
         # ------------------------------------------------------------ replies
         def _send(self, code, body: bytes, ctype="application/json; charset=utf-8", cache=False):
@@ -572,6 +607,8 @@ def make_handler(app: App):
 
         # ------------------------------------------------------------ GET
         def do_GET(self):
+            if not self._host_ok():
+                return self._refuse_host()
             u = urlparse(self.path)
             q = {k: v[0] for k, v in parse_qs(u.query).items()}
             path = u.path
@@ -643,6 +680,8 @@ def make_handler(app: App):
 
         # ------------------------------------------------------------ POST
         def do_POST(self):
+            if not self._host_ok():
+                return self._refuse_host()
             u = urlparse(self.path)
             try:
                 n = int(self.headers.get("Content-Length") or 0)
@@ -714,7 +753,7 @@ def make_handler(app: App):
 
 def serve(project: str | None = None, host="127.0.0.1", port=8765, open_browser=False, workspace=None):
     app = App(project, workspace)
-    httpd = ThreadingHTTPServer((host, port), make_handler(app))
+    httpd = ThreadingHTTPServer((host, port), make_handler(app, host))
     url = f"http://{'127.0.0.1' if host in ('0.0.0.0', '') else host}:{port}/"
     what = app.p.name if app.p else "no project yet (import a mesh in the page)"
     sys.stderr.write(f"HandPaint editor, {what}: {url}  (Ctrl+C to stop)\n")

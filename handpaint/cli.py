@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.0"
+VERSION = "0.1.1"
 
 
 def log(*a):
@@ -38,34 +38,65 @@ def cmd_new(a):
     high = Path(a.high).resolve() if a.high else None
     name = a.name or mesh.stem
     out = Path(a.out).resolve() if a.out else mesh.parent / f"{name}.hpp"
+    if not mesh.exists():
+        raise HPError("missing_file", f"{mesh} does not exist")
+    if high and not high.exists():
+        raise HPError("missing_file", f"{high} does not exist")
+    _clear_unfinished(out, getattr(a, "force", False))
     p = Project.create(out, name, mesh, a.size, high)
-    bl = _bl()
-    bl.reset_scene()
-    obj = bl.import_as_single_mesh(mesh, bl.LOWPOLY)
-    info = bl.mesh_info(obj)
-    if not info["uv_layers"]:
-        shutil.rmtree(out)
-        raise HPError("no_uv", "the lowpoly has no UV map; unwrap it (non-overlapping UV0) before hp new")
-    bl.export_glb(obj, p.mesh_path)
-    if high:
+    try:
+        bl = _bl()
         bl.reset_scene()
-        hobj = bl.import_as_single_mesh(high, bl.HIGHPOLY)
-        bl.export_glb(hobj, p.highpoly_path)
-    diag = math.dist(info["bbox_min"], info["bbox_max"])
-    b = p.data["bake"]
-    b["bevel_radius"] = round(a.bevel if a.bevel is not None else 0.012 * diag, 4)
-    b["ao_distance"] = round(0.3 * diag, 4)
-    b["curv_distance"] = round(0.03 * diag, 4)
-    if high:
-        b["maps"].append("normal_ts")
-    p.data["mesh"].update(info)
-    p.data["sets"] = [{"name": a.set_name, "materials": [m for m in info["materials"] if m]}]
-    p.save()
+        obj = bl.import_as_single_mesh(mesh, bl.LOWPOLY)
+        info = bl.mesh_info(obj)
+        if not info["uv_layers"]:
+            raise HPError("no_uv", "the lowpoly has no UV map; unwrap it (non-overlapping UV0) before hp new")
+        bl.export_glb(obj, p.mesh_path)
+        if high:
+            bl.reset_scene()
+            hobj = bl.import_as_single_mesh(high, bl.HIGHPOLY)
+            bl.export_glb(hobj, p.highpoly_path)
+        diag = math.dist(info["bbox_min"], info["bbox_max"])
+        b = p.data["bake"]
+        b["bevel_radius"] = round(a.bevel if a.bevel is not None else 0.012 * diag, 4)
+        b["ao_distance"] = round(0.3 * diag, 4)
+        b["curv_distance"] = round(0.03 * diag, 4)
+        if high:
+            b["maps"].append("normal_ts")
+        p.data["mesh"].update(info)
+        p.data["sets"] = [{"name": a.set_name, "materials": [m for m in info["materials"] if m]}]
+        p.save()
+    except BaseException:
+        # a failed `new` leaves nothing behind, so the same command can simply be run again
+        shutil.rmtree(out, ignore_errors=True)
+        raise
     rep = _run_check(p, obj_already=None)
     out = {"ok": True, "project": str(p.root), "mesh": info, "bake_settings": b, "check": rep}
     if getattr(a, "ready", False):
         out["ready"] = _make_ready(p.root, a.preset, getattr(a, "look", None))
     return out
+
+
+_PROJECT_DIRS = {"mesh", "bakes", "sets", "history", "locks", "cache", "export"}
+
+
+def _clear_unfinished(out: Path, force: bool):
+    """A folder an earlier `hp new` left half made (no project.json) is removed: automatically when it
+    holds only HandPaint's own empty folders, with --force otherwise. A real project is never removed."""
+    if not out.exists() or not any(out.iterdir()):
+        return
+    if (out / "project.json").exists():
+        raise HPError("exists", f"{out} is already a HandPaint project; pick another --out "
+                      "(hp new never replaces a project)")
+    names = {x.name for x in out.iterdir()}
+    only_ours = names <= _PROJECT_DIRS and not any(f.is_file() for d in out.iterdir() if d.is_dir()
+                                                   for f in d.rglob("*"))
+    if only_ours or force:
+        shutil.rmtree(out)
+        log(f"removed the unfinished folder {out.name} left by an earlier hp new")
+        return
+    raise HPError("exists", f"{out} already exists, is not empty and is not a HandPaint project; "
+                  "pass --force to replace it, or pick another --out")
 
 
 def _default_look():
@@ -981,11 +1012,17 @@ def cmd_lineart(a):
                 "patterns": la.regions["patterns"], "file": str(la.path)}
     p, la = _la(a)
     if a.la_cmd == "list":
+        r3 = lambda v: [round(float(x), 3) for x in v]
         rows = [{"id": s["id"], "kinds": s["kinds"], "convex": s["convex"], "enabled": s.get("enabled", True),
                  "width": s.get("width", 1.0), "length": round(s["length"], 3),
-                 "from": s["pos"][0], "to": s["pos"][1]} for s in la.data["strokes"]
+                 "from": r3(s["pos"][0]), "to": r3(s["pos"][1])} for s in la.data["strokes"]
                 if (not a.kind or a.kind in s["kinds"])]
-        return {"ok": True, "set": la.set, "count": len(rows), "strokes": rows}
+        off = max(0, a.offset or 0)
+        page = rows[off:off + a.limit] if a.limit else rows[off:]
+        out = {"ok": True, "set": la.set, "count": len(rows), "offset": off, "returned": len(page), "strokes": page}
+        if off + len(page) < len(rows):
+            out["next_offset"] = off + len(page)
+        return out
     if a.la_cmd == "edit":
         p.require_draft()
         ids = set(a.stroke.split(","))
@@ -1599,7 +1636,10 @@ def cmd_mcp(a):
 
 # --------------------------------------------------------------------------- parser
 def build_parser():
-    ap = argparse.ArgumentParser(prog="hp", description="HandPaint: hand-painted texturing for agents and artists")
+    ap = argparse.ArgumentParser(prog="hp", description="HandPaint: hand-painted texturing for agents and artists",
+                                 epilog="Two-word forms work too: `hp stack init` = `hp stack-init`, "
+                                        "`hp bake import` = `hp bake-import`, `hp mask set` = `hp mask-set`. "
+                                        "`hp stack init` on a set that already has a stack needs --force.")
     ap.add_argument("--version", action="version", version=VERSION)
     sub = ap.add_subparsers(dest="cmd", required=True)
 
@@ -1615,6 +1655,8 @@ def build_parser():
                    help="also bake, generate ink lines, init the layer stack and evaluate (about 1 minute)")
     s.add_argument("--preset", default="basic", help="layer preset used with --ready")
     s.add_argument("--look", help="look applied with --ready (default: default_look in settings.json; 'none' for no look)")
+    s.add_argument("--force", action="store_true",
+                   help="replace a non-empty --out folder that is not a HandPaint project (never a real project)")
     s.set_defaults(fn=cmd_new)
 
     s = sub.add_parser("info", help="show project settings and what is baked")
@@ -1638,7 +1680,7 @@ def build_parser():
     s.add_argument("--bevel", type=float)
     s.set_defaults(fn=cmd_bake)
 
-    s = sub.add_parser("bake-import", help="use a map baked elsewhere (Substance, Marmoset, Blender)")
+    s = sub.add_parser("bake-import", help="`hp bake import`: use a map baked elsewhere (Substance, Marmoset, Blender)")
     s.add_argument("project")
     s.add_argument("--map", required=True)
     s.add_argument("--file", required=True)
@@ -1646,7 +1688,7 @@ def build_parser():
     s.add_argument("--any-size", action="store_true")
     s.set_defaults(fn=cmd_bake_import)
 
-    s = sub.add_parser("stack-init", help="create the layer stack for a set (preset basic or empty)")
+    s = sub.add_parser("stack-init", help="`hp stack init`: create the layer stack for a set (preset basic or empty); --force to replace one")
     s.add_argument("project"); s.add_argument("--set")
     s.add_argument("--preset", default="basic"); s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_stack_init)
@@ -1670,7 +1712,7 @@ def build_parser():
     x.add_argument("--to", type=int, required=True, help="new index, 0 = bottom")
     s.set_defaults(fn=cmd_layer)
 
-    s = sub.add_parser("mask-set", help="set a layer mask (JSON) or none")
+    s = sub.add_parser("mask-set", help="`hp mask set`: set a layer mask (JSON) or none")
     s.add_argument("project"); s.add_argument("layer"); s.add_argument("--mask", required=True); s.add_argument("--set")
     s.set_defaults(fn=cmd_mask_set)
 
@@ -1785,6 +1827,8 @@ def build_parser():
     x.add_argument("--angle", type=float, default=30.0, help="edges sharper than this get ink (degrees)")
     x = ls.add_parser("list"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--kind", choices=["hard_edge", "material_border", "open_edge"])
+    x.add_argument("--limit", type=int, help="at most this many strokes (default all)")
+    x.add_argument("--offset", type=int, default=0, help="skip this many strokes (paging)")
     x = ls.add_parser("edit"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--stroke", required=True, help="stroke id(s), comma list")
     x.add_argument("--enabled", choices=["true", "false"]); x.add_argument("--width", type=float, help="width factor, 1 = layer width")
@@ -2003,15 +2047,38 @@ def main(argv=None):
         code = 0
     except HPError as e:
         res, code = e.as_dict(), 2
+    except KeyboardInterrupt:
+        res, code = {"ok": False, "error": "interrupted", "message": "stopped by the user"}, 130
+    except Exception as e:  # noqa: BLE001
+        import traceback
+        traceback.print_exc()
+        res = {"ok": False, "error": "internal_error",
+               "message": f"{type(e).__name__}: {e} (a HandPaint bug; the traceback is on stderr)"}
+        code = 3
     sys.stdout.flush()
     os.write(real_out, (json.dumps(res, indent=2, ensure_ascii=False, default=str) + "\n").encode())
     return code
 
 
-if __name__ == "__main__":
-    rc = main()
-    sys.stderr.flush()
-    # bpy can crash in its own exit handlers once a scene was reset; the work is
-    # already written, so leave without running finalizers.
+def _quiet_exit(rc: int):
+    """Leave without bpy's exit handlers: they can crash once a scene was reset, and on Windows
+    bpy's DLL still prints "Error: Not freed memory blocks ..." while the process ends (a leak
+    report of Blender's own, harmless, but it reads like a failure). The work and the JSON result
+    are already written, so stdout and stderr are pointed at the null device first."""
     import os
+    try:
+        sys.stdout.flush()
+        sys.stderr.flush()
+    except Exception:  # noqa: BLE001
+        pass
+    try:
+        null = os.open(os.devnull, os.O_WRONLY)
+        os.dup2(null, 1)
+        os.dup2(null, 2)
+    except OSError:
+        pass
     os._exit(rc)
+
+
+if __name__ == "__main__":
+    _quiet_exit(main())

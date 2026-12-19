@@ -403,6 +403,16 @@ hp assets add my_alpha.png --kind alpha --license CC0-1.0 --name crack_big
 A licence is required and is kept in `credits.json` next to each item. Only pictures are taken from a zip;
 nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/assets` next to the tool).
 
+## Changes in 0.1.1 (19/12)
+
+- `hp new` takes a file with several objects (OBJ, FBX, glTF): they are joined into one mesh, and the result lists their names in `mesh.parts`. Use material IDs to keep module areas apart in the layers.
+- A failed `hp new` leaves no folder behind, so the same command can be run again. A folder an older version left half made (HandPaint's empty sub-folders, no `project.json`) is cleared by itself; any other non-empty folder needs `--force`. A real project is never replaced.
+- On Windows, the line "Error: Not freed memory blocks ..." that bpy printed at exit is gone. It was a harmless leak report from Blender, not a failure: always go by the exit code and the JSON result.
+- A Python error inside a command now ends with a JSON result `{"ok": false, "error": "internal_error"}` (exit 3), with the traceback on stderr.
+- `hp --help` names the two-word forms: `hp stack init` = `hp stack-init` (also `bake import`, `mask set`). `stack init` on a set that has a stack needs `--force`.
+- Web editor: only answers requests addressed to 127.0.0.1, localhost or ::1 (and a cross-site Origin is refused), so a web page cannot reach it through DNS rebinding. With `--host 0.0.0.0` you chose the network, and any name is accepted.
+- MCP: arguments are checked against each tool's schema; a missing, mistyped or unknown argument gives a readable tool error instead of `-32603 KeyError`. Results are compact JSON. `lineart_list` returns 100 strokes per call by default, with `limit`, `offset` and `next_offset` (CLI: `hp lineart list --limit --offset`).
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).
