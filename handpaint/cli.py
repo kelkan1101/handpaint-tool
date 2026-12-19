@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 
 
 def log(*a):
@@ -97,6 +97,21 @@ def _clear_unfinished(out: Path, force: bool):
         return
     raise HPError("exists", f"{out} already exists, is not empty and is not a HandPaint project; "
                   "pass --force to replace it, or pick another --out")
+
+
+def cmd_doctor(a):
+    """Environment report: Python 3.11, bpy 4.2.0, numpy, Pillow, scipy, jsonschema, and Blender loading."""
+    from . import envcheck
+
+    rep = envcheck.report(deep=not a.quick)
+    rep["handpaint"] = VERSION
+    rep["handpaint_folder"] = str(Path(__file__).resolve().parent.parent)
+    log("HandPaint " + VERSION)
+    envcheck._print_report(rep)
+    if not rep["ok"]:
+        raise HPError("environment", "the HandPaint Python is not complete; run setup.cmd (Windows) or setup.sh",
+                      report=rep)
+    return rep
 
 
 def _default_look():
@@ -1658,6 +1673,10 @@ def build_parser():
     s.add_argument("--force", action="store_true",
                    help="replace a non-empty --out folder that is not a HandPaint project (never a real project)")
     s.set_defaults(fn=cmd_new)
+
+    s = sub.add_parser("doctor", help="check the Python environment (bpy 4.2, numpy, Pillow, scipy, jsonschema)")
+    s.add_argument("--quick", action="store_true", help="do not load Blender")
+    s.set_defaults(fn=cmd_doctor)
 
     s = sub.add_parser("info", help="show project settings and what is baked")
     s.add_argument("project")

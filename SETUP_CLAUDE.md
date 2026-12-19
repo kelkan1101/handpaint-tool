@@ -11,7 +11,7 @@ HandPaint là công cụ vẽ texture handpaint có CLI (`hp`) và MCP server. N
 - Những việc phải hỏi người dùng trước khi làm:
   - cài Python 3.11 nếu máy chưa có;
   - đổi thư mục cài.
-- Mọi gói Python khác chỉ cài vào `.venv` trong thư mục HandPaint, không đụng tới Python chung của máy.
+- Mọi gói Python khác chỉ cài vào môi trường dùng chung của HandPaint (`%LOCALAPPDATA%\HandPaint\venv-py311-bpy42`), không đụng tới Python chung của máy.
 
 ## Bước 1. Giải nén
 
@@ -40,19 +40,47 @@ winget install -e --id Python.Python.3.11
 
 Sau đó mở lại terminal rồi chạy lại `py -3.11 --version`.
 
-## Bước 3. Tạo môi trường và cài gói
+## Bước 3. Môi trường Python dùng chung
 
-Đừng chạy `setup.cmd` từ Claude, vì file đó dừng ở `pause` chờ bấm phím. Chạy thẳng các lệnh sau:
+HandPaint dùng một môi trường Python chung cho mọi phiên bản, đặt ngoài thư mục HandPaint: `%LOCALAPPDATA%\HandPaint\venv-py311-bpy42` (hoặc thư mục trong biến `HP_VENV`). Cài bản HandPaint mới thì dùng lại môi trường này, không tải lại Blender.
+
+Kiểm tra trước, chưa cài gì:
 
 ```cmd
 cd /d C:\Tools\HandPaint
-py -3.11 -m venv .venv
-.venv\Scripts\python.exe -m pip install --upgrade pip
-.venv\Scripts\python.exe -m pip install "bpy==4.2.0" numpy pillow scipy jsonschema
-.venv\Scripts\python.exe -c "import bpy; print('Blender', bpy.app.version_string)"
+set PYTHONPATH=%CD%
+py -3.11 -m handpaint.envcheck --venv-path
+if exist "%LOCALAPPDATA%\HandPaint\venv-py311-bpy42\Scripts\python.exe" hp.cmd doctor
 ```
 
-Lệnh cuối phải in ra `Blender 4.2.0`. Bước cài `bpy` có thể mất vài phút.
+- Nếu `hp.cmd doctor` báo `Moi truong san sang`, bỏ qua phần còn lại của bước này.
+- Nếu chưa có môi trường chung, tìm `.venv` của bản HandPaint cũ để dùng lại:
+
+```cmd
+py -3.11 -m handpaint.envcheck --find-old
+```
+
+Nếu lệnh in ra một đường dẫn, hỏi người dùng có muốn chuyển nó sang chỗ dùng chung không. Nếu đồng ý (thay `<đường dẫn>` bằng đường dẫn vừa in):
+
+```cmd
+mkdir "%LOCALAPPDATA%\HandPaint"
+move "<đường dẫn>" "%LOCALAPPDATA%\HandPaint\venv-py311-bpy42"
+```
+
+Nếu không có bản cũ, tạo mới:
+
+```cmd
+py -3.11 -m venv "%LOCALAPPDATA%\HandPaint\venv-py311-bpy42"
+```
+
+Rồi cài phần còn thiếu, không cài lại phần đã có (đừng chạy `setup.cmd` từ Claude, vì file đó chờ bấm phím):
+
+```cmd
+set VPY=%LOCALAPPDATA%\HandPaint\venv-py311-bpy42\Scripts\python.exe
+"%VPY%" -m handpaint.envcheck --missing
+```
+
+Nếu lệnh trên in ra tên gói, cài đúng các gói đó, ví dụ `"%VPY%" -m pip install "bpy==4.2.0" scipy`. Cuối cùng chạy `hp.cmd doctor`; nó phải in `Blender: 4.2.0` và `Moi truong san sang`. Bước cài `bpy` có thể mất vài phút.
 
 ## Bước 4. Chạy thử từ đầu đến cuối
 
@@ -129,8 +157,8 @@ Cùng việc đó bằng CLI: `hp.cmd --help` và `hp.cmd <lệnh> --help`. READ
 
 ## Lỗi thường gặp
 
-- **`HandPaint is not set up yet`:** chưa có `.venv`. Làm lại bước 3 trong đúng thư mục HandPaint.
-- **pip không tìm thấy `bpy==4.2.0`:** venv đang dùng Python khác 3.11. Xoá `.venv`, tạo lại bằng `py -3.11 -m venv .venv`.
+- **`HandPaint is not set up yet`:** chưa có môi trường chung. Làm lại bước 3.
+- **pip không tìm thấy `bpy==4.2.0`:** môi trường đang dùng Python khác 3.11. Xoá thư mục môi trường chung (`hp.cmd doctor` in đường dẫn), tạo lại bằng `py -3.11 -m venv` như bước 3.
 - **`no_uv`:** lowpoly chưa có UV. Người dùng cần cắt UV (UV0, không chồng nhau) rồi nhập lại.
 - **Lỗi mã hoá ký tự tiếng Việt:** `hp.cmd` đã đặt `PYTHONUTF8=1`. Nếu gọi Python trực tiếp, đặt biến này trước.
 - **Cổng 8765 đang bận:** `hp.cmd serve --port 8777 --open`.
@@ -140,7 +168,7 @@ Cùng việc đó bằng CLI: `hp.cmd --help` và `hp.cmd <lệnh> --help`. READ
 
 ```bash
 cd ~/Tools/HandPaint            # nơi đã giải nén
-bash setup.sh                   # cần python3.11; cài vào .venv
+bash setup.sh                   # cần python3.11; dùng chung ~/.local/share/handpaint/venv-py311-bpy42
 bash hp new examples/meshes/sample_block_low.obj --out /tmp/hp_test/sample_block.hpp --size 512 --ready
 claude mcp add handpaint -s user -- bash ~/Tools/HandPaint/hp mcp
 bash open_editor.sh             # mở trình sửa

@@ -12,7 +12,14 @@ Needs Python 3.11 (Blender 4.2 as a Python module only supports 3.11). About 400
 - **Windows:** run `setup.cmd` (double-click). Then double-click `Mo HandPaint.cmd` to open the editor, or use `hp.cmd ...` in a terminal.
 - **Linux, macOS:** `bash setup.sh`, then `bash open_editor.sh`, or `bash hp ...`.
 
-Everything installs into `.venv` next to these files. `HP_PYTHON` points the launcher at another Python.
+Everything installs into **one shared environment outside the HandPaint folder**, so a new HandPaint version never downloads Blender again:
+
+- Windows: `%LOCALAPPDATA%\HandPaint\venv-py311-bpy42`
+- Linux, macOS: `~/.local/share/handpaint/venv-py311-bpy42` (or `$XDG_DATA_HOME/handpaint/...`)
+
+To install a new version: unzip it anywhere and run `setup.cmd` (or `setup.sh`) again. It checks the shared environment and installs only what is missing, which is usually nothing. The first time, it looks for the `.venv` of an older HandPaint folder (next to this one, in Downloads, Desktop, Documents) and moves it to the shared place instead of downloading. `kiem_tra_moi_truong.cmd` or `hp doctor` checks the environment without changing anything (Python 3.11, bpy 4.2.0, numpy, Pillow, scipy, jsonschema, and that Blender loads).
+
+`HP_VENV` moves the shared environment elsewhere; `HP_PYTHON` points the launcher at another Python. A `.venv` inside the HandPaint folder (older versions) still works when there is no shared one.
 On a noexec mount call the launcher as `bash hp ...`.
 
 ## Import a mesh (OBJ, FBX, glTF)
@@ -417,6 +424,11 @@ nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/
 
 - Every file HandPaint reads or writes (library, projects, stacks, history, manifests) is opened as UTF-8 by name, so it works on a Windows code page and under `python -I` (which ignores `PYTHONUTF8`); before, `material apply` could stop with `UnicodeDecodeError` in `library.py`. The CLI also sets its own console streams to UTF-8, and the MCP server and web editor start `hp` with UTF-8 pipes.
 - Scripts that import HandPaint and use bpy in the same process now exit with their own code (0 at a normal end, 1 after an uncaught exception, the number given to `sys.exit`), not with the code bpy's exit handlers leave (5 was seen on Windows), and without bpy's "Not freed memory blocks" line. `handpaint.shutdown(code)` ends such a script on the spot. `HP_KEEP_BPY_EXIT=1` keeps bpy's own exit. `raise SystemExit(n)` is not seen; use `sys.exit(n)`. Importing `handpaint.blender_ops` also changes the working directory to a temp folder, so use absolute paths in such scripts. The CLI stays the simplest way to drive HandPaint from a pipeline.
+
+## Changes in 0.1.3 (19/12)
+
+- One shared Python environment for every HandPaint version (see Setup), found by `hp.cmd` and `hp`. `setup.cmd` / `setup.sh` check first, reuse an older version's `.venv` (moved, not downloaded), and install only missing packages.
+- `hp doctor` and `kiem_tra_moi_truong.cmd`: environment report; `python -m handpaint.envcheck` does the same with any Python 3.11, before anything is installed.
 
 ## Tests
 

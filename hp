@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
-# HandPaint CLI launcher (Linux, macOS). Needs the HandPaint Python (see setup.sh).
+# HandPaint CLI launcher (Linux, macOS). Run setup.sh once first.
+# Python used, first found: HP_PYTHON, HP_VENV, the shared environment
+# ${XDG_DATA_HOME:-~/.local/share}/handpaint/venv-py311-bpy42, an older .venv in this folder.
 HERE="$(cd "$(dirname "$(readlink -f "$0" 2>/dev/null || echo "$0")")" && pwd)"
+SHARED="${XDG_DATA_HOME:-$HOME/.local/share}/handpaint/venv-py311-bpy42/bin/python"
 if [ -n "$HP_PYTHON" ]; then PY="$HP_PYTHON"
+elif [ -n "$HP_VENV" ]; then PY="$HP_VENV/bin/python"
+elif [ -x "$SHARED" ]; then PY="$SHARED"
 elif [ -x "$HERE/.venv/bin/python" ]; then PY="$HERE/.venv/bin/python"
 else PY="/opt/hp-venv/bin/python"; fi
 PYTHONUTF8=1 PYTHONPATH="$HERE${PYTHONPATH:+:$PYTHONPATH}" exec "$PY" -m handpaint.cli "$@"

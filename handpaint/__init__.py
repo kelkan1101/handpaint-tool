@@ -1,5 +1,5 @@
 """HandPaint: a small hand-painted texturing tool driven by CLI and MCP."""
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 
 def shutdown(code: int = 0):
