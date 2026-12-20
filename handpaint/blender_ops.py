@@ -1141,3 +1141,115 @@ def render_game_view(low_path: Path, albedo_png: Path, out_dir: Path, settings: 
         result[cam_name] = str(path)
         log(f"rendered {path.name}")
     return result
+
+
+# ------------------------------------------------------------------ comic ink: line renders from many angles
+def ink_mesh_arrays(obj) -> dict:
+    """Triangles of the lowpoly for the ink gather: corner positions, UV0, smooth corner normals,
+    face normals and material slots (object space, Z up)."""
+    me = obj.data
+    if not me.uv_layers:
+        raise HPError("no_uv", "the lowpoly has no UV map")
+    me.calc_loop_triangles()
+    co = np.array([v.co[:] for v in me.vertices], np.float64)
+    tris = me.loop_triangles
+    li = np.array([t.loops[:] for t in tris], np.int64)
+    vi = np.array([t.vertices[:] for t in tris], np.int64)
+    uv = np.array([d.uv[:] for d in me.uv_layers[0].data], np.float64)
+    try:
+        cn = np.array([c.vector[:] for c in me.corner_normals], np.float64)
+    except AttributeError:  # older Blender
+        cn = np.array([l.normal[:] for l in me.loops], np.float64)
+    fn = np.array([t.normal[:] for t in tris], np.float64)
+    mat = np.array([t.material_index for t in tris], np.int64)
+    return {"pos": co[vi], "uv": uv[li], "nrm": cn[li], "fnrm": fn, "mat": mat}
+
+
+def ink_view_dirs(azimuths: int, elevations) -> list:
+    """(azimuth, elevation) in degrees for a ring of cameras at each elevation."""
+    step = 360.0 / max(int(azimuths), 1)
+    return [(round(i * step, 3), float(el)) for el in elevations for i in range(int(azimuths))]
+
+
+def render_ink_views(low_path: Path, out_dir: Path, views, res: int = 1024, crease_deg: float = 134.0,
+                     width_px: float = 4.0, log=print) -> dict:
+    """Render black Freestyle line art of the lowpoly from each (azimuth, elevation) view.
+
+    Lines: silhouette, border (open edges), crease (faces meeting sharper than crease_deg),
+    material boundary and external contour; only visible lines. Orthographic cameras framing the
+    whole bounding sphere (ortho_scale = 2.1 x radius), so every view uses the same scale; width_px is the
+    line width in render pixels. Writes view_###.png (white
+    background, black ink) and returns the camera of each view for the gather in ink.py."""
+    from mathutils import Vector
+
+    reset_scene()
+    low = import_as_single_mesh(low_path, LOWPOLY)
+    info = mesh_info(low)
+    arrays = ink_mesh_arrays(low)
+    _setup_cycles(1)
+    sc = bpy.context.scene
+    bg = sc.world.node_tree.nodes["Background"]
+    bg.inputs[0].default_value = (1, 1, 1, 1)
+    bg.inputs[1].default_value = 1.0
+    # flat white emission, one material per slot so Freestyle still sees material borders
+    if not low.material_slots:
+        low.data.materials.append(None)
+    for i, slot in enumerate(low.material_slots):
+        slot.material = _emission_mat(f"HP_InkWhite_{i}",
+                                      lambda nt, em: em.inputs[0].__setattr__("default_value", (1, 1, 1, 1)))
+    sc.render.resolution_x = sc.render.resolution_y = res
+    sc.render.resolution_percentage = 100
+    sc.render.film_transparent = False
+    sc.render.image_settings.file_format = "PNG"
+    sc.render.image_settings.color_mode = "BW"
+    sc.render.use_freestyle = True
+    sc.render.line_thickness_mode = "ABSOLUTE"
+    fs = sc.view_layers[0].freestyle_settings
+    fs.mode = "EDITOR"
+    fs.crease_angle = math.radians(crease_deg)
+    fs.use_culling = False
+    for ls in list(fs.linesets):
+        fs.linesets.remove(ls)
+    ls = fs.linesets.new("HP_Ink")
+    ls.select_by_visibility = True
+    ls.visibility = "VISIBLE"
+    ls.select_by_edge_types = True
+    for k in ("silhouette", "border", "crease", "material_boundary", "external_contour"):
+        setattr(ls, "select_" + k, True)
+    for k in ("contour", "suggestive_contour", "ridge_valley", "edge_mark"):
+        setattr(ls, "select_" + k, False)
+    st = ls.linestyle
+    st.color = (0, 0, 0)
+    st.thickness = float(width_px)
+    st.thickness_position = "CENTER"
+    st.alpha = 1.0
+    lo, hi = Vector(info["bbox_min"]), Vector(info["bbox_max"])
+    center = (lo + hi) / 2
+    radius = max((hi - lo).length / 2, 1e-3)
+    ortho = radius * 2.1
+    cd = bpy.data.cameras.new("HP_InkCam")
+    cd.type = "ORTHO"
+    cd.ortho_scale = ortho
+    cd.clip_start = radius * 0.05
+    cd.clip_end = radius * 20
+    cam = bpy.data.objects.new("HP_InkCam", cd)
+    sc.collection.objects.link(cam)
+    sc.camera = cam
+    out_dir.mkdir(parents=True, exist_ok=True)
+    meta = []
+    t0 = time.time()
+    for i, (az, el) in enumerate(views):
+        a, b = math.radians(az), math.radians(el)
+        d = Vector((math.sin(a) * math.cos(b), -math.cos(a) * math.cos(b), math.sin(b)))
+        cam.location = center + d * radius * 4
+        up = "Y" if abs(el) < 89.0 else "X"
+        cam.rotation_euler = (-d).to_track_quat("-Z", up).to_euler()
+        bpy.context.view_layer.update()
+        f = out_dir / f"view_{i:03d}.png"
+        sc.render.filepath = str(f)
+        bpy.ops.render.render(write_still=True)
+        meta.append({"file": str(f), "az": az, "el": el, "res": res, "ortho_scale": ortho,
+                     "cam_matrix_world": [list(r) for r in cam.matrix_world]})
+        if i == 0 or (i + 1) % 12 == 0 or i + 1 == len(views):
+            log(f"ink views {i + 1}/{len(views)} ({time.time() - t0:.0f} s)")
+    return {"views": meta, "mesh": arrays, "info": info}

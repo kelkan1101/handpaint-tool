@@ -1,4 +1,5 @@
 # HandPaint
+HandPaint 0.2.0 · [FieldKit 01](FIELDKIT.md) · [Ink Bake](CHANGELOG_0.2.0.md)
 
 Small hand-painted texturing tool driven by a CLI (`hp`) and, from step 5, an MCP server.
 Spec: "Spec đầu vào: công cụ vẽ handpaint có CLI và MCP" (Claude Doc).

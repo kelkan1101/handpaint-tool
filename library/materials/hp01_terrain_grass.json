@@ -1,0 +1,27 @@
+{
+  "name": "hp01_terrain_grass",
+  "label": "Terrain Grass",
+  "group": "terrain",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#838c46",
+    "light": "#9ea56f",
+    "shadow": "#5d6332",
+    "edge": "#b5ba90",
+    "cavity": "#3f4322",
+    "ink": "#262914",
+    "wear": "#8e965b"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/terrain/terrain_grass.png"
+}

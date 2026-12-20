@@ -1,0 +1,27 @@
+{
+  "name": "hp01_stone_cream",
+  "label": "Stone Cream",
+  "group": "stone",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#b6a892",
+    "light": "#c6bbaa",
+    "shadow": "#817768",
+    "edge": "#d3cbbe",
+    "cavity": "#575146",
+    "ink": "#35312a",
+    "wear": "#b9ad9b"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/stone/stone_cream.png"
+}

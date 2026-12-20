@@ -1,0 +1,27 @@
+{
+  "name": "hp01_metal_iron",
+  "label": "Metal Iron",
+  "group": "metal",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#3c3c3a",
+    "light": "#676765",
+    "shadow": "#2b2b29",
+    "edge": "#8a8a89",
+    "cavity": "#1d1d1c",
+    "ink": "#111111",
+    "wear": "#525251"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/metal/metal_iron.png"
+}

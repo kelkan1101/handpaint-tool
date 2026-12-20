@@ -1,0 +1,27 @@
+{
+  "name": "hp01_cloth_wool",
+  "label": "Cloth Wool",
+  "group": "cloth",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#989085",
+    "light": "#afa8a0",
+    "shadow": "#6c665e",
+    "edge": "#c1bcb6",
+    "cavity": "#494540",
+    "ink": "#2c2a27",
+    "wear": "#a09990"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/cloth/cloth_wool.png"
+}

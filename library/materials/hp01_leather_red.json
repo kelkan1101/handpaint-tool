@@ -1,0 +1,27 @@
+{
+  "name": "hp01_leather_red",
+  "label": "Leather Red",
+  "group": "leather",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#6e3624",
+    "light": "#8e6254",
+    "shadow": "#4e261a",
+    "edge": "#a8867c",
+    "cavity": "#351a11",
+    "ink": "#20100a",
+    "wear": "#7c4d3e"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/leather/leather_red.png"
+}

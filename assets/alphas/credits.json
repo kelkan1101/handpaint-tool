@@ -110,5 +110,33 @@
     "source": "procedural",
     "url": "",
     "label": "Viền đá"
+  },
+  "hp01_mask_moss": {
+    "label": "Mask Moss",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_mask_rust": {
+    "label": "Mask Rust",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_mask_dust": {
+    "label": "Mask Dust",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_mask_chips": {
+    "label": "Mask Chips",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
   }
 }

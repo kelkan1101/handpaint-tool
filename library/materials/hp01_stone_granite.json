@@ -1,0 +1,27 @@
+{
+  "name": "hp01_stone_granite",
+  "label": "Stone Granite",
+  "group": "stone",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#969895",
+    "light": "#adafac",
+    "shadow": "#6a6c6a",
+    "edge": "#c0c1bf",
+    "cavity": "#484948",
+    "ink": "#2c2c2b",
+    "wear": "#9ea09d"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/stone/stone_granite.png"
+}

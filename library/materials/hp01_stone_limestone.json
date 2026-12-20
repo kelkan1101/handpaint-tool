@@ -1,0 +1,27 @@
+{
+  "name": "hp01_stone_limestone",
+  "label": "Stone Limestone",
+  "group": "stone",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#aba498",
+    "light": "#bdb8af",
+    "shadow": "#79746c",
+    "edge": "#cdc8c1",
+    "cavity": "#524f49",
+    "ink": "#32302c",
+    "wear": "#b0aaa0"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/stone/stone_limestone.png"
+}

@@ -1,0 +1,27 @@
+{
+  "name": "hp01_foliage_autumn",
+  "label": "Foliage Autumn",
+  "group": "foliage",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#c1742b",
+    "light": "#cf925a",
+    "shadow": "#89521f",
+    "edge": "#daac80",
+    "cavity": "#5d3815",
+    "ink": "#38220c",
+    "wear": "#c28144"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/foliage/foliage_autumn.png"
+}

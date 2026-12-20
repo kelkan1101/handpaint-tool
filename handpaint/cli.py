@@ -1650,6 +1650,132 @@ def cmd_unity(a):
     return {"ok": True, "project": str(p.root), "targets": [{"id": k, **v} for k, v in sorted(t.items())]}
 
 
+def cmd_ink(a):
+    """Bake the comic ink maps: line art seen from all around (filtered), and grey tones without ink."""
+    import time
+
+    import numpy as np
+    from PIL import Image
+
+    from . import ink as inkmod
+    from .maps import Bakes
+
+    t0 = time.time()
+    p = Project.open(a.project)
+    set_name = p.resolve_set(a.set)
+    elev = inkmod.parse_elevations(a.elevations)
+    levels = a.levels
+    res = "auto" if str(a.res) == "auto" else _int_arg(a.res, "res")
+    inkmod.check_params(a.views, a.keep, a.width, a.crease, res, levels, a.gray)
+    size = a.size or p.data["bakes"].get(set_name, {}).get("size", p.data["texture_size"])
+    mats = next((s["materials"] for s in p.data["sets"] if s["name"] == set_name), []) or []
+    out_dir = Path(a.out).resolve() if a.out else p.root / "ink" / set_name
+    view_dir = p.root / "cache" / set_name / "ink_views"
+    if view_dir.exists():
+        shutil.rmtree(view_dir)
+
+    # 1) grey first: it needs no Blender and fails fast when the stack or bakes are missing
+    bakes = Bakes(p.bake_dir(set_name), mats or ["default"])
+    gray = None
+    if a.gray in ("albedo", "mix"):
+        from .evaluate import evaluate
+        from .stack import Stack
+
+        st = Stack(p, set_name)
+        if st.data is None:
+            raise HPError("no_stack", f"set '{set_name}' has no layer stack, so there is no painted colour to "
+                          "turn grey; run hp stack init, or use --gray tone")
+        for need in ("id", "normal_os", "ao", "curvature", "position"):
+            if not bakes.has(need):
+                raise HPError("no_bakes", f"map '{need}' is not baked for set '{set_name}'; run hp bake")
+        rgb, _ = evaluate(st.data, bakes, st.materials(),
+                          ctx={**_ctx(p, set_name), "skip_types": ("lineart",)})
+        gray = inkmod.luma(rgb)
+        gray = inkmod.posterize(gray, levels or 0)
+    if a.gray in ("tone", "mix"):
+        if not bakes.has("normal_os"):
+            raise HPError("no_bakes", f"set '{set_name}' has no normal_os bake; run hp bake")
+        light = [float(x) for x in a.light.split(",")] if a.light else inkmod.DEFAULTS["light"]
+        tn = inkmod.tone(bakes, light, 3 if levels is None else levels)
+        gray = tn if gray is None else gray * tn
+    if gray.shape[0] != size:
+        gray = np.asarray(Image.fromarray(gray.astype(np.float32), "F").resize((size, size), Image.BILINEAR))
+
+    # 2) line renders from every view, 3) gather them into UV space
+    m = p.data["mesh"]
+    ortho = inkmod.framing(m["bbox_min"], m["bbox_max"])
+    ppm = _px_per_m(p) * size / p.data["texture_size"]
+    res_px, width_render, rppm = inkmod.plan_render(ppm, ortho, a.width, res)
+    views = _bl().ink_view_dirs(a.views, elev)
+    log(f"hp ink: {len(views)} views at {res_px} px, lines {width_render:.1f} px …")
+    r = _bl().render_ink_views(p.mesh_path, view_dir, views, res_px, a.crease, width_render, log=log)
+    t_render = time.time() - t0
+    mesh = r["mesh"]
+    tri_mask = None
+    names = r["info"]["materials"]
+    if mats and len(p.data["sets"]) > 1:
+        idx = [i for i, m in enumerate(names) if m in mats]
+        tri_mask = np.isin(mesh["mat"], idx)
+    g = inkmod.gather(mesh, r["views"], size, tri_mask=tri_mask, log=log)
+    cov, ratio = inkmod.filtered_ink(g, len(views), a.keep)
+    pad = int(p.data["bake"].get("margin_px", 8))
+    ink_img = inkmod.to_image(g["inside"], cov, pad)
+    f_lines, f_alpha, f_gray = inkmod.save_maps(out_dir, ink_img, gray)
+    if not a.keep_views:
+        shutil.rmtree(view_dir, ignore_errors=True)
+    inside = g["inside"]
+    stats = {"ink_coverage_pct": round(100 * float((cov > 0.5).mean()), 2),
+             "texels": int(inside.sum()), "views": len(views),
+             "seen_median": float(np.median(g["count"])),
+             "never_seen_pct": round(100 * float((g["count"] < 1).mean()), 2)}
+    settings = {"views_per_ring": a.views, "elevations": elev, "keep": a.keep, "width_texels": a.width,
+                "width_render_px": round(width_render, 2), "crease_deg": a.crease, "render_res": res_px,
+                "map_px_per_m": round(ppm, 1), "size": size, "gray": a.gray,
+                "levels": levels if levels is not None else (0 if a.gray == "albedo" else 3), "light": a.light or (inkmod.DEFAULTS["light"] if a.gray != "albedo" else None)}
+    meta = inkmod.write_meta(out_dir, {"project": p.name, "set": set_name, "settings": settings, "stats": stats,
+                                       "files": {"ink_lines": f_lines.name, "ink_lines_alpha": f_alpha.name,
+                                                 "gray": f_gray.name}})
+    res = {"ok": True, "set": set_name, "ink_lines": str(f_lines), "ink_lines_alpha": str(f_alpha),
+           "gray": str(f_gray), "meta": str(meta), "settings": settings, "stats": stats,
+           "seconds": round(time.time() - t0, 1), "render_seconds": round(t_render, 1)}
+    if stats["never_seen_pct"] > 5:
+        res["warning"] = (f"{stats['never_seen_pct']}% of the texels were never seen by a camera (inside or "
+                          "underneath); they get no ink. Add a low elevation like -20 to see the underside.")
+    if a.preview:
+        res["preview"] = str(_ink_preview(p, set_name, f_lines, f_gray, a.preview_size,
+                                          out_dir / "preview_ink.png"))
+    return res
+
+
+def _int_arg(v, what):
+    try:
+        return int(v)
+    except (TypeError, ValueError):
+        raise HPError("invalid_params", f"{what} must be a whole number or auto: '{v}'")
+
+
+def _ink_preview(p, set_name, f_lines, f_gray, size, out):
+    """Rows: ink only, grey only, both multiplied (for looking only); columns: cameras."""
+    from PIL import Image, ImageChops, ImageDraw
+
+    combo = p.root / "cache" / set_name / "ink_combo_preview.png"
+    combo.parent.mkdir(parents=True, exist_ok=True)
+    ImageChops.multiply(Image.open(f_gray).convert("RGB"), Image.open(f_lines).convert("RGB")).save(combo)
+    cams = ["iso_game", "three_quarter", "back", "top"]
+    imgs = {"ink_lines": f_lines, "gray": f_gray, "gray x ink (xem thu)": combo}
+    views = _bl().render_textures(p.mesh_path, imgs, p.root / "cache" / "preview", cameras=cams,
+                                  res=size, lighting="flat", log=log)
+    sheet = Image.new("RGB", (size * len(cams), size * len(imgs)), (40, 40, 44))
+    d = ImageDraw.Draw(sheet)
+    for r_i, label in enumerate(imgs):
+        for c_i, cam in enumerate(cams):
+            sheet.paste(Image.open(views[cam][label]).convert("RGB"), (c_i * size, r_i * size))
+            d.text((c_i * size + 6, r_i * size + 4), f"{label} · {cam}", fill=(230, 60, 60))
+    out.parent.mkdir(parents=True, exist_ok=True)
+    sheet.save(out)
+    return out
+
+
 def cmd_serve(a):
     from .server import serve
 
@@ -2017,6 +2143,36 @@ def build_parser():
     s = sub.add_parser("unlock", help="unlock the material (a person types the project name)")
     s.add_argument("project"); s.set_defaults(fn=cmd_unlock)
 
+    s = sub.add_parser("ink", help="comic ink: bake two static maps (ink lines only, grey only)")
+    ks = s.add_subparsers(dest="ink_cmd", required=True)
+    x = ks.add_parser("bake", help="line art from cameras all around, kept where most views agree; plus a grey map")
+    x.add_argument("project"); x.add_argument("--set")
+    x.add_argument("--views", type=int, default=36, help="cameras per ring (default 36, one every 10 degrees)")
+    x.add_argument("--elevations", default="15,40,65", help="ring heights in degrees, comma list (default 15,40,65; "
+                   "add -20 to see the underside)")
+    x.add_argument("--keep", type=float, default=0.4,
+                   help="share of the views that saw a spot and must draw ink there for it to stay (0.05..0.95, default 0.4); "
+                        "lower keeps more lines, higher only the surest")
+    x.add_argument("--width", type=float, default=4.0, help="line width in texels of the map (default 4)")
+    x.add_argument("--crease", type=float, default=134.0,
+                   help="Freestyle crease angle in degrees (default 134: edges bent more than 46 degrees get ink)")
+    x.add_argument("--res", default="auto", help="render size of each view: auto (default: 1.5x as fine as the map) "
+                   "or 512, 768, 1024, 1536, 2048")
+    x.add_argument("--size", type=int, help="map size (default: the set's bake size)")
+    x.add_argument("--gray", default="albedo", choices=["albedo", "tone", "mix"],
+                   help="albedo: grey of the painted colours without the ink layers (default); tone: hard "
+                        "light/shadow steps from a fixed key light and AO (manga tone, depends on how the prop "
+                        "is turned); mix: both multiplied")
+    x.add_argument("--levels", type=int, help="cut the grey into this many flat steps (2..8; 0 = smooth). "
+                   "Default: smooth for albedo, 3 for tone and mix")
+    x.add_argument("--light", help="tone/mix: key light direction x,y,z in object space, Z up "
+                   "(default -0.45,-0.55,0.7: from above, front-left of the iso camera)")
+    x.add_argument("--out", help="folder for the maps (default <project>/ink/<set>)")
+    x.add_argument("--preview", action="store_true", help="also write preview_ink.png (ink, grey, both, 4 cameras)")
+    x.add_argument("--preview-size", type=int, default=384)
+    x.add_argument("--keep-views", action="store_true", help="keep the per-view line renders in cache/<set>/ink_views")
+    x.set_defaults(fn=cmd_ink)
+
     s = sub.add_parser("serve", help="open the web editor (http://127.0.0.1:8765); import meshes in the page")
     s.add_argument("project", nargs="?", help="project to open (default: newest in the workspace)")
     s.add_argument("--workspace", help="folder for imported projects (default ~/HandPaint or HP_WORKSPACE)")
@@ -2038,7 +2194,7 @@ def build_parser():
 # server and MCP run these inside their own process: no new Python process, and the
 # bakes and noise already decoded stay in memory between edits.
 _SUBPROCESS_ONLY = {"new", "bake", "bake-import", "render", "preview", "check", "check-uvs",
-                    "export", "selftest", "mcp", "serve", "batch"}
+                    "export", "selftest", "mcp", "serve", "batch", "ink"}
 
 
 def in_process_ok(argv) -> bool:

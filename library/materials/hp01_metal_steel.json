@@ -1,0 +1,27 @@
+{
+  "name": "hp01_metal_steel",
+  "label": "Metal Steel",
+  "group": "metal",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#a5a6a5",
+    "light": "#b9b9b9",
+    "shadow": "#757675",
+    "edge": "#c9cac9",
+    "cavity": "#4f504f",
+    "ink": "#303030",
+    "wear": "#ababab"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/metal/metal_steel.png"
+}

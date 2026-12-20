@@ -1,0 +1,478 @@
+[
+  {
+    "file": "assets/textures/hp01_wood_honey_cross/hp01_wood_honey_cross_BaseColor.png",
+    "sheet": 1,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      1.068,
+      1.582
+    ],
+    "x": [
+      0.51,
+      0.541
+    ],
+    "preset": "hp01_wood_honey_cross"
+  },
+  {
+    "file": "assets/textures/hp01_stone_cream/hp01_stone_cream_BaseColor.png",
+    "sheet": 1,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.613,
+      0.651
+    ],
+    "x": [
+      0.736,
+      0.669
+    ],
+    "preset": "hp01_stone_cream"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_meadow/hp01_terrain_meadow_BaseColor.png",
+    "sheet": 1,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.663,
+      0.901
+    ],
+    "x": [
+      0.829,
+      0.982
+    ],
+    "preset": "hp01_terrain_meadow"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_clay/hp01_terrain_clay_BaseColor.png",
+    "sheet": 1,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.65,
+      0.307
+    ],
+    "x": [
+      0.663,
+      0.321
+    ],
+    "preset": "hp01_terrain_clay"
+  },
+  {
+    "file": "assets/textures/hp01_wood_oak/hp01_wood_oak_BaseColor.png",
+    "sheet": 2,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.547,
+      0.477
+    ],
+    "x": [
+      1.792,
+      2.127
+    ],
+    "preset": "hp01_wood_oak"
+  },
+  {
+    "file": "assets/textures/hp01_wood_walnut/hp01_wood_walnut_BaseColor.png",
+    "sheet": 2,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.506,
+      0.491
+    ],
+    "x": [
+      1.029,
+      1.634
+    ],
+    "preset": "hp01_wood_walnut"
+  },
+  {
+    "file": "assets/textures/hp01_wood_aged/hp01_wood_aged_BaseColor.png",
+    "sheet": 2,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.533,
+      0.577
+    ],
+    "x": [
+      0.94,
+      1.432
+    ],
+    "preset": "hp01_wood_aged"
+  },
+  {
+    "file": "assets/textures/hp01_wood_pale/hp01_wood_pale_BaseColor.png",
+    "sheet": 2,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.547,
+      0.191
+    ],
+    "x": [
+      0.949,
+      0.784
+    ],
+    "preset": "hp01_wood_pale"
+  },
+  {
+    "file": "assets/textures/hp01_stone_limestone/hp01_stone_limestone_BaseColor.png",
+    "sheet": 3,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.88,
+      0.927
+    ],
+    "x": [
+      0.895,
+      0.953
+    ],
+    "preset": "hp01_stone_limestone"
+  },
+  {
+    "file": "assets/textures/hp01_stone_granite/hp01_stone_granite_BaseColor.png",
+    "sheet": 3,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      1.704,
+      1.795
+    ],
+    "x": [
+      1.479,
+      1.878
+    ],
+    "preset": "hp01_stone_granite"
+  },
+  {
+    "file": "assets/textures/hp01_stone_basalt/hp01_stone_basalt_BaseColor.png",
+    "sheet": 3,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.628,
+      0.804
+    ],
+    "x": [
+      0.683,
+      0.836
+    ],
+    "preset": "hp01_stone_basalt"
+  },
+  {
+    "file": "assets/textures/hp01_stone_sandstone/hp01_stone_sandstone_BaseColor.png",
+    "sheet": 3,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.859,
+      0.739
+    ],
+    "x": [
+      0.768,
+      0.595
+    ],
+    "preset": "hp01_stone_sandstone"
+  },
+  {
+    "file": "assets/textures/hp01_metal_iron/hp01_metal_iron_BaseColor.png",
+    "sheet": 4,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.727,
+      0.637
+    ],
+    "x": [
+      0.575,
+      0.649
+    ],
+    "preset": "hp01_metal_iron"
+  },
+  {
+    "file": "assets/textures/hp01_metal_steel/hp01_metal_steel_BaseColor.png",
+    "sheet": 4,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.901,
+      0.693
+    ],
+    "x": [
+      0.66,
+      0.546
+    ],
+    "preset": "hp01_metal_steel"
+  },
+  {
+    "file": "assets/textures/hp01_metal_bronze/hp01_metal_bronze_BaseColor.png",
+    "sheet": 4,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.868,
+      0.646
+    ],
+    "x": [
+      0.699,
+      0.681
+    ],
+    "preset": "hp01_metal_bronze"
+  },
+  {
+    "file": "assets/textures/hp01_metal_brass/hp01_metal_brass_BaseColor.png",
+    "sheet": 4,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.638,
+      0.328
+    ],
+    "x": [
+      0.661,
+      0.34
+    ],
+    "preset": "hp01_metal_brass"
+  },
+  {
+    "file": "assets/textures/hp01_leather_tan/hp01_leather_tan_BaseColor.png",
+    "sheet": 5,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.857,
+      1.091
+    ],
+    "x": [
+      0.79,
+      0.963
+    ],
+    "preset": "hp01_leather_tan"
+  },
+  {
+    "file": "assets/textures/hp01_leather_red/hp01_leather_red_BaseColor.png",
+    "sheet": 5,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.593,
+      0.596
+    ],
+    "x": [
+      0.712,
+      0.596
+    ],
+    "preset": "hp01_leather_red"
+  },
+  {
+    "file": "assets/textures/hp01_cloth_linen/hp01_cloth_linen_BaseColor.png",
+    "sheet": 5,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      2.984,
+      3.146
+    ],
+    "x": [
+      2.382,
+      2.961
+    ],
+    "preset": "hp01_cloth_linen"
+  },
+  {
+    "file": "assets/textures/hp01_cloth_wool/hp01_cloth_wool_BaseColor.png",
+    "sheet": 5,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.915,
+      0.813
+    ],
+    "x": [
+      0.911,
+      0.841
+    ],
+    "preset": "hp01_cloth_wool"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_earth/hp01_terrain_earth_BaseColor.png",
+    "sheet": 6,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.733,
+      0.735
+    ],
+    "x": [
+      0.77,
+      0.726
+    ],
+    "preset": "hp01_terrain_earth"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_sand/hp01_terrain_sand_BaseColor.png",
+    "sheet": 6,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.692,
+      0.793
+    ],
+    "x": [
+      0.598,
+      0.643
+    ],
+    "preset": "hp01_terrain_sand"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_grass/hp01_terrain_grass_BaseColor.png",
+    "sheet": 6,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.564,
+      0.715
+    ],
+    "x": [
+      0.695,
+      0.753
+    ],
+    "preset": "hp01_terrain_grass"
+  },
+  {
+    "file": "assets/textures/hp01_terrain_humus/hp01_terrain_humus_BaseColor.png",
+    "sheet": 6,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.661,
+      0.434
+    ],
+    "x": [
+      0.746,
+      0.439
+    ],
+    "preset": "hp01_terrain_humus"
+  },
+  {
+    "file": "assets/textures/hp01_foliage_spring/hp01_foliage_spring_BaseColor.png",
+    "sheet": 7,
+    "cell": "TL",
+    "space": "sRGB",
+    "y": [
+      0.883,
+      1.012
+    ],
+    "x": [
+      0.861,
+      1.049
+    ],
+    "preset": "hp01_foliage_spring"
+  },
+  {
+    "file": "assets/textures/hp01_foliage_pine/hp01_foliage_pine_BaseColor.png",
+    "sheet": 7,
+    "cell": "TR",
+    "space": "sRGB",
+    "y": [
+      0.742,
+      0.763
+    ],
+    "x": [
+      0.723,
+      0.784
+    ],
+    "preset": "hp01_foliage_pine"
+  },
+  {
+    "file": "assets/textures/hp01_foliage_lime/hp01_foliage_lime_BaseColor.png",
+    "sheet": 7,
+    "cell": "BL",
+    "space": "sRGB",
+    "y": [
+      0.834,
+      0.949
+    ],
+    "x": [
+      0.809,
+      0.996
+    ],
+    "preset": "hp01_foliage_lime"
+  },
+  {
+    "file": "assets/textures/hp01_foliage_autumn/hp01_foliage_autumn_BaseColor.png",
+    "sheet": 7,
+    "cell": "BR",
+    "space": "sRGB",
+    "y": [
+      0.924,
+      0.664
+    ],
+    "x": [
+      0.811,
+      0.69
+    ],
+    "preset": "hp01_foliage_autumn"
+  },
+  {
+    "file": "assets/alphas/hp01_mask_moss.png",
+    "sheet": 8,
+    "cell": "TL",
+    "space": "linear",
+    "y": [
+      5.605,
+      5.569
+    ],
+    "x": [
+      4.66,
+      5.659
+    ]
+  },
+  {
+    "file": "assets/alphas/hp01_mask_rust.png",
+    "sheet": 8,
+    "cell": "TR",
+    "space": "linear",
+    "y": [
+      4.471,
+      7.563
+    ],
+    "x": [
+      7.414,
+      8.477
+    ]
+  },
+  {
+    "file": "assets/alphas/hp01_mask_dust.png",
+    "sheet": 8,
+    "cell": "BL",
+    "space": "linear",
+    "y": [
+      1.814,
+      2.214
+    ],
+    "x": [
+      1.682,
+      2.26
+    ]
+  },
+  {
+    "file": "assets/alphas/hp01_mask_chips.png",
+    "sheet": 8,
+    "cell": "BR",
+    "space": "linear",
+    "y": [
+      0.938,
+      1.398
+    ],
+    "x": [
+      2.051,
+      1.491
+    ]
+  }
+]

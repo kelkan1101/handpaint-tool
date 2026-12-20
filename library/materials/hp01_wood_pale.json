@@ -1,0 +1,27 @@
+{
+  "name": "hp01_wood_pale",
+  "label": "Wood Pale",
+  "group": "wood",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#e3c399",
+    "light": "#e9d0af",
+    "shadow": "#a18a6d",
+    "edge": "#eedbc2",
+    "cavity": "#6d5e49",
+    "ink": "#42392c",
+    "wear": "#dfc4a1"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/wood/wood_pale.png"
+}

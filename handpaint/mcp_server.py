@@ -247,6 +247,28 @@ TOOLS = [
     ("unity_link", "Tie this project to a Unity project folder and an asset id, so exports go there by id.",
      _obj({"unity": {"type": "string"}, "id": {"type": "string"}, "force": {"type": "boolean"}}, ["unity"])),
     ("unity_targets", "The Unity targets linked to this project.", _obj({})),
+    ("ink_bake", "Comic ink: bake two static UV maps. ink_lines = line art (hard edges, borders, silhouettes) "
+                 "rendered from cameras all around and kept only where most views agree, so it reads right from "
+                 "any angle; also ink_lines_alpha (black + alpha). gray = grey tones only, no ink. About 1 to 2 "
+                 "minutes at the defaults. Writes to <project>/ink/<set>/ unless out is given.",
+     _obj({"set": S_SET,
+           "views": {"type": "integer", "description": "cameras per ring, default 36"},
+           "elevations": {"type": "array", "items": {"type": "number"},
+                          "description": "ring heights in degrees, default [15, 40, 65]; add -20 for the underside"},
+           "keep": {"type": "number", "description": "share of the views that must draw a line for it to stay, "
+                    "0.05..0.95, default 0.4 (lower keeps more lines)"},
+           "width": {"type": "number", "description": "line width in texels of the map, default 4"},
+           "crease": {"type": "number", "description": "Freestyle crease angle in degrees, default 134"},
+           "res": {"type": "string", "description": "render size per view: auto (default) or 512..2048"},
+           "size": {"type": "integer", "description": "map size, default the bake size"},
+           "gray": {"type": "string", "enum": ["albedo", "tone", "mix"],
+                    "description": "albedo: grey of the painted colours without ink layers (default); tone: "
+                    "hard light/shadow steps from a fixed key light (manga, depends on rotation); mix: both"},
+           "levels": {"type": "integer", "description": "flat grey steps 2..8, 0 smooth; default smooth for "
+                      "albedo, 3 for tone/mix"},
+           "light": {"type": "array", "items": {"type": "number"}, "description": "tone/mix key light x,y,z"},
+           "out": {"type": "string"},
+           "preview": {"type": "boolean", "description": "also return a picture: ink, grey and both on 4 cameras"}})),
     ("evaluate", "Compute the albedo texture (about 5 s at 1024).", _obj({"set": S_SET})),
     ("render_preview", "Picture of the mesh from one or more cameras, side by side.",
      _obj({"set": S_SET, "cameras": {"type": "array", "items": {"type": "string", "enum": CAMERAS}},
@@ -268,7 +290,7 @@ TOOLS = [
     ("request_lock", "Ask the artist to lock the set. Agents cannot lock or unlock.",
      _obj({"set": S_SET, "note": {"type": "string"}})),
 ]
-WRITE_TOOLS = {n for n, _, s in TOOLS if "preview" in s["properties"]}
+WRITE_TOOLS = {n for n, _, s in TOOLS if "preview" in s["properties"]} - {"ink_bake"}
 
 
 class Server:
@@ -494,6 +516,19 @@ class Server:
                 A.append("--force")
         elif name == "unity_targets":
             A = ["unity", "targets", P]
+        elif name == "ink_bake":
+            A = ["ink", "bake", P]; set_opt()
+            opt("--views", "views"); opt("--keep", "keep"); opt("--width", "width"); opt("--crease", "crease")
+            opt("--res", "res"); opt("--size", "size"); opt("--gray", "gray"); opt("--levels", "levels")
+            opt("--out", "out")
+            if args.get("elevations"):
+                A += [f"--elevations={','.join(str(float(x)) for x in args['elevations'])}"]
+            if args.get("light"):
+                A += [f"--light={','.join(str(float(x)) for x in args['light'])}"]
+            if args.get("preview"):
+                A.append("--preview")
+            res = self.hp(A)
+            return res, res.get("preview") if res.get("ok") else None
         elif name == "evaluate":
             A = ["evaluate", P]; set_opt()
         elif name == "render_preview":

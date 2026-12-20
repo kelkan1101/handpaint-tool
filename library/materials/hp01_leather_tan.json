@@ -1,0 +1,27 @@
+{
+  "name": "hp01_leather_tan",
+  "label": "Leather Tan",
+  "group": "leather",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#9b6236",
+    "light": "#b18462",
+    "shadow": "#6e4626",
+    "edge": "#c3a186",
+    "cavity": "#4a2f1a",
+    "ink": "#2d1c10",
+    "wear": "#a2724d"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/leather/leather_tan.png"
+}

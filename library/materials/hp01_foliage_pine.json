@@ -1,0 +1,27 @@
+{
+  "name": "hp01_foliage_pine",
+  "label": "Foliage Pine",
+  "group": "foliage",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#355944",
+    "light": "#617d6d",
+    "shadow": "#263f30",
+    "edge": "#869b8f",
+    "cavity": "#192b21",
+    "ink": "#0f1a14",
+    "wear": "#4d6b59"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/foliage/foliage_pine.png"
+}

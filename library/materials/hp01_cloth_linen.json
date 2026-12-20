@@ -1,0 +1,27 @@
+{
+  "name": "hp01_cloth_linen",
+  "label": "Cloth Linen",
+  "group": "cloth",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#cabaa0",
+    "light": "#d6c9b5",
+    "shadow": "#8f8472",
+    "edge": "#dfd6c6",
+    "cavity": "#61594d",
+    "ink": "#3b362e",
+    "wear": "#cabca6"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/cloth/cloth_linen.png"
+}
