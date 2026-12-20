@@ -430,6 +430,19 @@ nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/
 - One shared Python environment for every HandPaint version (see Setup), found by `hp.cmd` and `hp`. `setup.cmd` / `setup.sh` check first, reuse an older version's `.venv` (moved, not downloaded), and install only missing packages.
 - `hp doctor` and `kiem_tra_moi_truong.cmd`: environment report; `python -m handpaint.envcheck` does the same with any Python 3.11, before anything is installed.
 
+## Changes in 0.1.4 (20/12, output QC v01)
+
+From the output QC for Arena D16 (`handpaint-qc-v01/QC.md`):
+
+- **BaseTex to MainTex, the short way:** `hp new MESH --size N`, `hp bake`, `hp stack init --preset maintex`, `hp basecolor import P BaseTex.png`, `hp evaluate`, `hp texture P --channel final --out MainTex.png`. The `maintex` preset adds form shading lit from straight above (copies rotated about the vertical axis agree), a cavity layer (concave) and an edge highlight (convex), each with its own opacity, mask and order. All off or at opacity 0 gives the BaseTex back pixel for pixel. The preset uses a grey palette, cavity in multiply and edge highlight in screen, so the layers only darken or lighten the BaseTex and keep its hue (a warm stone palette painted brown into grey crevices). Swap MainTex into the same material in Blender; UV, slot and size stay.
+- Shading layers no longer paint the UV padding from empty bakes: a padding pixel takes the change made at its nearest island pixel, so the padding keeps the BaseTex colour and smaller mip levels do not pull a dark or brown rim into the islands.
+- Bake radii in metres: `--ao-distance`, `--curv-distance`, `--bevel` on `hp new` and `hp bake` (MCP `bake_maps`: `ao_distance`, `curv_distance`, `bevel_radius`). Without them the defaults follow the largest object in the file, not the whole file, so props laid out apart in an atlas bake like each one alone. `hp bake` prints and stores the values it used (`settings_used`). `ao_distance` feeds the ao and thickness maps, `curv_distance` the curvature map that both cavity and edge highlight read.
+- `hp new` names a lowpoly object without UVs (`no_uv` with `objects`) instead of joining it with all its UVs on one point; objects without faces are left out and listed; objects whose UV map has another name are merged into UV0.
+- File arguments (`--out`, project paths, images) are taken relative to the folder `hp` was started in. Before, a relative `hp preview --out x.png` ended up in Blender's temp folder.
+- `hp doctor` runs on a Python 3.11 that has none of the packages yet, and any command that misses a package answers `{"error": "environment", "missing": ...}` instead of a traceback.
+
+Composite and colour: layers mix the 0..1 numbers of the sRGB-encoded BaseTex directly (no linearisation); bake maps are read as linear data and only ever used as weights, never as colours.
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).

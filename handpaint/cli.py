@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 
 
 def log(*a):
@@ -30,6 +30,29 @@ def log(*a):
 def _bl():
     from . import blender_ops
     return blender_ops
+
+
+def _pattern_types():
+    """Pattern names for --help; None (no check) when numpy is missing, so `hp doctor` still runs."""
+    try:
+        from .lineart import PATTERN_TYPES
+        return list(PATTERN_TYPES)
+    except ImportError:
+        return None
+
+
+# argument names that hold a file or folder: made absolute against the folder `hp` was started in,
+# before anything changes the working directory (Blender runs from a temp folder)
+PATH_ARGS = ("project", "mesh", "high", "out", "image", "file", "dir", "albedo", "ao", "height", "normal",
+             "roughness", "metallic", "unity", "path", "reference", "workspace")
+
+
+def _absolute_paths(a):
+    import os
+    for k in PATH_ARGS:
+        v = getattr(a, k, None)
+        if isinstance(v, str) and v and not v.startswith(("http://", "https://")) and k != "texture":
+            setattr(a, k, os.path.abspath(os.path.expanduser(v)))
 
 
 # --------------------------------------------------------------------------- commands
@@ -47,7 +70,7 @@ def cmd_new(a):
     try:
         bl = _bl()
         bl.reset_scene()
-        obj = bl.import_as_single_mesh(mesh, bl.LOWPOLY)
+        obj = bl.import_as_single_mesh(mesh, bl.LOWPOLY, require_uv=True)
         info = bl.mesh_info(obj)
         if not info["uv_layers"]:
             raise HPError("no_uv", "the lowpoly has no UV map; unwrap it (non-overlapping UV0) before hp new")
@@ -56,11 +79,15 @@ def cmd_new(a):
             bl.reset_scene()
             hobj = bl.import_as_single_mesh(high, bl.HIGHPOLY)
             bl.export_glb(hobj, p.highpoly_path)
-        diag = math.dist(info["bbox_min"], info["bbox_max"])
+        # radii from the largest object, so props laid out apart in one file bake like each one alone;
+        # --bevel / --ao-distance / --curv-distance set them in metres
+        diag = info.get("largest_part_diagonal") or math.dist(info["bbox_min"], info["bbox_max"])
         b = p.data["bake"]
         b["bevel_radius"] = round(a.bevel if a.bevel is not None else 0.012 * diag, 4)
-        b["ao_distance"] = round(0.3 * diag, 4)
-        b["curv_distance"] = round(0.03 * diag, 4)
+        b["ao_distance"] = round(a.ao_distance if a.ao_distance is not None else 0.3 * diag, 4)
+        b["curv_distance"] = round(a.curv_distance if a.curv_distance is not None else 0.03 * diag, 4)
+        b["radius_from"] = "arguments" if None not in (a.bevel, a.ao_distance, a.curv_distance) else \
+            ("largest object diagonal" if info.get("largest_part_diagonal") else "mesh diagonal")
         if high:
             b["maps"].append("normal_ts")
         p.data["mesh"].update(info)
@@ -180,9 +207,13 @@ def cmd_bake(a):
     s = dict(p.data["bake"])
     if a.samples:
         s["samples"] = a.samples
-    if a.bevel is not None:
-        s["bevel_radius"] = a.bevel
-        p.data["bake"]["bevel_radius"] = a.bevel
+    for key, val in (("bevel_radius", a.bevel), ("ao_distance", getattr(a, "ao_distance", None)),
+                     ("curv_distance", getattr(a, "curv_distance", None))):
+        if val is not None:
+            if val <= 0:
+                raise HPError("bad_args", f"{key} must be more than 0 (metres)")
+            s[key] = val
+            p.data["bake"][key] = val
     maps = a.maps.split(",") if a.maps else s["maps"]
     bad = [m for m in maps if m not in BAKE_MAPS]
     if bad:
@@ -190,9 +221,13 @@ def cmd_bake(a):
     size = a.size or p.data["texture_size"]
     done = _bl().bake_maps(p.mesh_path, p.bake_dir(set_name), size, s, maps,
                            high_path=p.highpoly_path, log=log)
-    p.data.setdefault("bakes", {})[set_name] = {"size": size, "maps": done}
+    used = {k: s.get(k) for k in ("bevel_radius", "ao_distance", "curv_distance", "samples")}
+    p.data.setdefault("bakes", {})[set_name] = {"size": size, "maps": done, "settings_used": used}
     p.save()
-    return {"ok": True, "set": set_name, "size": size, "maps": done}
+    log("bake radii (metres): " + ", ".join(f"{k}={v}" for k, v in used.items()))
+    return {"ok": True, "set": set_name, "size": size, "maps": done, "settings_used": used,
+            "note": "ao_distance is used by the ao and thickness maps; curv_distance by curvature, which the "
+                    "cavity and edge_highlight layers both read; bevel_radius rounds normals for ao, curvature, normal_os"}
 
 
 def cmd_bake_import(a):
@@ -1665,7 +1700,11 @@ def build_parser():
     s.add_argument("--high", help="optional highpoly mesh for baking")
     s.add_argument("--size", type=int, default=1024, choices=[256, 512, 1024, 2048, 4096])
     s.add_argument("--set-name", default="main")
-    s.add_argument("--bevel", type=float, help="bake bevel radius in metres (default from mesh size)")
+    s.add_argument("--bevel", type=float, help="bake bevel radius in metres (default 0.012 x largest object diagonal)")
+    s.add_argument("--ao-distance", type=float, dest="ao_distance",
+                   help="AO and thickness ray length in metres (default 0.3 x largest object diagonal)")
+    s.add_argument("--curv-distance", type=float, dest="curv_distance",
+                   help="curvature ray length in metres (default 0.03 x largest object diagonal)")
     s.add_argument("--ready", action="store_true",
                    help="also bake, generate ink lines, init the layer stack and evaluate (about 1 minute)")
     s.add_argument("--preset", default="basic", help="layer preset used with --ready")
@@ -1696,7 +1735,9 @@ def build_parser():
     s.add_argument("--maps", help="comma list, default from project: " + ",".join(BAKE_MAPS))
     s.add_argument("--samples", type=int)
     s.add_argument("--size", type=int)
-    s.add_argument("--bevel", type=float)
+    s.add_argument("--bevel", type=float, help="bevel radius in metres (saved to the project)")
+    s.add_argument("--ao-distance", type=float, dest="ao_distance", help="AO and thickness ray length in metres (saved)")
+    s.add_argument("--curv-distance", type=float, dest="curv_distance", help="curvature ray length in metres (saved)")
     s.set_defaults(fn=cmd_bake)
 
     s = sub.add_parser("bake-import", help="`hp bake import`: use a map baked elsewhere (Substance, Marmoset, Blender)")
@@ -1707,7 +1748,7 @@ def build_parser():
     s.add_argument("--any-size", action="store_true")
     s.set_defaults(fn=cmd_bake_import)
 
-    s = sub.add_parser("stack-init", help="`hp stack init`: create the layer stack for a set (preset basic or empty); --force to replace one")
+    s = sub.add_parser("stack-init", help="`hp stack init`: create the layer stack for a set (preset basic, maintex or empty); --force to replace one")
     s.add_argument("project"); s.add_argument("--set")
     s.add_argument("--preset", default="basic"); s.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_stack_init)
@@ -1858,7 +1899,7 @@ def build_parser():
     x = ps.add_parser("get"); x.add_argument("project"); x.add_argument("--set")
     x = ps.add_parser("set"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--material", required=True); x.add_argument("--type", required=True,
-                   choices=list(__import__("handpaint.lineart", fromlist=["PATTERN_TYPES"]).PATTERN_TYPES))
+                   choices=_pattern_types())
     x.add_argument("--params", help='JSON, e.g. {"cell":0.5,"jitter":0.7}')
     s.set_defaults(fn=cmd_pattern)
 
@@ -2064,6 +2105,7 @@ def main(argv=None):
             a.knobs = list(a.knobs) + extra
         else:
             ap.error("unrecognized arguments: " + " ".join(extra))
+    _absolute_paths(a)
     if a.cmd in ("mcp", "serve"):
         a.fn(a)  # mcp speaks JSON-RPC on stdout; serve runs until stopped
         return 0
@@ -2077,6 +2119,13 @@ def main(argv=None):
         code = 0
     except HPError as e:
         res, code = e.as_dict(), 2
+    except ImportError as e:
+        name = getattr(e, "name", None) or str(e)
+        res = {"ok": False, "error": "environment",
+               "message": f"the Python running HandPaint lacks the package '{name}' ({sys.executable}); "
+                          "run `hp doctor` to see what is missing, then setup.cmd (Windows) or setup.sh to install it",
+               "missing": name, "python": sys.executable}
+        code = 2
     except KeyboardInterrupt:
         res, code = {"ok": False, "error": "interrupted", "message": "stopped by the user"}, 130
     except Exception as e:  # noqa: BLE001

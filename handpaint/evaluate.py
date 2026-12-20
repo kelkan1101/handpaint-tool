@@ -616,6 +616,37 @@ def layer_carve(layer, bakes, ctx):
     return carve_alpha(layer["carve"], ctx["P_m"], nf.valid, bakes.size, noise, _normals(bakes, ctx), _proj_root(ctx))
 
 
+# layers that bring colour in (pictures, palette fills, strokes): applied as they are, padding included
+SOURCE_TYPES = {"image", "fill", "base_palette", "region_fill", "paint"}
+
+
+def _padding_source(bakes, ctx):
+    """(outside mask, rows, cols): for every pixel outside the UV islands, its nearest island pixel.
+    None when no id bake tells where the islands are."""
+    if "_near" in ctx:
+        return ctx["_near"]
+    near = None
+    try:
+        cover = bakes.raw("id")[..., :3].sum(-1) > 0.02
+    except Exception:  # noqa: BLE001  (no id map baked)
+        cover = None
+    if cover is not None and cover.any() and not cover.all():
+        from scipy.ndimage import distance_transform_edt
+        _, (iy, ix) = distance_transform_edt(~cover, return_indices=True)
+        outside = ~cover
+        near = (outside, iy[outside], ix[outside])
+    ctx["_near"] = near
+    return near
+
+
+def _brings_colour(layer):
+    """True for a layer that brings colour in, padding included. A baked colour light is an image of light,
+    so it shades like the live layer it came from."""
+    if layer["type"] not in SOURCE_TYPES:
+        return False
+    return not (layer["type"] == "image" and layer.get("params", {}).get("kind") == "light")
+
+
 def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, ctx=None):
     """Composite the stack. Returns (rgb, steps) where steps is [(layer, rgb_after)]."""
     H = W = bakes.size
@@ -623,6 +654,7 @@ def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, c
     out = np.full((H, W, 3), 0.5, np.float32)
     steps = []
     skip = ctx.get("skip_types") or ()
+    near = _padding_source(bakes, ctx)
     for layer in stack_data["layers"]:
         if not layer.get("enabled", True):
             continue
@@ -639,8 +671,15 @@ def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, c
         if cv is not None:
             a = a * cv
         a = (a * float(layer.get("opacity", 1.0)))[..., None]
-        out = out + (blend(out, rgb, layer.get("blend", "normal")) - out) * a
-        out = np.clip(out, 0, 1)
+        delta = (blend(out, rgb, layer.get("blend", "normal")) - out) * a
+        if near is not None and not _brings_colour(layer):
+            # outside the UV islands the bakes hold nothing, so a shading layer would paint the padding with
+            # whatever empty bakes give (dark cavity, flat form). Carry each padding pixel the change made at
+            # the nearest island pixel instead: the padding keeps its own colour (the BaseTex) and shades like
+            # the island edge, so smaller mip levels do not pull a dark or dirty rim into the islands.
+            outside, iy, ix = near
+            delta[outside] = delta[iy, ix]
+        out = np.clip(out + delta, 0, 1)
         if keep_steps:
             steps.append((layer, out.copy()))
     knobs = (ctx or {}).get("knobs")

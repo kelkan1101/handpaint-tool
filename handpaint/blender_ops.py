@@ -49,18 +49,57 @@ def _import_file(path: Path):
     return [o for o in bpy.data.objects if o not in before]
 
 
-def import_as_single_mesh(path: Path, name: str):
-    """Import a file, join all its meshes into one object, apply transforms."""
+def import_as_single_mesh(path: Path, name: str, require_uv: bool = False):
+    """Import a file, join all its meshes into one object, apply transforms.
+
+    require_uv (the lowpoly): every object must carry a UV map; one without is named in the error instead of
+    being joined with UVs at (0, 0). Objects without faces are left out and listed in hp_skipped. Objects whose
+    first UV map has another name are renamed to the first object's, so join keeps them all in UV0."""
     if not path.exists():
         raise HPError("missing_file", f"{path} does not exist")
     new = _import_file(path)
     meshes = [o for o in new if o.type == "MESH"]
+    others = [o.name for o in new if o.type != "MESH"]
     if not meshes:
-        raise HPError("no_mesh", f"{path.name} contains no mesh")
+        raise HPError("no_mesh", f"{path.name} contains no mesh object",
+                      hint="export the mesh object itself (not only empties, curves or armatures)")
+    empty = [o.name for o in meshes if len(o.data.polygons) == 0]
+    meshes = [o for o in meshes if len(o.data.polygons) > 0]
+    if not meshes:
+        raise HPError("no_mesh", f"{path.name}: the mesh object(s) {empty} have no faces",
+                      objects=empty, hint="check the export: the mesh came out empty")
+    if require_uv:
+        def _has_uv(o):
+            # an OBJ importer gives every object a UV map once the file has any `vt`; an object whose faces
+            # had none ends up with all its UVs on one point, which counts as no UV
+            if not o.data.uv_layers:
+                return False
+            uv = np.array([d.uv[:] for d in o.data.uv_layers[0].data], dtype=np.float64)
+            return uv.size > 0 and float(np.ptp(uv, axis=0).max()) > 1e-6
+        no_uv = [o.name for o in meshes if not _has_uv(o)]
+        if no_uv:
+            raise HPError("no_uv", f"{path.name}: object(s) {no_uv} have no UV map; every object of the lowpoly needs "
+                          "UV0 (non-overlapping, inside 0..1)", objects=no_uv,
+                          hint="unwrap those objects, or export them separately, then run hp new again")
+        uv_name = meshes[0].data.uv_layers[0].name
+        for o in meshes[1:]:
+            if o.data.uv_layers[0].name != uv_name:
+                o.data.uv_layers[0].name = uv_name     # join merges UV maps by name
+    for o in empty:
+        ob = bpy.data.objects.get(o)
+        if ob is not None:
+            bpy.data.objects.remove(ob, do_unlink=True)
     # keep names, not references: join() removes the joined objects, and a stale reference
     # raises "StructRNA of type Object has been removed" (files with several objects)
-    others = [o.name for o in new if o.type != "MESH"]
     part_names = [o.name for o in meshes]
+    # the largest object's size: bake radii follow one prop, not how far apart props sit in an atlas file
+    from mathutils import Vector
+    diags = []
+    for o in meshes:
+        pts = [o.matrix_world @ Vector(c) for c in o.bound_box]
+        lo = Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts)))
+        hi = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)))
+        diags.append((hi - lo).length)
     for o in bpy.context.view_layer.objects:
         o.select_set(False)
     for o in meshes:
@@ -77,6 +116,8 @@ def import_as_single_mesh(path: Path, name: str):
         if o is not None and o != obj:
             bpy.data.objects.remove(o, do_unlink=True)
     obj["hp_parts"] = ",".join(part_names)
+    obj["hp_skipped"] = ",".join(empty)
+    obj["hp_part_diag"] = float(max(diags))
     obj.name = name
     obj.data.name = name
     _weld(obj)
@@ -120,6 +161,8 @@ def mesh_info(obj) -> dict:
         "bbox_max": [round(float(x), 4) for x in hi],
         "size": [round(float(x), 4) for x in hi - lo],
         "parts": [x for x in str(obj.get("hp_parts", "")).split(",") if x],
+        "skipped_empty_objects": [x for x in str(obj.get("hp_skipped", "")).split(",") if x],
+        "largest_part_diagonal": round(float(obj.get("hp_part_diag", 0.0)), 4) or None,
     }
 
 

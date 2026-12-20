@@ -161,8 +161,21 @@ class Stack:
             self._new_layer("lineart", name="ink pattern", params={"sources": ["pattern"]})
             self._new_layer("lineart", name="ink form",
                             params={"sources": ["hard_edge", "material_border", "open_edge"]})
+        elif preset == "maintex":
+            # for a BaseTex the artist already placed on the UVs (hp basecolor import goes below these):
+            # form shading lit from straight above, so copies rotated about the vertical axis still agree,
+            # plus cavity (concave) and edge highlight (convex), each with its own opacity. No palette, no ink,
+            # no noise layers: switched off or at opacity 0 they give the BaseTex back pixel for pixel.
+            # Grey palette and multiply / screen blends: the layers only darken or lighten the BaseTex, so its hue
+            # stays (a warm stone palette would paint brown into grey crevices and cream onto edges).
+            self.data["palettes"] = {m: dict(STARTER_PALETTES["default"]) for m in self.materials()}
+            self._new_layer("form_light", name="form (top light)",
+                            params={"light_dir": [0.0, 0.0, 1.0], "wrap": 0.5, "shadow_amount": 0.45,
+                                    "light_amount": 0.35, "height_dark": 0.2})
+            self._new_layer("cavity", blend="multiply", opacity=0.6)
+            self._new_layer("edge_highlight", blend="screen", opacity=0.35)
         elif preset != "empty":
-            raise HPError("unknown_preset", f"unknown preset '{preset}'", known=["basic", "empty"])
+            raise HPError("unknown_preset", f"unknown preset '{preset}'", known=["basic", "maintex", "empty"])
         self._save("stack init " + preset, prev)
 
     def _new_layer(self, ltype, name=None, params=None, blend=None, opacity=None, mask=None, index=None):

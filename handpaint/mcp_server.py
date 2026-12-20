@@ -80,9 +80,12 @@ TOOLS = [
     ("project_status", "Sets, bakes, layers, ink, regions, style knobs, lock state and open problems.", _obj({})),
     ("bake_maps", "Bake maps with Blender (about a minute at 1024).",
      _obj({"set": S_SET, "maps": {"type": "array", "items": {"type": "string"}},
-           "samples": {"type": "integer"}})),
-    ("stack_init", "Create the layer stack (preset basic: 11 layers, or empty).",
-     _obj({"set": S_SET, "preset": {"type": "string", "enum": ["basic", "empty"]},
+           "samples": {"type": "integer"},
+           "bevel_radius": {"type": "number", "description": "metres; saved to the project"},
+           "ao_distance": {"type": "number", "description": "AO/thickness ray length in metres; saved"},
+           "curv_distance": {"type": "number", "description": "curvature ray length in metres; saved"}})),
+    ("stack_init", "Create the layer stack (preset basic: 11 layers; maintex: top-lit form, cavity, edge highlight over an imported BaseTex; or empty).",
+     _obj({"set": S_SET, "preset": {"type": "string", "enum": ["basic", "maintex", "empty"]},
            "force": {"type": "boolean"}, "preview": S_PREVIEW})),
     ("layer_list", "Layers bottom first, with all parameters.", _obj({"set": S_SET})),
     ("layer_add", "Add a layer. index 0 = bottom; default top.",
@@ -369,7 +372,8 @@ class Server:
         if name == "project_status":
             A = ["status", P]
         elif name == "bake_maps":
-            A = ["bake", P]; set_opt(); opt("--samples", "samples")
+            A = ["bake", P]; set_opt(); opt("--samples", "samples"); opt("--bevel", "bevel_radius")
+            opt("--ao-distance", "ao_distance"); opt("--curv-distance", "curv_distance")
             if args.get("maps"):
                 A += ["--maps", ",".join(args["maps"])]
         elif name == "stack_init":
