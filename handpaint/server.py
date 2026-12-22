@@ -41,6 +41,7 @@ WEB = Path(__file__).resolve().parent / "web"
 WRITE_CMDS = {
     ("layer", "add"), ("layer", "update"), ("layer", "remove"), ("layer", "move"),
     ("mask-set",), ("palette", "set"), ("palette", "tint"), ("material", "apply"), ("material", "save-from"),
+    ("smart", "apply"), ("smart", "save-from"), ("smart", "regen"),
     ("region", "update"), ("lineart", "edit"), ("pattern", "set"), ("style", "set"),
     ("paint",), ("undo",), ("request-lock",), ("shader", "set"), ("look", "apply"),
     ("light", "bake"),
@@ -52,9 +53,9 @@ READ_CMDS = {
 }
 # export: writes only into the project's own export folder; the page passes no arguments
 EXPORT_CMDS = {("export", "web"), ("export", "unity")}
-NO_PROJECT = {("material", "list"), ("material", "show"), ("look", "list"), ("look", "show"), ("assets", "list")}
+NO_PROJECT = {("smart", "list"), ("smart", "show"), ("smart", "generators"), ("material", "list"), ("material", "show"), ("look", "list"), ("look", "show"), ("assets", "list")}
 # how many leading words are the command (the rest of `cmd` are positionals before the project)
-CMD_WORDS = {"layer": 2, "palette": 2, "material": 2, "region": 2, "lineart": 2, "pattern": 2,
+CMD_WORDS = {"layer": 2, "palette": 2, "material": 2, "smart": 2, "region": 2, "lineart": 2, "pattern": 2,
              "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2, "pbr": 2, "assets": 2,
              "unity": 2}
 

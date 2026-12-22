@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.4"
+VERSION = "0.1.5"
 
 
 def log(*a):
@@ -225,7 +225,16 @@ def cmd_bake(a):
     p.data.setdefault("bakes", {})[set_name] = {"size": size, "maps": done, "settings_used": used}
     p.save()
     log("bake radii (metres): " + ", ".join(f"{k}={v}" for k, v in used.items()))
+    regenerated = []
+    try:   # image layers made from the bakes (smart materials) follow the new bake
+        from .generators import regen
+        from .stack import Stack
+        if Stack(p, set_name).data is not None:
+            regenerated = regen(p, set_name)
+    except HPError as e:
+        log(f"generated layers not remade: {e}")
     return {"ok": True, "set": set_name, "size": size, "maps": done, "settings_used": used,
+            **({"regenerated_layers": [r["layer"] for r in regenerated]} if regenerated else {}),
             "note": "ao_distance is used by the ao and thickness maps; curv_distance by curvature, which the "
                     "cavity and edge_highlight layers both read; bevel_radius rounds normals for ao, curvature, normal_os"}
 
@@ -383,15 +392,32 @@ def cmd_layer(a):
         return {"ok": True, "set": st.set, "state": p.data["state"],
                 "layers": [_layer_view(l) for l in st.data["layers"]], "bottom_first": True}
     if act == "add":
-        l = st.add(a.type, name=a.name, params=_json_arg(a.params, "params"), blend=a.blend,
+        params = _json_arg(a.params, "params")
+        if a.type == "image" and isinstance(params, dict) and params.get("recipe"):
+            from .generators import GENERATORS
+            g = params["recipe"].get("gen") if isinstance(params["recipe"], dict) else None
+            if g in GENERATORS:
+                params.setdefault("kind", GENERATORS[g][0])
+        l = st.add(a.type, name=a.name, params=params, blend=a.blend,
                    opacity=a.opacity, mask=_json_arg(a.mask, "mask") if a.mask != "none" else None,
                    index=a.index)
-        return {"ok": True, "layer": _layer_view(l)}
+        out = {"ok": True, "layer": _layer_view(l)}
+        if l["type"] == "image" and l["params"].get("recipe"):
+            from .generators import regen
+            out["generated"] = regen(p, st.set, only=[l["id"]])
+            from .stack import Stack
+            out["layer"] = _layer_view(Stack(p, st.set).find(l["id"])[1])
+        return out
     if act == "update":
         enabled = None if a.enabled is None else a.enabled == "true"
-        l = st.update(a.layer, params=_json_arg(a.params, "params"), name=a.name, blend=a.blend,
+        params = _json_arg(a.params, "params")
+        l = st.update(a.layer, params=params, name=a.name, blend=a.blend,
                       opacity=a.opacity, enabled=enabled, mask=_json_arg(a.mask, "mask"))
-        return {"ok": True, "layer": _layer_view(l)}
+        out = {"ok": True, "layer": _layer_view(l)}
+        if l["type"] == "image" and l["params"].get("recipe") and isinstance(params, dict) and "recipe" in params:
+            from .generators import regen
+            out["generated"] = regen(p, st.set, only=[l["id"]])
+        return out
     if act == "remove":
         return {"ok": True, "removed": _layer_view(st.remove(a.layer))}
     if act == "move":
@@ -501,6 +527,60 @@ def cmd_material(a):
         p = Project.open(a.project)
         return library.save_from(p, p.resolve_set(a.set), a.material, a.as_name, group=a.group,
                                  label=a.label, description=a.description, force=a.force)
+    raise HPError("bad_command", c)
+
+
+def _map_arg(txt):
+    if not txt:
+        return None
+    out = {}
+    for part in txt.split(","):
+        if "=" not in part:
+            raise HPError("bad_args", "--map is slot=material,slot=material")
+        k, v = part.split("=", 1)
+        out[k.strip()] = v.strip()
+    return out
+
+
+def cmd_smart(a):
+    """Smart materials: save a whole layer stack, put it on another model after import + bake."""
+    from . import smart
+
+    c = a.smart_cmd
+    if c == "list":
+        rows = smart.list_all()
+        return {"ok": True, "library": str(smart.smart_dir()), "count": len(rows), "smart_materials": rows}
+    if c == "show":
+        return {"ok": True, "smart_material": smart.load(a.name)}
+    if c == "generators":
+        from .generators import describe
+        return {"ok": True, "generators": describe()}
+    if c == "delete":
+        return smart.delete(a.name)
+    p = Project.open(a.project)
+    set_name = p.resolve_set(a.set)
+    if c == "save-from":
+        return smart.save_from(p, set_name, a.as_name, label=a.label, description=a.description,
+                               keep_uv=a.keep_uv, force=a.force)
+    if c == "apply":
+        out = smart.apply(p, set_name, a.name, mapping=_map_arg(a.map), keep_style=a.keep_style, scale=a.scale)
+        if not a.no_evaluate:
+            from .stack import Stack
+            p = Project.open(a.project)
+            final, _ = _evaluate(p, Stack(p, set_name))
+            out["albedo"] = str(final)
+        return out
+    if c == "regen":
+        from .generators import regen
+        p.require_draft()
+        only = [x for x in (a.layer or "").split(",") if x] or None
+        done = regen(p, set_name, only)
+        out = {"ok": True, "set": set_name, "generated": done}
+        if done and not a.no_evaluate:
+            from .stack import Stack
+            final, _ = _evaluate(p, Stack(p, set_name))
+            out["albedo"] = str(final)
+        return out
     raise HPError("bad_command", c)
 
 
@@ -1807,6 +1887,31 @@ def build_parser():
     x.add_argument("--as", dest="as_name", required=True); x.add_argument("--group"); x.add_argument("--label")
     x.add_argument("--description"); x.add_argument("--force", action="store_true")
     s.set_defaults(fn=cmd_material)
+
+    s = sub.add_parser("smart", help="smart materials: save a whole layer stack, apply it to a new model after bake")
+    ss = s.add_subparsers(dest="smart_cmd", required=True)
+    ss.add_parser("list")
+    x = ss.add_parser("show"); x.add_argument("name")
+    ss.add_parser("generators", help="list the generators an image layer recipe can use")
+    x = ss.add_parser("delete"); x.add_argument("name")
+    x = ss.add_parser("save-from", help="save the whole stack of a texture set as a smart material")
+    x.add_argument("project"); x.add_argument("--set"); x.add_argument("--as", dest="as_name", required=True)
+    x.add_argument("--label"); x.add_argument("--description")
+    x.add_argument("--keep-uv", action="store_true",
+                   help="also keep pictures and hand strokes made for this mesh's UVs (only right on a model with the same UVs)")
+    x.add_argument("--force", action="store_true")
+    x = ss.add_parser("apply", help="replace a set's stack with a smart material and make its generated layers")
+    x.add_argument("name"); x.add_argument("project"); x.add_argument("--set")
+    x.add_argument("--map", help="slot=material,... (default: by name, else in order)")
+    x.add_argument("--keep-style", action="store_true", help="keep this project's style knobs")
+    x.add_argument("--scale", default="auto",
+                   help="scale the generated layers' sizes in metres (cracks, patches, rims): auto (default) = by "
+                        "this model's size against the one it was saved from; 1 = metres as saved; or a number")
+    x.add_argument("--no-evaluate", action="store_true")
+    x = ss.add_parser("regen", help="make the generated image layers again from the current bakes and mesh")
+    x.add_argument("project"); x.add_argument("--set"); x.add_argument("--layer", help="layer ids or names, comma list")
+    x.add_argument("--no-evaluate", action="store_true")
+    s.set_defaults(fn=cmd_smart)
 
     s = sub.add_parser("history", help="list edits of a set's stack")
     s.add_argument("project"); s.add_argument("--set"); s.set_defaults(fn=cmd_history)

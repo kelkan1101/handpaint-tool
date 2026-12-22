@@ -315,15 +315,19 @@ function panelLayers(P) {
         ${l.type === 'paint' ? `<p class="muted small">${(l.params.strokes || []).length} nét cọ. Dùng công cụ Cọ trên khung 3D để tô thêm.</p>` : ''}
         ${(l.carve || []).length ? `<p class="muted small">${l.carve.length} nét khoét trên lớp này (công cụ Cọ, kiểu “Khoét layer”).</p>` : ''}
         ${l.material_params ? `<p class="muted small">Riêng từng material: ${esc(Object.keys(l.material_params).join(', '))}</p>` : ''}
+        ${l.type === 'image' && l.params?.recipe ? `<p class="muted small">Lớp tự sinh (${esc(l.params.recipe.gen)}) từ bake và mesh: sửa recipe rồi Lưu thông số là tính lại; smart material dựng lại lớp này trên model khác.</p>` : ''}
         <div class="row" style="margin-top:8px">
           <button class="primary save needs-draft">Lưu thông số</button>
           <button class="solo">Xem riêng</button>
           ${l.type === 'paint' ? '<button class="clear needs-draft">Xoá hết nét cọ</button>' : ''}
+          ${l.type === 'image' && l.params?.recipe ? '<button class="regen needs-draft">Tính lại từ bake</button>' : ''}
           ${l.type === 'color_light' ? '<button class="bake primary needs-draft">Chốt thành layer ảnh</button>' : ''}
           ${(l.carve || []).length ? '<button class="uncarve needs-draft">Bỏ hết chỗ khoét</button>' : ''}
           <span class="grow"></span>
           <button class="danger del needs-draft">Xoá lớp</button>
         </div></div>`);
+      const rg = body.querySelector('.regen');
+      if (rg) rg.onclick = () => edit(['smart', 'regen'], ['--set', S.set, '--layer', l.id]);
       body.querySelector('.save').onclick = () => {
         const params = {};
         for (const inp of body.querySelectorAll('[data-k]')) {
@@ -694,6 +698,59 @@ async function panelLibrary(P) {
     if (!/^[a-z0-9_]+$/.test(name)) { toast('Tên chỉ gồm chữ thường không dấu, số và _', true); return; }
     const r = await edit(['material', 'save-from'], ['--set', S.set, '--material', sel, '--as', name, ...(label ? ['--label', label] : [])], { reloadTex: false });
     if (r.ok) { S.lib = null; renderPanel(); }
+  };
+  P.append(save);
+  await panelSmart(P, mats);
+}
+
+// Smart material: the whole layer stack, saved once, put on another model after import + bake
+async function panelSmart(P, mats) {
+  P.append(h(`<h4 style="margin-top:14px">Smart material (cả chồng lớp)</h4>
+    <p class="muted small">Lưu cả chồng lớp: thứ tự, blend, độ mờ, mask, palette, phong cách và các lớp ảnh tự sinh từ bake.
+    Áp lên model mới đã bake là dựng lại cả chồng lớp và tính lại các lớp ảnh theo model đó. Áp sẽ thay chồng lớp hiện tại; một lần hoàn tác là bỏ được.</p>`));
+  if (!S.smart) {
+    try { S.smart = (await read(['smart', 'list'])).smart_materials || []; } catch (e) { P.append(h(`<p class="muted">${esc(e.message)}</p>`)); return; }
+    if (S.tab !== 'library') return;
+  }
+  if (!S.smart.length) P.append(h('<p class="muted small">Chưa có smart material nào.</p>'));
+  for (const e of S.smart) {
+    const slots = e.slots || [];
+    const el = h(`<div class="libitem"><div class="row"><b>${esc(e.label || e.name)}</b>
+      <span class="muted small">${esc(e.name)} · ${e.layers} lớp, ${e.generated_layers} lớp tự sinh</span>
+      <span class="grow"></span><button class="small needs-draft">Áp cả chồng</button></div>
+      ${slots.map((sl) => `<div class="row small"><span class="chips">${ROLES.map((r) => `<span class="chip" title="${ROLE_VN[r]}" style="background:${esc(e.palettes?.[sl]?.[r] || 'transparent')}"></span>`).join('')}</span>
+        <span class="muted">${esc(sl)} →</span><select data-slot="${esc(sl)}">${mats.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div>`).join('')}
+      <div class="row small needs-draft"><span>Cỡ chi tiết</span><select class="scale"><option value="auto">theo cỡ model</option><option value="1">giữ như lúc lưu</option></select></div>
+      <div class="muted small">${esc(e.description || '')}</div></div>`);
+    const sels = [...el.querySelectorAll('select[data-slot]')];
+    sels.forEach((sel, i) => { const same = mats.indexOf(slots[i]); sel.value = mats[same >= 0 ? same : Math.min(i, mats.length - 1)]; });
+    el.querySelector('button').onclick = async () => {
+      if (!(await askConfirm(`Thay cả chồng lớp của set ${S.set} bằng "${e.label || e.name}"?`))) return;
+      const map = sels.map((sel) => `${sel.dataset.slot}=${sel.value}`).join(',');
+      const r = await edit(['smart', 'apply', e.name], ['--set', S.set, '--map', map, '--scale', el.querySelector('.scale').value]);
+      if (r.ok) renderPanel();
+    };
+    P.append(el);
+  }
+  const save = h(`<div><div class="row needs-draft">
+    <input placeholder="tên, vd. da_co_dia_hinh" style="width:150px"><input placeholder="nhãn hiển thị" style="width:110px">
+    <button>Lưu cả chồng lớp</button></div>
+    <label class="small muted"><input type="checkbox"> giữ cả ảnh vẽ tay theo UV (chỉ đúng với model cùng UV)</label></div>`);
+  save.querySelector('button').onclick = async () => {
+    const [name, label] = [...save.querySelectorAll('input')].slice(0, 2).map((x) => x.value.trim());
+    if (!/^[a-z0-9_]+$/.test(name)) { toast('Tên chỉ gồm chữ thường không dấu, số và _', true); return; }
+    const args = ['--set', S.set, '--as', name, ...(label ? ['--label', label] : [])];
+    if (save.querySelector('input[type=checkbox]').checked) args.push('--keep-uv');
+    let r = await edit(['smart', 'save-from'], args, { reloadTex: false });
+    if (!r.ok && /already exists/.test(r.result?.message || '') && await askConfirm(`Đã có "${name}". Ghi đè?`)) {
+      r = await edit(['smart', 'save-from'], [...args, '--force'], { reloadTex: false });
+    }
+    const res = r.result || {};
+    if (r.ok) {
+      const dropped = (res.dropped || []).map((d) => d.name).join(', ');
+      toast(`Đã lưu ${res.layers} lớp (${(res.generated_layers || []).length} lớp tự sinh)` + (dropped ? `. Không lưu: ${dropped}` : ''));
+      S.smart = null; renderPanel();
+    }
   };
   P.append(save);
 }

@@ -147,6 +147,28 @@ TOOLS = [
      _obj({"set": S_SET, "material": {"type": "string"}, "as_name": {"type": "string"},
            "group": {"type": "string"}, "label": {"type": "string"}, "description": {"type": "string"},
            "force": {"type": "boolean"}}, ["material", "as_name"])),
+    ("smart_list", "Smart materials (whole layer stacks saved for reuse, shared by all projects): name, "
+     "material slots, palettes, how many layers and how many are generated from the bakes.", _obj({})),
+    ("smart_show", "One smart material in full: slots, every layer, style, what was left out when it was saved.",
+     _obj({"name": {"type": "string"}}, ["name"])),
+    ("smart_generators", "Generators an image layer recipe can use (params.recipe = {gen, ...}): such a layer is "
+     "made from the bakes + mesh, so a smart material can make it again on another model.", _obj({})),
+    ("smart_save", "Save the whole layer stack of a texture set (order, blend, opacity, masks, params, palettes, "
+     "joint patterns, style, generated image layers) as a smart material. Hand strokes and pictures painted "
+     "for this UV layout are left out unless keep_uv (same UVs only).",
+     _obj({"set": S_SET, "as_name": {"type": "string"}, "label": {"type": "string"},
+           "description": {"type": "string"}, "keep_uv": {"type": "boolean"}, "force": {"type": "boolean"}},
+          ["as_name"])),
+    ("smart_apply", "Replace the stack of a texture set with a smart material (one undo step) after the model "
+     "is imported and baked: palettes and layers go on the set's materials (by name, else in order, or by map), "
+     "generated image layers are made from this model's bakes and mesh, then the albedo is evaluated.",
+     _obj({"set": S_SET, "name": {"type": "string"},
+           "map": {"type": "object", "description": "slot -> material of this set, e.g. {\"M05_Rock\": \"Cliff_Rock\"}"},
+           "scale": {"type": "string", "description": "auto (default: by model size), 1 (metres as saved) or a number"},
+           "keep_style": {"type": "boolean"}, "preview": S_PREVIEW}, ["name"])),
+    ("smart_regen", "Make the generated image layers again from the current bakes and mesh (after a re-bake or "
+     "a recipe change), then evaluate.",
+     _obj({"set": S_SET, "layers": {"type": "array", "items": {"type": "string"}}, "preview": S_PREVIEW})),
     ("palette_extract", "Pull a 7-role palette (and accent colours such as moss) from a reference "
      "picture. Give material to also put it on that material of the open project.",
      _obj({"image_path": {"type": "string"}, "crop": {"type": "array", "items": {"type": "integer"},
@@ -336,6 +358,12 @@ class Server:
             return self.hp(A), None
         if name == "material_show":
             return self.hp(["material", "show", args["name"]]), None
+        if name == "smart_list":
+            return self.hp(["smart", "list"]), None
+        if name == "smart_show":
+            return self.hp(["smart", "show", args["name"]]), None
+        if name == "smart_generators":
+            return self.hp(["smart", "generators"]), None
         if name == "palette_extract":
             A = ["palette", "extract", str(Path(args["image_path"]).expanduser().resolve())]
             if args.get("crop"):
@@ -426,6 +454,23 @@ class Server:
             set_opt(); opt("--group", "group"); opt("--label", "label"); opt("--description", "description")
             if args.get("force"):
                 A.append("--force")
+        elif name == "smart_save":
+            A = ["smart", "save-from", P, "--as", args["as_name"]]
+            set_opt(); opt("--label", "label"); opt("--description", "description")
+            if args.get("keep_uv"):
+                A.append("--keep-uv")
+            if args.get("force"):
+                A.append("--force")
+        elif name == "smart_apply":
+            A = ["smart", "apply", args["name"], P]; set_opt(); opt("--scale", "scale")
+            if args.get("map"):
+                A += ["--map", ",".join(f"{k}={v}" for k, v in args["map"].items())]
+            if args.get("keep_style"):
+                A.append("--keep-style")
+        elif name == "smart_regen":
+            A = ["smart", "regen", P]; set_opt()
+            if args.get("layers"):
+                A += ["--layer", ",".join(args["layers"])]
         elif name == "pattern_get":
             A = ["pattern", "get", P]; set_opt()
         elif name == "pattern_set":

@@ -1,0 +1,274 @@
+{
+  "schema_version": 1,
+  "kind": "smart_material",
+  "name": "terrain_rock_grass_m05",
+  "label": "Khối đá + cỏ địa hình (M05)",
+  "description": "Quy trình 9 lớp F đã duyệt trên khối M05 (22/12): màu nền, AO tối, AO sáng, biến thiên màu đá từ rust, mảng theo mặt đá, cỏ + đất lộ, cỏ phủ mép vách, khe, vết nứt + nét nứt, viền kem, nét vẽ tay. Cần 2 material: đá và cỏ (cỏ là mặt trên).",
+  "source": "builtin",
+  "saved_from": {
+    "project": "M05_v005",
+    "set": "main",
+    "time": "2026-12-22T14:10:34+00:00",
+    "texture_size": 1024,
+    "mesh_size": [
+      3.0365,
+      2.749,
+      2.3988
+    ]
+  },
+  "slots": [
+    {
+      "name": "rock",
+      "palette": {
+        "base": "#7a694d",
+        "light": "#9a8a62",
+        "shadow": "#534935",
+        "edge": "#c9b78e",
+        "cavity": "#3d3427",
+        "ink": "#2e271c",
+        "wear": "#a8976f"
+      },
+      "pattern": null
+    },
+    {
+      "name": "grass",
+      "palette": {
+        "base": "#728628",
+        "light": "#8b9f34",
+        "shadow": "#56691f",
+        "edge": "#a2b54a",
+        "cavity": "#46561b",
+        "ink": "#33401a",
+        "wear": "#8f7d57"
+      },
+      "pattern": null
+    }
+  ],
+  "layers": [
+    {
+      "name": "L1 base color",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base"
+      }
+    },
+    {
+      "name": "L2 khoi toi (AO)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.9,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "invert": true,
+        "levels": [
+          0.03,
+          0.55
+        ]
+      },
+      "params": {
+        "role": "shadow"
+      }
+    },
+    {
+      "name": "L3 khoi sang (AO dao)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.7,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "levels": [
+          0.9,
+          1.0
+        ]
+      },
+      "params": {
+        "role": "light"
+      }
+    },
+    {
+      "name": "L4 Rust / Material Variation",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.2,
+      "blend": "normal",
+      "mask": {
+        "material": "rock"
+      },
+      "params": {
+        "file": "",
+        "kind": "color",
+        "recipe": {
+          "gen": "rust_variation",
+          "tile": 5.0
+        }
+      }
+    },
+    {
+      "name": "L5 Rock Surface",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "soft_light",
+      "mask": {
+        "material": "rock"
+      },
+      "params": {
+        "file": "",
+        "kind": "color",
+        "recipe": {
+          "gen": "face_patches",
+          "material": "rock"
+        }
+      }
+    },
+    {
+      "name": "L6 Grass Variation",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": {
+        "material": "grass"
+      },
+      "params": {
+        "file": "",
+        "kind": "light",
+        "recipe": {
+          "gen": "grass_patches",
+          "material": "grass",
+          "near": "rock"
+        }
+      }
+    },
+    {
+      "name": "L6b Grass edge (mep co)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.9,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "grass_overhang",
+          "material": "grass",
+          "onto": "rock"
+        }
+      }
+    },
+    {
+      "name": "L7a Cavity (curvature am)",
+      "type": "cavity",
+      "enabled": true,
+      "opacity": 0.5,
+      "blend": "normal",
+      "mask": {
+        "material": "rock"
+      },
+      "params": {
+        "role": "cavity",
+        "ao_weight": 0.25,
+        "curv_weight": 1.0,
+        "levels": [
+          0.3,
+          0.8
+        ],
+        "gamma": 1.0,
+        "breakup": 0.35,
+        "breakup_scale": 0.12
+      }
+    },
+    {
+      "name": "L7b Crack (vet nut lon)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.75,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "cracks",
+          "material": "rock",
+          "near": "grass"
+        }
+      }
+    },
+    {
+      "name": "L7c Crack line (net manh dam)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.9,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "cracks",
+          "material": "rock",
+          "near": "grass",
+          "width_scale": 0.55,
+          "width_min": 0.0045,
+          "color": "#2b2016"
+        }
+      }
+    },
+    {
+      "name": "L8 Edge Highlight (vien kem)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.75,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "edge_highlight_mesh",
+          "material": "rock",
+          "avoid": "grass",
+          "angle": 33,
+          "gap": 0.38
+        }
+      }
+    },
+    {
+      "name": "L9 HandPaint Line",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.7,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "hand_line",
+          "material": "rock",
+          "lip_layer": "L6b Grass edge (mep co)"
+        }
+      }
+    }
+  ],
+  "style": {
+    "preset": "look:anime_tuoi",
+    "knobs": {
+      "light_dark": 0.55,
+      "edge_emphasis": 0.4,
+      "cleanliness": 0.92,
+      "detail_density": 0.5,
+      "warmth": 0.55
+    }
+  },
+  "look": "anime_tuoi",
+  "dropped": []
+}

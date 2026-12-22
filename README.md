@@ -441,6 +441,58 @@ From the output QC for Arena D16 (`handpaint-qc-v01/QC.md`):
 - File arguments (`--out`, project paths, images) are taken relative to the folder `hp` was started in. Before, a relative `hp preview --out x.png` ended up in Blender's temp folder.
 - `hp doctor` runs on a Python 3.11 that has none of the packages yet, and any command that misses a package answers `{"error": "environment", "missing": ...}` instead of a traceback.
 
+## Smart materials (0.1.5, 22/12)
+
+A smart material is a whole layer stack saved once and put on another model after `hp new` + `hp bake`,
+like Substance Painter's smart materials. The Material Library above only keeps a palette, a joint pattern and
+layer settings for one material; a smart material keeps everything:
+
+- every layer in order, with blend, opacity, enabled, mask (bake masks such as AO and curvature, material masks,
+  combined masks) and all parameters, per-material settings, the palettes of every material, joint patterns,
+  the project's style knobs and look;
+- image layers that are made from the bakes and the mesh (`params.recipe`). They are made again from the new
+  model's own bakes and mesh, so rust variation, rock face patches, grass, cracks, edge highlights and hand
+  ink follow the new shape.
+
+Not carried over: hand strokes (`paint` layers, carving) and pictures painted for one UV layout (image layers
+without a recipe). `save-from` lists them under `dropped`. `--keep-uv` keeps them anyway, which is only right
+for a model with the same UVs (a variant of the same mesh).
+
+```
+hp smart list
+hp smart show terrain_rock_grass_m05
+hp smart save-from P.hpp --as my_cliff [--label "..."] [--keep-uv] [--force]
+hp new NEW_LOW.fbx --high NEW_HIGH.fbx --size 1024 && hp bake NEW.hpp
+hp smart apply my_cliff NEW.hpp [--map slot=material,...] [--scale auto|1|N] [--keep-style] [--no-evaluate]
+hp smart regen NEW.hpp [--layer L5,L9]          # make the generated layers again (hp bake does it too)
+hp smart generators                              # what a recipe can use
+```
+
+`apply` replaces the set's stack in one undo step. Material slots go to the set's materials by name when every
+slot name is one of them, else in order (slot 1 to material 1 ...), or as `--map` says. `--scale auto` (the
+default) scales the generators' sizes in metres (crack width and length, patch size, grass rim, edge band) by the
+new model's bounding-box diagonal against the one it was saved from; `--scale 1` keeps the metres as saved.
+Smart materials live in `<library>/smart/<name>/smart.json` (+ `preview.png`, and `images/` with `--keep-uv`).
+
+Generated image layers: add one with a recipe and the picture is made at once, e.g.
+`hp layer add P.hpp --type image --name cracks --params '{"recipe":{"gen":"cracks","material":"M_Rock","near":"M_Grass"}}'`.
+Generators: `rust_variation` (rust areas of a library texture, triplanar, in two stone colours), `face_patches`
+(each rock face its own value + 3 flat tiers, use blend soft_light), `grass_patches` (yellow / neutral / dark
+patches + bare dirt nibbling from the rim, kind light), `grass_overhang` (grass spilling over the top of the side
+faces), `cracks` (a few tapered cracks starting under the grass rim, some with a branch), `edge_highlight_mesh`
+(cream rim from convex curvature + the mesh's sharp convex edges, broken into strokes), `hand_line` (ink at wall
+feet, half the steep concave splits, and under the grass overhang). They read `mesh/<name>.glb` without Blender.
+Changing a recipe with `hp layer update --params` makes the picture again.
+
+Shipped: `terrain_rock_grass_m05`, the 9-layer method F approved on terrain block M05 (22/12), 12 layers, slots
+`rock` and `grass` (material 1 = rock, material 2 = grass, by order). Rebuilt from its recipes on M05 it matches
+the approved texture to within 1 colour level except the rock face patches layer, whose faces now get their random value
+by position instead of by the order of faces in the OBJ file (same look, other faces lighter or darker).
+
+Web editor: tab Thư viện, section "Smart material (cả chồng lớp)": apply with a slot-to-material choice and the
+detail size, or save the current stack. An image layer with a recipe has a "Tính lại từ bake" button.
+MCP adds `smart_list`, `smart_show`, `smart_generators`, `smart_save`, `smart_apply`, `smart_regen`.
+
 Composite and colour: layers mix the 0..1 numbers of the sRGB-encoded BaseTex directly (no linearisation); bake maps are read as linear data and only ever used as weights, never as colours.
 
 ## Tests
@@ -448,7 +500,7 @@ Composite and colour: layers mix the 0..1 numbers of the sRGB-encoded BaseTex di
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).
 On Windows, double-click `test.cmd`. Add `--slow` to also import a mesh from scratch (bake, layers, default look).
 
-What it covers: mesh and UV check, the texture is the same every time for the same stack,
+What it covers: mesh and UV check, smart materials (save, apply to another model, generated layers), the texture is the same every time for the same stack,
 undo after layer, palette and look edits, region colours, web and Unity export files,
 the MCP tool list (and that it has no lock tool), edits and undo through MCP,
 the web editor's guards (writes need the page's token, lock needs the typed project name),
