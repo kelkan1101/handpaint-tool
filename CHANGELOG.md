@@ -2,6 +2,35 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.6 (22/12/2026) - material from a reference picture, new rust, stylized presets
+
+Added
+- `hp ref analyze | draft | compare` (`handpaint/reference.py`): a reference picture of a material becomes a first
+  layer stack for one material of a baked model (palette, colour drift, fine detail, form light, cavity, edge, one
+  weathering layer per accent colour), the palette is fitted to the picture's tones, and `compare` scores the
+  texture against the picture with hints and a side-by-side picture. `--save-as` keeps it as a smart material.
+  Draft + fit is one undo step.
+- Generators `rust`, `moss`, `dirt` (`handpaint/weathering.py`): weathering placed on the form (hollows, edges,
+  bottom, top, clusters), shaped by the FieldKit masks, exact coverage, ragged rims, speckles, streaks down walls
+  found by looking up the mesh, thin rims and dense core, colour ramp halo/body/core, `bands` for painted steps.
+- MCP tools `reference_analyze`, `reference_draft`, `reference_compare`, `material_guide`; MCP prompts
+  `material_from_reference`, `stylized_material`. `reference_*` return pictures.
+- Agent guides `docs/agent/stylized_material_workflow.md` (stylized workflow as done in Substance Painter, mapped to
+  HandPaint layers), `material_from_reference.md`, `stylized_presets.md`.
+- 4 shipped smart materials: `stylized_rusty_iron`, `stylized_stone_blocks`, `stylized_mossy_rock`,
+  `stylized_wood_planks`; `tools/make_stylized_presets.py` builds them again.
+- FieldKit 01 library from branch `codex/handpaint-020-fieldkit`: 28 textures, 4 masks (moss, rust, dust, chips),
+  28 palette presets, `library/fieldkit01.json`, `library/FieldKit_01.jpg`, `FIELDKIT.md`. Library files only;
+  the 0.2.0 ink bake stays on that branch.
+- Tests: `tests/test_reference.py` (6 tests).
+
+Fixed
+- `hp palette extract` (k-means start) failed with "Probabilities contain NaN" on a flat painted picture with fewer
+  distinct colours than clusters.
+
+Not changed
+- `rust_variation` (used by `terrain_rock_grass_m05`) works as before, so the approved M05 texture is unchanged.
+
 ## 0.1.5 (22/12/2026) - smart materials
 
 Added

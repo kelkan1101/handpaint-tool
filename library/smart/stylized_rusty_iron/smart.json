@@ -1,0 +1,267 @@
+{
+  "schema_version": 1,
+  "kind": "smart_material",
+  "name": "stylized_rusty_iron",
+  "label": "Sắt gỉ stylized",
+  "description": "Kim loại sơn tối, viền sáng rõ, mẻ cạnh, gỉ theo khe và chảy xuống (generator rust theo mask FieldKit), bụi dưới chân. 12 lớp, 1 slot main.",
+  "source": "builtin",
+  "saved_from": {
+    "project": "sample_block (HandPaint example)",
+    "set": "main",
+    "time": "2026-12-22T16:10:07+00:00",
+    "texture_size": 1024,
+    "mesh_size": [
+      1.0,
+      1.0,
+      1.2
+    ]
+  },
+  "slots": [
+    {
+      "name": "main",
+      "palette": {
+        "base": "#5d6570",
+        "light": "#8f99a5",
+        "shadow": "#3a4049",
+        "edge": "#d2dae2",
+        "cavity": "#22262c",
+        "ink": "#15181c",
+        "wear": "#a9b3bd"
+      },
+      "pattern": {
+        "type": "ashlar",
+        "row_h": 0.22,
+        "brick_len": 0.42,
+        "jitter": 0.35,
+        "row_jitter": 0.0,
+        "seed": 1,
+        "caps": "flagstone",
+        "warp": 0.025
+      }
+    }
+  ],
+  "layers": [
+    {
+      "name": "01 base color",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base"
+      }
+    },
+    {
+      "name": "02 khối tối (AO)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.75,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "invert": true,
+        "levels": [
+          0.03,
+          0.55
+        ]
+      },
+      "params": {
+        "role": "shadow"
+      }
+    },
+    {
+      "name": "03 khối sáng (AO đảo)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.45,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "levels": [
+          0.9,
+          1.0
+        ]
+      },
+      "params": {
+        "role": "light"
+      }
+    },
+    {
+      "name": "04 biến thiên màu",
+      "type": "color_variation",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.4,
+        "octaves": 3,
+        "value_amount": 0.06,
+        "hue_amount": 0.008,
+        "sat_amount": 0.05,
+        "seed": 11
+      }
+    },
+    {
+      "name": "05 ánh sáng khối (từ trên)",
+      "type": "form_light",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "light_dir": [
+          -0.2,
+          -0.3,
+          1.0
+        ],
+        "wrap": 0.35,
+        "shadow_amount": 0.55,
+        "light_amount": 0.45,
+        "height_dark": 0.25,
+        "bands": 3,
+        "band_softness": 0.35
+      }
+    },
+    {
+      "name": "06 gỉ (rust)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.95,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "rust",
+          "material": "main",
+          "coverage": 0.15,
+          "patch": 0.3,
+          "bands": 3
+        }
+      }
+    },
+    {
+      "name": "cavity (khe)",
+      "type": "cavity",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "cavity",
+        "ao_weight": 0.8,
+        "curv_weight": 1.0,
+        "levels": [
+          0.1,
+          0.6
+        ],
+        "gamma": 1.0,
+        "breakup": 0.25,
+        "breakup_scale": 0.05
+      }
+    },
+    {
+      "name": "edge highlight (viền sáng)",
+      "type": "edge_highlight",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "edge",
+        "threshold": 0.2,
+        "softness": 0.3,
+        "up_bias": 0.7,
+        "gamma": 1.0,
+        "breakup": 0.3,
+        "breakup_scale": 0.04
+      }
+    },
+    {
+      "name": "09 mẻ cạnh (wear)",
+      "type": "wear",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "wear",
+        "noise_scale": 0.05,
+        "threshold": 0.6,
+        "softness": 0.12,
+        "amount": 0.9,
+        "edge": 1.0,
+        "joint": 0.0,
+        "joint_px": 7.0,
+        "top_bias": 0.5,
+        "seed": 21,
+        "cavity": 0.0,
+        "bottom": 0.0,
+        "drip": 0.0,
+        "drip_period": 0.45
+      }
+    },
+    {
+      "name": "10 bụi chân (dirt)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "dirt",
+          "material": "main",
+          "coverage": 0.12,
+          "top": 0.0
+        }
+      }
+    },
+    {
+      "name": "11 gradient cuối",
+      "type": "final_pass",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "bounce_color": null,
+        "bounce_amount": 0.15,
+        "bounce_height": 0.3,
+        "desat_bottom": 0.2,
+        "dark_bottom": 0.1,
+        "fade_height": 0.25,
+        "top_gloss": 0.2,
+        "gloss_color": null,
+        "noise_amount": 0.04,
+        "noise_scale": 0.08,
+        "seed": 71
+      }
+    },
+    {
+      "name": "12 nét tay",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "hand_line",
+          "material": "main",
+          "color": "#1c1f24"
+        }
+      }
+    }
+  ],
+  "style": null,
+  "look": null,
+  "dropped": []
+}

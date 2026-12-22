@@ -1,0 +1,275 @@
+{
+  "schema_version": 1,
+  "kind": "smart_material",
+  "name": "stylized_stone_blocks",
+  "label": "Đá khối stylized",
+  "description": "Đá vôi ấm kiểu hand-paint: mỗi mặt đá một sắc riêng, khối sáng tối theo AO, viền kem trên cạnh lồi, nét tay ở chân tường và khe, rêu nhẹ trên mặt trên. 13 lớp, 1 slot main.",
+  "source": "builtin",
+  "saved_from": {
+    "project": "sample_block (HandPaint example)",
+    "set": "main",
+    "time": "2026-12-22T16:10:19+00:00",
+    "texture_size": 1024,
+    "mesh_size": [
+      1.0,
+      1.0,
+      1.2
+    ]
+  },
+  "slots": [
+    {
+      "name": "main",
+      "palette": {
+        "base": "#b7a283",
+        "light": "#d8c6a2",
+        "shadow": "#857257",
+        "edge": "#efe2c0",
+        "cavity": "#55463a",
+        "ink": "#3a2c21",
+        "wear": "#c9b896"
+      },
+      "pattern": {
+        "type": "ashlar",
+        "row_h": 0.22,
+        "brick_len": 0.42,
+        "jitter": 0.35,
+        "row_jitter": 0.0,
+        "seed": 1,
+        "caps": "flagstone",
+        "warp": 0.025
+      }
+    }
+  ],
+  "layers": [
+    {
+      "name": "01 base color",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base"
+      }
+    },
+    {
+      "name": "02 khối tối (AO)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "invert": true,
+        "levels": [
+          0.03,
+          0.55
+        ]
+      },
+      "params": {
+        "role": "shadow"
+      }
+    },
+    {
+      "name": "03 khối sáng (AO đảo)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "levels": [
+          0.9,
+          1.0
+        ]
+      },
+      "params": {
+        "role": "light"
+      }
+    },
+    {
+      "name": "04 mảng theo mặt đá",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "soft_light",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "color",
+        "recipe": {
+          "gen": "face_patches",
+          "material": "main"
+        }
+      }
+    },
+    {
+      "name": "05 biến thiên màu",
+      "type": "color_variation",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.5,
+        "octaves": 3,
+        "value_amount": 0.07,
+        "hue_amount": 0.008,
+        "sat_amount": 0.08,
+        "seed": 11
+      }
+    },
+    {
+      "name": "06 nét cọ",
+      "type": "brush_breakup",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.035,
+        "length": 5.0,
+        "direction": "horizontal",
+        "amount": 0.05,
+        "dab": 0.4,
+        "levels": 4,
+        "seed": 31
+      }
+    },
+    {
+      "name": "07 ánh sáng khối",
+      "type": "form_light",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "light_dir": [
+          -0.35,
+          -0.6,
+          1.0
+        ],
+        "wrap": 0.35,
+        "shadow_amount": 0.5,
+        "light_amount": 0.4,
+        "height_dark": 0.25,
+        "bands": 0,
+        "band_softness": 0.35
+      }
+    },
+    {
+      "name": "08 rêu mặt trên (moss)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.9,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "moss",
+          "material": "main",
+          "coverage": 0.08,
+          "bands": 3
+        }
+      }
+    },
+    {
+      "name": "cavity (khe)",
+      "type": "cavity",
+      "enabled": true,
+      "opacity": 0.55,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "cavity",
+        "ao_weight": 0.8,
+        "curv_weight": 1.0,
+        "levels": [
+          0.1,
+          0.6
+        ],
+        "gamma": 1.0,
+        "breakup": 0.25,
+        "breakup_scale": 0.05
+      }
+    },
+    {
+      "name": "edge highlight (viền sáng)",
+      "type": "edge_highlight",
+      "enabled": true,
+      "opacity": 0.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "edge",
+        "threshold": 0.2,
+        "softness": 0.3,
+        "up_bias": 0.7,
+        "gamma": 1.0,
+        "breakup": 0.3,
+        "breakup_scale": 0.04
+      }
+    },
+    {
+      "name": "10 viền kem (cạnh lồi mesh)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.75,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "edge_highlight_mesh",
+          "material": "main"
+        }
+      }
+    },
+    {
+      "name": "11 mẻ cạnh",
+      "type": "wear",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "wear",
+        "noise_scale": 0.05,
+        "threshold": 0.66,
+        "softness": 0.12,
+        "amount": 0.6,
+        "edge": 1.0,
+        "joint": 0.0,
+        "joint_px": 7.0,
+        "top_bias": 0.3,
+        "seed": 21,
+        "cavity": 0.0,
+        "bottom": 0.0,
+        "drip": 0.0,
+        "drip_period": 0.45
+      }
+    },
+    {
+      "name": "12 nét tay",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.7,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "hand_line",
+          "material": "main"
+        }
+      }
+    }
+  ],
+  "style": null,
+  "look": null,
+  "dropped": []
+}

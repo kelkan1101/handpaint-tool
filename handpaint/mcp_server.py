@@ -169,6 +169,34 @@ TOOLS = [
     ("smart_regen", "Make the generated image layers again from the current bakes and mesh (after a re-bake or "
      "a recipe change), then evaluate.",
      _obj({"set": S_SET, "layers": {"type": "array", "items": {"type": "string"}}, "preview": S_PREVIEW})),
+    ("material_guide", "The stylized material workflow HandPaint follows (layer order, what each layer is for, "
+     "how to read a reference picture, the shipped stylized smart materials). Read it before building a material "
+     "from a picture or from scratch. topic: workflow (default), reference, presets.",
+     _obj({"topic": {"type": "string", "enum": ["workflow", "reference", "presets"]}})),
+    ("reference_analyze", "Read a material reference picture (a swatch, tile, material ball or close-up): palette "
+     "roles of the main material, value and colour drift, grain, ink share, and accent colour groups (rust, moss, "
+     "dirt, dust, stain) with share, patch size in metres, specks and streaks. Returns a sheet picture. "
+     "size_m = metres the picture shows across (default 1). No project needed.",
+     _obj({"image_path": {"type": "string"}, "crop": {"type": "array", "items": {"type": "integer"},
+                                                     "description": "x0, y0, x1, y1 pixels"},
+           "size_m": {"type": "number"}}, ["image_path"])),
+    ("reference_draft", "First layer stack for one material of the open (baked) project from a reference picture, "
+     "in one undo step: palette, colour drift, fine detail, form light, cavity, edge, one rust / moss / dirt layer "
+     "per accent group, then the palette is fitted so the evaluated texture matches the picture's tones. "
+     "replace drops the layers already masked to that material. save_as also saves it as a smart material.",
+     _obj({"set": S_SET, "material": {"type": "string"}, "image_path": {"type": "string"},
+           "crop": {"type": "array", "items": {"type": "integer"}}, "size_m": {"type": "number"},
+           "replace": {"type": "boolean"}, "max_accents": {"type": "integer", "minimum": 0, "maximum": 6},
+           "fit_steps": {"type": "integer", "minimum": 0, "maximum": 4},
+           "save_as": {"type": "string"}, "label": {"type": "string"}, "force": {"type": "boolean"},
+           "preview": S_PREVIEW}, ["material", "image_path"])),
+    ("reference_compare", "Evaluate the stack and score one material's texture against the reference picture "
+     "(0-100): palette lightness steps, colour strength, value spread, accent shares. Hints name the layer and "
+     "parameter to change. Returns the picture beside the texture (and a render with preview: true). Change "
+     "layers with layer_update, compare again, then smart_save.",
+     _obj({"set": S_SET, "material": {"type": "string"}, "image_path": {"type": "string"},
+           "crop": {"type": "array", "items": {"type": "integer"}}, "size_m": {"type": "number"},
+           "preview": S_PREVIEW}, ["material", "image_path"])),
     ("palette_extract", "Pull a 7-role palette (and accent colours such as moss) from a reference "
      "picture. Give material to also put it on that material of the open project.",
      _obj({"image_path": {"type": "string"}, "crop": {"type": "array", "items": {"type": "integer"},
@@ -383,6 +411,41 @@ class Server:
                 pr = self.hp(pv)
                 if pr.get("ok"):
                     img = pr.get("image")
+                else:
+                    res["preview_error"] = pr
+            return res, img
+        if name == "material_guide":
+            return {"ok": True, "topic": args.get("topic") or "workflow",
+                    "text": guide_text(args.get("topic") or "workflow")}, None
+        if name == "reference_analyze":
+            import tempfile
+            sheet = str(Path(tempfile.mkdtemp(prefix="hp_ref_")) / "reference_sheet.png")
+            A = ["ref", "analyze", str(Path(args["image_path"]).expanduser().resolve()), "--out", sheet]
+            if args.get("crop"):
+                A += ["--crop", ",".join(str(int(v)) for v in args["crop"])]
+            opt("--size-m", "size_m")
+            res = self.hp(A)
+            return res, res.get("sheet") if res.get("ok") else None
+        if name in ("reference_draft", "reference_compare"):
+            P = self.proj(args)
+            A = ["ref", "draft" if name == "reference_draft" else "compare", P,
+                 "--image", str(Path(args["image_path"]).expanduser().resolve()), "--material", args["material"]]
+            set_opt(); opt("--size-m", "size_m")
+            if args.get("crop"):
+                A += ["--crop", ",".join(str(int(v)) for v in args["crop"])]
+            if name == "reference_draft":
+                opt("--max-accents", "max_accents"); opt("--fit-steps", "fit_steps")
+                opt("--save-as", "save_as"); opt("--label", "label")
+                if args.get("replace"):
+                    A.append("--replace")
+                if args.get("force"):
+                    A.append("--force")
+            res = self.hp(A)
+            img = res.get("image") if res.get("ok") else None
+            if res.get("ok") and args.get("preview"):
+                pr = self.hp(["preview", P, "--size", "384"] + (["--set", args["set"]] if args.get("set") else []))
+                if pr.get("ok"):
+                    img = _stack_images([img, pr.get("image")]) if img else pr.get("image")
                 else:
                     res["preview_error"] = pr
             return res, img
@@ -622,13 +685,16 @@ class Server:
         if method == "initialize":
             v = params.get("protocolVersion")
             return {"protocolVersion": v if v in PROTOCOLS else PROTOCOLS[0],
-                    "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False}},
+                    "capabilities": {"tools": {"listChanged": False}, "resources": {"listChanged": False},
+                                     "prompts": {"listChanged": False}},
                     "serverInfo": {"name": "handpaint", "version": VERSION},
                     "instructions": ("HandPaint paints stylized hand-painted textures. Usual order: project_create "
                                      "or project_open, bake_maps, stack_init, lineart_generate, then style_set, "
                                      "pattern_set, region_update, layer_update and paint_strokes, checking with "
                                      "render_preview. Use preview: true on edits to see the result. Only the artist "
-                                     "locks a material; call request_lock when the look is ready.")}
+                                     "locks a material; call request_lock when the look is ready. To make a material "
+                                     "from a picture: material_guide topic reference, then reference_analyze, "
+                                     "reference_draft, reference_compare in a loop, smart_save.")}
         if method == "ping":
             return {}
         if method == "tools/list":
@@ -656,6 +722,19 @@ class Server:
                 content.append({"type": "image", "mimeType": "image/png",
                                 "data": base64.b64encode(Path(img).read_bytes()).decode()})
             return {"content": content, "isError": not res.get("ok", False)}
+        if method == "prompts/list":
+            return {"prompts": [{"name": n, "description": d, "arguments": [{"name": a, "required": True} for a in args_]}
+                                for n, (d, args_, _f) in PROMPTS.items()]}
+        if method == "prompts/get":
+            n = params.get("name")
+            if n not in PROMPTS:
+                raise RpcError(-32602, f"unknown prompt {n}")
+            d, args_, f = PROMPTS[n]
+            a = params.get("arguments") or {}
+            head = "\n".join(f"{k}: {a.get(k, '')}" for k in args_)
+            body = (ROOT / "docs" / "agent" / f).read_text(encoding="utf-8") if (ROOT / "docs" / "agent" / f).is_file() else ""
+            return {"description": d, "messages": [{"role": "user", "content": {"type": "text",
+                    "text": f"{d}.\n{head}\n\nFollow this HandPaint guide:\n\n{body}"}}]}
         if method == "resources/list":
             return {"resources": self.resources()}
         if method == "resources/templates/list":
@@ -667,6 +746,38 @@ class Server:
             uri = params.get("uri", "")
             return {"contents": [{"uri": uri, "mimeType": "application/json", "text": self.read_resource(uri)}]}
         raise RpcError(-32601, f"method not found: {method}")
+
+
+def guide_text(topic: str) -> str:
+    """docs/agent/*.md shipped with the tool: the workflow an agent follows."""
+    f = ROOT / "docs" / "agent" / {"workflow": "stylized_material_workflow.md", "reference": "material_from_reference.md",
+                                   "presets": "stylized_presets.md"}.get(topic, "stylized_material_workflow.md")
+    return f.read_text(encoding="utf-8") if f.is_file() else f"(guide {f.name} is missing in this install)"
+
+
+PROMPTS = {
+    "material_from_reference": ("Make a smart material from a reference picture",
+                                ["image_path", "material"], "material_from_reference.md"),
+    "stylized_material": ("Paint a stylized material the HandPaint way (layer by layer)", ["material"],
+                          "stylized_material_workflow.md"),
+}
+
+
+def _stack_images(paths):
+    from PIL import Image
+    import tempfile
+    ims = [Image.open(p).convert("RGB") for p in paths if p and Path(p).exists()]
+    if not ims:
+        return None
+    W = max(i.width for i in ims)
+    out = Image.new("RGB", (W, sum(i.height for i in ims)), (40, 40, 40))
+    y = 0
+    for i in ims:
+        out.paste(i, (0, y))
+        y += i.height
+    f = Path(tempfile.mkdtemp(prefix="hp_cmp_")) / "compare.png"
+    out.save(f)
+    return str(f)
 
 
 class ToolError(Exception):

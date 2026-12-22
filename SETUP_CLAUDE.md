@@ -153,6 +153,18 @@ Thứ tự thường dùng qua MCP:
    Xuất vào Unity: lần đầu `unity_link` với `unity` (thư mục project Unity) và `id` (mã asset), sau đó luôn gọi `export_unity` với `target` là mã đó. Xuất lại bao nhiêu lần cũng giữ tên file và GUID, không thêm file mới. Đổi cả bộ màu một material: `palette_tint`.
 5. Khi xong, gọi `request_lock`. **Chỉ người dùng mới chốt material**, bằng nút Chốt trong trình sửa hoặc `hp.cmd lock` khi gõ đúng tên project. MCP không có tool chốt.
 
+### Làm material từ ảnh mẫu (0.1.6)
+
+Người dùng đưa ảnh chất liệu (ô texture, quả cầu material, ảnh cận cảnh) và nói material nào trên model:
+
+1. `material_guide` (topic `reference`) đọc một lần.
+2. `reference_analyze` với `image_path` (thêm `crop` nếu ảnh có nhiều chất liệu, `size_m` = số mét ảnh thể hiện).
+3. `reference_draft` với `material` và `replace: true`: dựng chồng lớp, có lớp rust / moss / dirt theo màu điểm nhấn, tự khớp bảng màu.
+4. `reference_compare` (`preview: true`): điểm, gợi ý chỉnh, ảnh so. Tự nhìn ảnh để chỉnh hình (nét mực, vân, khe) vì công cụ chỉ đo màu và độ phủ.
+5. Chỉnh bằng `layer_update`, so lại; người dùng đồng ý thì `smart_save`.
+
+Có sẵn 4 smart material stylized (`stylized_rusty_iron`, `stylized_stone_blocks`, `stylized_mossy_rock`, `stylized_wood_planks`) dùng bằng `smart_apply`, và quy trình stylized cho agent ở `material_guide` topic `workflow`.
+
 Cùng việc đó bằng CLI: `hp.cmd --help` và `hp.cmd <lệnh> --help`. README.md có đủ lệnh.
 
 ## Lỗi thường gặp

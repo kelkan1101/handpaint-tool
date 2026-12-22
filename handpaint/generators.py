@@ -54,6 +54,11 @@ GENERATORS = {
         ["material"], "hand ink only where it carries form: wall feet, about half the steep concave splits, "
                       "and the lower border of a grass overhang layer (lip_layer = its name)"),
 }
+# 0.1.6: weathering on the form (handpaint/weathering.py), one engine with three presets
+from .weathering import ABOUT as _W_ABOUT, PRESETS as _W_PRESETS  # noqa: E402
+
+for _g, _p in _W_PRESETS.items():
+    GENERATORS[_g] = ("rgba", _p, ["material"], _W_ABOUT[_g])
 MATERIAL_KEYS = {g: v[2] for g, v in GENERATORS.items()}
 
 
@@ -517,6 +522,9 @@ def gen_hand_line(c: Ctx, r):
 _FN = {"rust_variation": gen_rust_variation, "face_patches": gen_face_patches,
        "grass_patches": gen_grass_patches, "grass_overhang": gen_grass_overhang, "cracks": gen_cracks,
        "edge_highlight_mesh": gen_edge_highlight_mesh, "hand_line": gen_hand_line}
+for _g in _W_PRESETS:
+    from .weathering import gen_weathering as _gw  # noqa: E402
+    _FN[_g] = _gw
 
 
 def run(ctx: Ctx, recipe: dict, out: Path) -> dict:

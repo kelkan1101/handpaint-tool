@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.5"
+VERSION = "0.1.6"
 
 
 def log(*a):
@@ -582,6 +582,33 @@ def cmd_smart(a):
             out["albedo"] = str(final)
         return out
     raise HPError("bad_command", c)
+
+
+def cmd_ref(a):
+    """Reference picture -> smart material: analyze, draft a stack, compare the result (handpaint/reference.py)."""
+    from . import reference
+
+    crop = [int(v) for v in a.crop.split(",")] if getattr(a, "crop", None) else None
+    img = str(Path(a.image).expanduser().resolve())
+    if a.ref_cmd == "analyze":
+        return reference.analyze(img, crop=crop, size_m=a.size_m, sheet_out=a.out)
+    p = Project.open(a.project)
+    set_name = p.resolve_set(a.set)
+    if a.ref_cmd == "draft":
+        out = reference.draft(p, set_name, a.material, image=img, crop=crop, size_m=a.size_m,
+                              replace=a.replace, max_accents=a.max_accents, save_as=a.save_as,
+                              label=a.label, force=a.force, fit_steps=a.fit_steps)
+        if not a.no_evaluate:
+            from .stack import Stack
+            p = Project.open(a.project)
+            final, _ = _evaluate(p, Stack(p, set_name))
+            out["albedo"] = str(final)
+        return out
+    if a.ref_cmd == "compare":
+        out_png = a.out or str(p.root / "cache" / set_name / f"ref_compare_{a.material}.png")
+        return reference.compare(p, set_name, a.material, img, crop=crop, size_m=a.size_m, out_png=out_png,
+                                 evaluate=not a.no_evaluate)
+    raise HPError("bad_command", a.ref_cmd)
 
 
 def cmd_history(a):
@@ -1912,6 +1939,27 @@ def build_parser():
     x.add_argument("project"); x.add_argument("--set"); x.add_argument("--layer", help="layer ids or names, comma list")
     x.add_argument("--no-evaluate", action="store_true")
     s.set_defaults(fn=cmd_smart)
+
+    s = sub.add_parser("ref", help="reference picture -> smart material: analyze, draft, compare")
+    rs_ = s.add_subparsers(dest="ref_cmd", required=True)
+    x = rs_.add_parser("analyze", help="palette, value drift, grain and accent colours (rust, moss...) of a picture")
+    x.add_argument("image"); x.add_argument("--out", help="write a sheet picture here")
+    x = rs_.add_parser("draft", help="put a first layer stack for one material from a picture (one undo step)")
+    x.add_argument("project"); x.add_argument("--image", required=True); x.add_argument("--material", required=True)
+    x.add_argument("--set"); x.add_argument("--replace", action="store_true",
+                                            help="first drop the layers masked to this material")
+    x.add_argument("--max-accents", type=int, default=3)
+    x.add_argument("--fit-steps", type=int, default=2, help="fit the palette to the picture this many times (0 off)")
+    x.add_argument("--save-as", help="also save the set's stack as this smart material")
+    x.add_argument("--label"); x.add_argument("--force", action="store_true")
+    x.add_argument("--no-evaluate", action="store_true")
+    x = rs_.add_parser("compare", help="score the material's texture against the picture, with hints and a picture")
+    x.add_argument("project"); x.add_argument("--image", required=True); x.add_argument("--material", required=True)
+    x.add_argument("--set"); x.add_argument("--out"); x.add_argument("--no-evaluate", action="store_true")
+    for x in rs_.choices.values():
+        x.add_argument("--crop", help="x0,y0,x1,y1 in picture pixels")
+        x.add_argument("--size-m", type=float, default=1.0, help="metres the picture shows across (default 1)")
+    s.set_defaults(fn=cmd_ref)
 
     s = sub.add_parser("history", help="list edits of a set's stack")
     s.add_argument("project"); s.add_argument("--set"); s.set_defaults(fn=cmd_history)

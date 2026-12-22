@@ -497,6 +497,44 @@ MCP adds `smart_list`, `smart_show`, `smart_generators`, `smart_save`, `smart_ap
 
 Composite and colour: layers mix the 0..1 numbers of the sRGB-encoded BaseTex directly (no linearisation); bake maps are read as linear data and only ever used as weights, never as colours.
 
+## Material from a reference picture, weathering, stylized presets (0.1.6, 22/12)
+
+**Reference picture -> smart material.** Give a picture of a material (swatch, tiling texture, material ball,
+close-up) and HandPaint builds a first stack for one material of a baked model; the agent (Claude through the
+MCP server, or Claude Code with the CLI) looks at the pictures and closes the gap. No API key: the agent that
+drives HandPaint is the one that sees the pictures.
+
+```
+hp ref analyze REF.png [--crop x0,y0,x1,y1] [--size-m 1] [--out sheet.png]
+hp ref draft P.hpp --image REF.png --material M [--replace] [--max-accents 3] [--fit-steps 2] [--save-as NAME]
+hp ref compare P.hpp --image REF.png --material M [--out compare.png]
+```
+
+- `analyze`: palette roles of the main material, value and colour drift (large and fine, in metres),
+  grain, ink share, accent colour groups (rust, moss, dirt, dust, stain) with share, patch size, specks and
+  streaks, plus suggestions and a sheet picture. A flat background around a material ball is dropped.
+- `draft`: palette, colour drift, fine detail, form light, cavity, edge, one `rust` / `moss` / `dirt` layer
+  per accent, then the palette is fitted so the evaluated texture matches the picture's tones. One undo step.
+- `compare`: score 0-100 (palette lightness steps, colour strength, value spread, accent shares), hints
+  naming the layer and parameter to change, and a picture of reference beside texture. Shapes (cracks,
+  joints, grain, ink) are not measured: look at the pictures.
+- MCP: `reference_analyze`, `reference_draft`, `reference_compare`, `material_guide` (the workflow guides in
+  `docs/agent/`), and prompts `material_from_reference`, `stylized_material`.
+
+**Weathering generators** (`rust`, `moss`, `dirt`; image layers with `params.recipe`, made from the bakes):
+patches placed by clusters (domain-warped noise in metres), hollows, edges, bottom and top, shaped by a
+FieldKit mask (`hp01_mask_rust`, `hp01_mask_moss`, `hp01_mask_dust`) projected triplanar, cut at the exact
+`coverage`, with ragged rims, speckles, streaks running down walls (rust), thinner rims and a dense core,
+and a colour ramp `color_halo` -> `color` -> `color_core`. `bands` 2-4 gives painted steps. Rust defaults were
+tuned on the FieldKit rust sample (about 30 % touched, 13 % past half strength).
+
+**Stylized smart materials**: `stylized_rusty_iron`, `stylized_stone_blocks`, `stylized_mossy_rock`,
+`stylized_wood_planks` (one slot `main`), built by `tools/make_stylized_presets.py` following
+`docs/agent/stylized_material_workflow.md` (the Substance Painter stylized workflow mapped to HandPaint layers).
+
+**FieldKit 01** library synced from the `codex/handpaint-020-fieldkit` branch: 28 BaseColor textures, 4 masks,
+28 palette presets (`hp01_*`), see `FIELDKIT.md`. The 0.2.0 ink bake stays on that branch.
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).

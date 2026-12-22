@@ -52,8 +52,11 @@ def _kmeans(x, k, iters=25, seed=0):
     c = [x[rng.integers(len(x))]]
     for _ in range(1, k):
         d = np.min(((x[:, None, :] - np.array(c)[None]) ** 2).sum(-1), 1)
+        if d.sum() <= 1e-9:        # fewer distinct colours than k (flat painted pictures)
+            break
         c.append(x[rng.choice(len(x), p=d / d.sum())])
     c = np.array(c)
+    k = len(c)
     for _ in range(iters):
         lab = ((x[:, None, :] - c[None]) ** 2).sum(-1).argmin(1)
         new = np.array([x[lab == i].mean(0) if (lab == i).any() else c[i] for i in range(k)])
