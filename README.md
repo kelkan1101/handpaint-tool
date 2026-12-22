@@ -410,6 +410,8 @@ hp assets add my_alpha.png --kind alpha --license CC0-1.0 --name crack_big
 A licence is required and is kept in `credits.json` next to each item. Only pictures are taken from a zip;
 nothing in it is run. Added items go to the user library (`HP_LIB`, or `library/assets` next to the tool).
 
+Every update is listed in CHANGELOG.md.
+
 ## Changes in 0.1.1 (19/12)
 
 - `hp new` takes a file with several objects (OBJ, FBX, glTF): they are joined into one mesh, and the result lists their names in `mesh.parts`. Use material IDs to keep module areas apart in the layers.
