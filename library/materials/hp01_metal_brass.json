@@ -1,0 +1,27 @@
+{
+  "name": "hp01_metal_brass",
+  "label": "Metal Brass",
+  "group": "metal",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#c7a870",
+    "light": "#d3bb8f",
+    "shadow": "#8d7750",
+    "edge": "#ddcba9",
+    "cavity": "#605136",
+    "ink": "#3a3120",
+    "wear": "#c7ad7e"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/metal/metal_brass.png"
+}

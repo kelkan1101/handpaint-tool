@@ -1,0 +1,27 @@
+{
+  "name": "hp01_terrain_clay",
+  "label": "Terrain Clay",
+  "group": "terrain",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#b67853",
+    "light": "#c69679",
+    "shadow": "#81553b",
+    "edge": "#d3ae98",
+    "cavity": "#573a28",
+    "ink": "#352318",
+    "wear": "#b98566"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/terrain/terrain_clay.png"
+}

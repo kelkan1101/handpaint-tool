@@ -1,0 +1,27 @@
+{
+  "name": "hp01_foliage_spring",
+  "label": "Foliage Spring",
+  "group": "foliage",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#77a047",
+    "light": "#95b56f",
+    "shadow": "#547232",
+    "edge": "#adc691",
+    "cavity": "#394d22",
+    "ink": "#232e15",
+    "wear": "#84a65c"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/foliage/foliage_spring.png"
+}

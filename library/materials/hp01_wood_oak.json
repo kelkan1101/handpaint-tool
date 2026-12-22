@@ -1,0 +1,27 @@
+{
+  "name": "hp01_wood_oak",
+  "label": "Wood Oak",
+  "group": "wood",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#b98548",
+    "light": "#c8a070",
+    "shadow": "#835e33",
+    "edge": "#d5b691",
+    "cavity": "#594023",
+    "ink": "#362715",
+    "wear": "#bb905c"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/wood/wood_oak.png"
+}

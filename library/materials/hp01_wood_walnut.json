@@ -1,0 +1,27 @@
+{
+  "name": "hp01_wood_walnut",
+  "label": "Wood Walnut",
+  "group": "wood",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#805332",
+    "light": "#9c795f",
+    "shadow": "#5b3b24",
+    "edge": "#b39884",
+    "cavity": "#3d2818",
+    "ink": "#25180e",
+    "wear": "#8c664a"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/wood/wood_walnut.png"
+}

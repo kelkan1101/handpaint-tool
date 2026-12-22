@@ -1,0 +1,27 @@
+{
+  "name": "hp01_terrain_sand",
+  "label": "Terrain Sand",
+  "group": "terrain",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#d0a56b",
+    "light": "#dab98b",
+    "shadow": "#94754c",
+    "edge": "#e3c9a6",
+    "cavity": "#644f33",
+    "ink": "#3c301f",
+    "wear": "#cfab7a"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/terrain/terrain_sand.png"
+}

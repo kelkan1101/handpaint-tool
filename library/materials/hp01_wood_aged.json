@@ -1,0 +1,27 @@
+{
+  "name": "hp01_wood_aged",
+  "label": "Wood Aged",
+  "group": "wood",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#583d27",
+    "light": "#7d6856",
+    "shadow": "#3e2b1c",
+    "edge": "#9b8b7d",
+    "cavity": "#2a1d13",
+    "ink": "#1a120b",
+    "wear": "#6a5341"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/wood/wood_aged.png"
+}

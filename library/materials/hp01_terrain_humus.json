@@ -1,0 +1,27 @@
+{
+  "name": "hp01_terrain_humus",
+  "label": "Terrain Humus",
+  "group": "terrain",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#4c3928",
+    "light": "#736457",
+    "shadow": "#36281c",
+    "edge": "#94887e",
+    "cavity": "#241b13",
+    "ink": "#16110c",
+    "wear": "#605042"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/terrain/terrain_humus.png"
+}

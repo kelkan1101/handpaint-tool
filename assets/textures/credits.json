@@ -70,5 +70,201 @@
     "label": "Vữa nứt",
     "description": "cracked plaster wall",
     "tile_m": 1.0
+  },
+  "hp01_wood_honey_cross": {
+    "label": "Wood Honey Cross",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_stone_cream": {
+    "label": "Stone Cream",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_meadow": {
+    "label": "Terrain Meadow",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_clay": {
+    "label": "Terrain Clay",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_wood_oak": {
+    "label": "Wood Oak",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_wood_walnut": {
+    "label": "Wood Walnut",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_wood_aged": {
+    "label": "Wood Aged",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_wood_pale": {
+    "label": "Wood Pale",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_stone_limestone": {
+    "label": "Stone Limestone",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_stone_granite": {
+    "label": "Stone Granite",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_stone_basalt": {
+    "label": "Stone Basalt",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_stone_sandstone": {
+    "label": "Stone Sandstone",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_metal_iron": {
+    "label": "Metal Iron",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_metal_steel": {
+    "label": "Metal Steel",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_metal_bronze": {
+    "label": "Metal Bronze",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_metal_brass": {
+    "label": "Metal Brass",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_leather_tan": {
+    "label": "Leather Tan",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_leather_red": {
+    "label": "Leather Red",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_cloth_linen": {
+    "label": "Cloth Linen",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_cloth_wool": {
+    "label": "Cloth Wool",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_earth": {
+    "label": "Terrain Earth",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_sand": {
+    "label": "Terrain Sand",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_grass": {
+    "label": "Terrain Grass",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_terrain_humus": {
+    "label": "Terrain Humus",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_foliage_spring": {
+    "label": "Foliage Spring",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_foliage_pine": {
+    "label": "Foliage Pine",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_foliage_lime": {
+    "label": "Foliage Lime",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
+  },
+  "hp01_foliage_autumn": {
+    "label": "Foliage Autumn",
+    "source": "HandPaint FieldKit 01",
+    "author": "Studio / Banana",
+    "license": "Unspecified",
+    "url": ""
   }
 }

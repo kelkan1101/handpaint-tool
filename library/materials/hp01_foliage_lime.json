@@ -1,0 +1,27 @@
+{
+  "name": "hp01_foliage_lime",
+  "label": "Foliage Lime",
+  "group": "foliage",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#9c9738",
+    "light": "#b2ae64",
+    "shadow": "#6f6b28",
+    "edge": "#c4c188",
+    "cavity": "#4b481b",
+    "ink": "#2d2c10",
+    "wear": "#a39f4f"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/foliage/foliage_lime.png"
+}

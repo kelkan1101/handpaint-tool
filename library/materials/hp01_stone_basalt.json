@@ -1,0 +1,27 @@
+{
+  "name": "hp01_stone_basalt",
+  "label": "Stone Basalt",
+  "group": "stone",
+  "schema_version": 1,
+  "source": "custom",
+  "palette": {
+    "base": "#444443",
+    "light": "#6d6d6c",
+    "shadow": "#303030",
+    "edge": "#8f8f8e",
+    "cavity": "#212120",
+    "ink": "#141413",
+    "wear": "#595958"
+  },
+  "pattern": {
+    "type": "none"
+  },
+  "layer_params": {
+    "color_variation": {
+      "value_amount": 0.03,
+      "hue_amount": 0.006,
+      "sat_amount": 0.02
+    }
+  },
+  "description": "library/textures/stone/stone_basalt.png"
+}
