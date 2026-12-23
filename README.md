@@ -491,6 +491,16 @@ Shipped: `terrain_rock_grass_m05`, the 9-layer method F approved on terrain bloc
 the approved texture to within 1 colour level except the rock face patches layer, whose faces now get their random value
 by position instead of by the order of faces in the OBJ file (same look, other faces lighter or darker).
 
+`terrain_cliff_mossy` and `terrain_rock_bare` (0.1.7), the method approved on the 27 terrain blocks (23/12), 16
+layers, one slot `main` (goes on material 1; other materials: `--map main=M_Rock`). Moss is colour only and grows on
+faces turned up. Handy layers to change after applying: `11 rêu` (`coverage`, `overhang`), `08b vết nứt` (`count`,
+`seed`), `09 viền sáng` (`gain`, `width`), `06 ánh sáng khối` (off for models that get rotated). Cracks at chosen
+places, softened chips, water and paving stay hand work per model.
+
+Generators added in 0.1.7: `edge_line` (thin unbroken highlight on convex mesh edges, brightens the colour below, kind
+light), `brush_patches` (large flat patches near the stone's tone); `up_only` + `overhang` for `rust` / `moss` /
+`dirt`; `start_on: "edges"` for `cracks`.
+
 Web editor: tab Thư viện, section "Smart material (cả chồng lớp)": apply with a slot-to-material choice and the
 detail size, or save the current stack. An image layer with a recipe has a "Tính lại từ bake" button.
 MCP adds `smart_list`, `smart_show`, `smart_generators`, `smart_save`, `smart_apply`, `smart_regen`.

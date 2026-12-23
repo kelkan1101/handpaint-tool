@@ -2,6 +2,38 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.7 (24/12/2026) - two terrain smart materials
+
+Added
+- Smart materials `terrain_cliff_mossy` (warm brown cliff, colour-only moss on tops) and `terrain_rock_bare` (grey
+  brown rock, no moss), 16 layers each, one slot `main`. From the method approved on the 27 terrain blocks (23/12,
+  skill terrain-block-complete): dark foot and light top over the whole height, light thin cracks, highlights that
+  take their colour from the stone under them.
+- Generator `edge_line`: a thin unbroken highlight on the mesh's convex edges, kind light (it brightens the colour
+  below), fainter on soft bends, a dab at corners, a soft glow from the curvature bake, none in crevices or on the
+  ground rim.
+- Generator `brush_patches`: large flat brush patches with clean rims in tones near the stone.
+- `rust` / `moss` / `dirt`: `up_only` (0 = off) keeps the patch on faces turned up, hanging unevenly over the rim by
+  `overhang` metres; `coverage` is then the share of those faces.
+- `cracks`: `start_on: "edges"` starts each crack on a level edge or split, wide there and thinning to a point.
+- Smart materials can hold `"scale_noise": true`: `--scale` then also sizes the noise of colour variation, brush
+  breakup, cavity and edge layers. On in the two new ones only.
+- Tests: `tests/test_terrain_smart.py` (6 tests).
+
+Changed against the skill's own two files
+- The skill paints moss, cracks and highlights per block from its sample picture. Its smart material files had
+  general generators there, which gave broken white highlights and moss down the walls, so those layers use the
+  new generators above.
+
+Fixed (new generators and `up_only` only)
+- Texels whose high-poly bake ray hit another part of the model, and bake padding, no longer count as faces turned
+  up. Existing generators read the bakes as before, so shipped and saved materials look the same.
+
+Not carried over
+- Cracks read off a sample picture, softened chips (layer 07c), stream bed, paving, and the tint fitted to each
+  sample. Paint these per model. Layer 06 paints the light direction into the texture: lower it or turn it off for
+  models that get rotated in the scene.
+
 ## 0.1.6 (22/12/2026) - material from a reference picture, new rust, stylized presets
 
 Added

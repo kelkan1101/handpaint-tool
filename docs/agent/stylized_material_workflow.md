@@ -24,7 +24,7 @@ one UV layout. HandPaint works the same way.
 | Light generator / baked lighting (stylization filter) | `form_light` (`light_dir`, `bands` 2..4 for painted steps), `color_light` (cel light with a hand line) |
 | 3D linear / position gradient | `final_pass` (dark bottom, top gloss, bounce), `form_light.height_dark`, `gradient_map` |
 | Mask editor: cavity | `cavity` |
-| Mask editor: edges / edge highlight | `edge_highlight` (bake curvature) or generator `edge_highlight_mesh` (the mesh's sharp convex edges) |
+| Mask editor: edges / edge highlight | `edge_highlight` (bake curvature) or generator `edge_highlight_mesh` (the mesh's sharp convex edges, broken strokes) or `edge_line` (thin, unbroken, lit from the colour below) |
 | Edge wear / metal edge wear | `wear` (edge, joint, top_bias, cavity, bottom, drip) |
 | Rust leaks, grunge, dirt, moss (smart masks) | generators `rust`, `dirt`, `moss` (image layer with `params.recipe`) |
 | Material breakup (per stone face, per plank) | generator `face_patches`, `region_fill` after `lineart_generate`, `brush_breakup` |
@@ -70,5 +70,5 @@ Keep every step its own named layer so it can be judged and switched off alone.
 ## 5. Shipped stylized smart materials
 
 `stylized_rusty_iron`, `stylized_stone_blocks`, `stylized_mossy_rock`, `stylized_wood_planks`
-(see `material_guide` topic `presets`) and `terrain_rock_grass_m05`. Apply one with `smart_apply`, then
+(see `material_guide` topic `presets`), `terrain_rock_grass_m05`, `terrain_cliff_mossy` and `terrain_rock_bare`. Apply one with `smart_apply`, then
 tune palette and layers for the asset rather than starting from an empty stack.

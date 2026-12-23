@@ -1,0 +1,368 @@
+{
+  "schema_version": 1,
+  "kind": "smart_material",
+  "name": "terrain_cliff_mossy",
+  "label": "Vách địa hình có rêu",
+  "description": "Đá nâu ấm theo bộ 27 khối địa hình: chân đậm, đỉnh sáng, khe tối, vết nứt mảnh, viền sáng lấy màu từ đá, rêu chỉ là màu và chỉ mọc trên mặt ngửa. 16 lớp, 1 slot main.",
+  "source": "builtin",
+  "saved_from": {
+    "project": "S01_LowStraightCliff (terrain blocks, 23/12)",
+    "set": "main",
+    "time": "2026-12-23T10:19:00+00:00",
+    "texture_size": 1024,
+    "mesh_size": [
+      0.744,
+      0.559,
+      0.5
+    ]
+  },
+  "slots": [
+    {
+      "name": "main",
+      "palette": {
+        "base": "#675a44",
+        "light": "#897858",
+        "shadow": "#3d3428",
+        "edge": "#c9ae7c",
+        "cavity": "#30281b",
+        "ink": "#2a2116",
+        "wear": "#a08a60"
+      },
+      "pattern": null
+    }
+  ],
+  "layers": [
+    {
+      "name": "01 màu nền",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "base"
+      }
+    },
+    {
+      "name": "02 khối tối (AO)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "invert": true,
+        "levels": [
+          0.03,
+          0.55
+        ]
+      },
+      "params": {
+        "role": "shadow"
+      }
+    },
+    {
+      "name": "03 khối sáng (AO đảo)",
+      "type": "base_palette",
+      "enabled": true,
+      "opacity": 0.55,
+      "blend": "normal",
+      "mask": {
+        "bake": "ao",
+        "levels": [
+          0.9,
+          1.0
+        ]
+      },
+      "params": {
+        "role": "light"
+      }
+    },
+    {
+      "name": "04 mảng theo mặt đá",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "soft_light",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "color",
+        "recipe": {
+          "gen": "face_patches",
+          "material": "main",
+          "group_deg": 34,
+          "size_scale": 0.5591
+        }
+      }
+    },
+    {
+      "name": "04b biến thiên màu đá",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.15,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "color",
+        "recipe": {
+          "gen": "rust_variation",
+          "tile": 0.9,
+          "blur_small": 5,
+          "blur_cluster": 14,
+          "color_lo": "#8b7850",
+          "color_hi": "#4f422e"
+        }
+      }
+    },
+    {
+      "name": "05 biến thiên màu",
+      "type": "color_variation",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.13,
+        "octaves": 3,
+        "value_amount": 0.07,
+        "hue_amount": 0.008,
+        "sat_amount": 0.08,
+        "seed": 11
+      }
+    },
+    {
+      "name": "05b nét cọ",
+      "type": "brush_breakup",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "scale": 0.01,
+        "length": 1.8,
+        "direction": "vertical",
+        "amount": 0.05,
+        "dab": 0.5,
+        "levels": 4,
+        "seed": 31
+      }
+    },
+    {
+      "name": "05c gradient, chân đậm",
+      "type": "tone",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "source": {
+          "bake": "height",
+          "invert": true,
+          "levels": [
+            0,
+            1
+          ]
+        },
+        "levels": [
+          0.35,
+          1.0
+        ],
+        "gamma": 1.0,
+        "steps": 0,
+        "amount": -0.42,
+        "tint_role": "shadow",
+        "tint": 0.18
+      }
+    },
+    {
+      "name": "05d gradient, đỉnh sáng",
+      "type": "tone",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "source": "height",
+        "levels": [
+          0.42,
+          1.0
+        ],
+        "gamma": 1.0,
+        "steps": 0,
+        "amount": 0.17,
+        "tint_role": "light",
+        "tint": 0.45
+      }
+    },
+    {
+      "name": "06 ánh sáng khối",
+      "type": "form_light",
+      "enabled": true,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "light_dir": [
+          -0.45,
+          -0.7,
+          1.0
+        ],
+        "wrap": 0.35,
+        "shadow_amount": 0.62,
+        "light_amount": 0.42,
+        "height_dark": 0.0,
+        "bands": 0,
+        "band_softness": 0.35
+      }
+    },
+    {
+      "name": "07 đất chân",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.55,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "dirt",
+          "material": "main",
+          "coverage": 0.12,
+          "color": "#54442c",
+          "color_halo": "#6e5a3a",
+          "color_core": "#3c301f",
+          "size_scale": 0.35
+        }
+      }
+    },
+    {
+      "name": "07b khe",
+      "type": "cavity",
+      "enabled": true,
+      "opacity": 0.85,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "role": "cavity",
+        "ao_weight": 0.8,
+        "curv_weight": 1.0,
+        "levels": [
+          0.12,
+          0.62
+        ],
+        "gamma": 1.0,
+        "breakup": 0.25,
+        "breakup_scale": 0.05
+      }
+    },
+    {
+      "name": "08b vết nứt",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.616,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "cracks",
+          "material": "main",
+          "near": "main",
+          "count": 9,
+          "color": "#281f15",
+          "size_scale": 0.12,
+          "width_scale": 0.8,
+          "length": [
+            2.0,
+            4.6
+          ],
+          "start_height": 1.6,
+          "stop_height": 0.3,
+          "spacing": 1.6,
+          "start_on": "edges"
+        }
+      }
+    },
+    {
+      "name": "09 viền sáng",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.95,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "light",
+        "recipe": {
+          "gen": "edge_line",
+          "material": "main",
+          "tint": "#e2c492"
+        }
+      }
+    },
+    {
+      "name": "10 nét tay",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.6,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "hand_line",
+          "material": "main",
+          "color": "#2c2317",
+          "size_scale": 0.3
+        }
+      }
+    },
+    {
+      "name": "11 rêu (chỉ màu)",
+      "type": "image",
+      "enabled": true,
+      "opacity": 0.97,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "rgba",
+        "recipe": {
+          "gen": "moss",
+          "material": "main",
+          "coverage": 0.52,
+          "bands": 3,
+          "patch": 0.13,
+          "shape_tile": 0.42,
+          "top": 1.5,
+          "cavity": 0.25,
+          "bottom": 0.0,
+          "clusters": 1.0,
+          "shape_weight": 0.55,
+          "edge_noise": 0.8,
+          "softness": 0.15,
+          "halo": 0.55,
+          "thin": 0.35,
+          "body_var": 0.2,
+          "core": 0.62,
+          "color": "#97ac29",
+          "color_halo": "#a69b46",
+          "color_core": "#738b24",
+          "color_noise": 0.09,
+          "seed": 23,
+          "up_only": 0.62,
+          "overhang": 0.038
+        }
+      }
+    }
+  ],
+  "style": null,
+  "look": null,
+  "dropped": [],
+  "scale_noise": true
+}

@@ -7,7 +7,8 @@ A smart material is a folder <lib>/smart/<name>/ with smart.json (and preview.pn
   "slots": [{"name": "M05_Rock", "palette": {7 roles}, "pattern": {...} | null}, ...],
   "layers": [{"name", "type", "enabled", "opacity", "blend", "mask", "params", "material_params"?}, ...],
   "style": {...} | null, "look": "..." | null,
-  "dropped": [{"name": "...", "type": "...", "reason": "..."}]
+  "dropped": [{"name": "...", "type": "...", "reason": "..."}],
+  "scale_noise": true            # optional: --scale also sizes the noise of plain layers (NOISE_SIZES)
 }
 Slots are the materials of the texture set it was saved from. Every place a layer names a material
 (masks, tone / slope_blur sources, material_params, generator recipes) names a slot; `apply` renames
@@ -31,6 +32,9 @@ from pathlib import Path
 from .project import HPError, now
 
 SMART_VERSION = 1
+# sizes in metres inside plain layers; scaled with the model only when smart.json has "scale_noise": true
+NOISE_SIZES = {"color_variation": ["scale"], "brush_breakup": ["scale"], "cavity": ["breakup_scale"],
+               "edge_highlight": ["breakup_scale"]}
 NAME_RE = r"[a-z0-9_]{1,40}"
 
 
@@ -345,6 +349,9 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
             if k != 1.0:
                 rc = layer["params"]["recipe"]
                 rc["size_scale"] = round(float(rc.get("size_scale", 1.0)) * k, 4)
+        if k != 1.0 and e.get("scale_noise"):
+            for key in NOISE_SIZES.get(spec["type"], []):
+                layer["params"][key] = round(float(layer["params"][key]) * k, 5)
         st._check_layer(layer)
         st.data["layers"].append(layer)
     extra = {}

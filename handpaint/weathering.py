@@ -29,6 +29,7 @@ COMMON = {
     "speckles": 0.0, "speckle_size": 0.012, "streaks": 0.0, "streak_length": 0.35, "streak_width": 0.03,
     "streak_from_edges": 0.0,
     "color": "#7d4424", "color_halo": "#a0703f", "color_core": "#3f2416", "core": 0.35, "halo": 0.35,
+    "up_only": 0.0, "overhang": 0.03,
     "color_noise": 0.08, "bands": 0, "opacity_body": 1.0, "body_var": 0.3, "thin": 0.55, "seed": 17, "size_scale": 1.0,
 }
 
@@ -148,10 +149,40 @@ def _streaks(c, src, wall, length, width, seed, sel):
     return np.clip(out * gate * (0.55 + 0.9 * lenvar), 0, 1)
 
 
+def _ledges(c, r, sel, k, seed):
+    """Where `up_only` lets the patch grow: 1 on faces turned up at least that far (normal Z), then down
+    over their rim by an uneven `overhang` metres. 0 elsewhere."""
+    from scipy.spatial import cKDTree
+    from .noise import fbm3
+
+    nz = c.N[..., 2]
+    top = _ss(nz, float(r["up_only"]) - 0.12, float(r["up_only"]) + 0.08) * sel
+    hang = float(r["overhang"]) * k
+    src = (top > 0.6) & c.valid
+    rest = sel & (top < 0.99)
+    if hang <= 0 or not src.any() or not rest.any():
+        return top
+    S = c.P[src]
+    if len(S) > 120000:
+        S = S[np.random.default_rng(4).choice(len(S), 120000, replace=False)]
+    Q = c.P[rest]
+    d, j = cKDTree(S).query(Q, distance_upper_bound=hang * 1.6 + 1e-6, workers=-1)
+    ok = np.isfinite(d)
+    dz = np.where(ok, S[np.where(ok, j, 0), 2] - Q[:, 2], -1.0)
+    reach = hang * (0.25 + 1.3 * _ss(fbm3(Q, 2.4 * hang, 2, seed + 31), 0.35, 0.75))
+    t = np.clip((np.where(ok, d, 9.0) - 0.2 * reach) / (0.8 * reach), 0, 1)
+    fall = np.where(ok & (dz > -0.1 * hang), 1 - t * t * (3 - 2 * t), 0.0) * 0.85
+    out = top.copy()
+    out[rest] = np.maximum(out[rest], fall)
+    return out
+
+
 def gen_weathering(c, r):
     """Generator body for `rust`, `moss`, `dirt` (c is generators.Ctx, r the full recipe)."""
     from .noise import fbm3
 
+    if r["up_only"] > 0:
+        c = c.repaired()        # a wall texel whose bake ray hit a top face must not grow moss
     V = c.valid
     sel = c.mask(r["material"]) if r.get("material") else V.copy()
     if sel.sum() < 16:
@@ -215,6 +246,15 @@ def gen_weathering(c, r):
     if r["edge_noise"] > 0:
         fine = field(patch * 0.12, 3, seed + 9)
         F = F + r["edge_noise"] * 0.35 * (fine - 0.5)
+    ledge = None
+    if r["up_only"] > 0:
+        # `coverage` is then the share of the ledges, not of the whole material
+        ledge = _ledges(c, r, sel, k, seed)
+        F = F - 0.5 * (1 - ledge)
+        sel = sel & (ledge > 0.1)
+        if sel.sum() < 16:
+            return np.zeros(V.shape + (4,), np.float32), {"coverage": 0.0, "coverage_any": 0.0,
+                                                          "note": "no face turned up enough for up_only"}
     F[~sel] = -9.0
 
     cov = float(np.clip(r["coverage"], 0.0, 0.95))
@@ -268,6 +308,8 @@ def gen_weathering(c, r):
         n = field(patch * 0.25, 3, seed + 21) - 0.5
         rgb = rgb * (1 + 2 * r["color_noise"] * n[..., None])
     alpha = np.clip(alpha, 0, 1) * sel
+    if ledge is not None:
+        alpha = alpha * _ss(ledge, 0.15, 0.5)
     img = np.zeros(V.shape + (4,), np.float32)
     img[..., :3] = np.clip(rgb, 0, 1)
     img[..., 3] = alpha

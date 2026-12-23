@@ -42,13 +42,26 @@ GENERATORS = {
     "cracks": ("rgba", {
         "material": None, "near": None, "count": 10, "seed": 5, "width_scale": 1.0, "width_min": 0.0,
         "color": "#4a3a2a", "length": [0.5, 1.1], "start_height": 0.45, "stop_height": 0.12,
-        "spacing": 0.6, "height_ref": "bbox", "size_scale": 1.0},
+        "spacing": 0.6, "height_ref": "bbox", "start_on": None, "size_scale": 1.0},
         ["material", "near"], "a few large cracks starting under the rim of `near`, running down the faces, "
-                              "tapered, some with one branch"),
+                              "tapered, some with one branch; start_on \"edges\" starts each one on a level "
+                              "mesh edge or split, wide there and thinning to a point"),
     "edge_highlight_mesh": ("rgba", {
         "material": None, "avoid": None, "color": "#e3d4a8", "angle": 50.0, "gap": 0.55, "size_scale": 1.0},
         ["material", "avoid"], "cream rim on convex bake curvature + the mesh's sharp convex edges, broken "
                                "into strokes, stronger on top edges, off the rim under `avoid`"),
+    "edge_line": ("light", {
+        "material": None, "angle": [10.0, 34.0], "width": 0.0042, "width_var": 0.5, "gain": 0.7, "tint": "#e2c492",
+        "tint_amount": 0.5, "glow": 0.3, "corner": 0.35, "fade": 0.35, "crevice": [0.30, 0.62],
+        "skip_ground": True, "seed": 61, "size_scale": 1.0},
+        ["material"], "thin unbroken highlight on the mesh's sharp convex edges, lit from the colour under it "
+                      "(kind light), with a soft glow from the bake curvature; brighter at corners, fades in "
+                      "places, none in crevices or on the ground rim"),
+    "brush_patches": ("rgba", {
+        "material": None, "colors": ["#4d473c", "#bfb49b", "#93764c", "#6d6d66"], "size": 0.20, "size2": 0.12,
+        "opacity": 0.23, "bare": 0.33, "warp": 0.03, "seed": 77, "size_scale": 1.0},
+        ["material"], "large flat brush patches with clean rims, a little darker, lighter, warmer or greyer than "
+                      "the stone, two sizes; `bare` = share of patches left unpainted"),
     "hand_line": ("rgba", {
         "material": None, "color": "#3a2f21", "angle": 35.0, "lip_layer": None, "size_scale": 1.0},
         ["material"], "hand ink only where it carries form: wall feet, about half the steep concave splits, "
@@ -89,8 +102,11 @@ def validate(recipe, materials):
         if v is not None and v not in materials:
             raise HPError("unknown_material", f"recipe {k}='{v}' is not a material of this set", known=materials)
     for k, v in r.items():
-        if isinstance(v, str) and v.startswith("#"):
-            _hex(v)
+        for x in v if isinstance(v, list) else [v]:
+            if isinstance(x, str) and x.startswith("#"):
+                _hex(x)
+    if r["gen"] == "cracks" and r["start_on"] not in (None, "edges"):
+        raise HPError("bad_recipe", "cracks start_on is null or \"edges\"")
 
 
 def _hex(h):
@@ -133,6 +149,7 @@ class Ctx:
         self.mid = self.B.material_index()
         self.H, self.W = self.valid.shape
         self._mesh = None
+        self._surf = None
 
     def mask(self, name):
         if name is None:
@@ -151,6 +168,56 @@ class Ctx:
             from .meshio import read_glb
             self._mesh = read_glb(self.p.mesh_path, self.materials)
         return self._mesh
+
+    def surface(self):
+        """Positions and normals with bake misses repaired: where a high-poly bake ray went past its surface
+        and hit another part (far off the low mesh's face, or facing away from it), the low mesh's own
+        position and normal are used."""
+        if self._surf is None:
+            from PIL import Image, ImageDraw
+            from .meshio import face_normals
+            me = self.mesh
+            V, tris, uv = me["V"], me["tris"], me["uv"]
+            im = Image.new("I", (self.W, self.H), 0)
+            dr = ImageDraw.Draw(im)
+            T = uv * np.array([self.W, self.H], np.float64)
+            for i in range(len(tris)):
+                dr.polygon([(float(x), float(y)) for x, y in T[i]], fill=i + 1)
+            G = np.asarray(im, np.int32) - 1
+            ok = self.valid & (G >= 0)
+            g = G[ok]
+            N = face_normals(V, tris)[g]
+            P = self.P[ok]
+            far = np.abs(((P - V[tris[g, 0]]) * N).sum(-1)) > 0.012 * float(np.linalg.norm(V.max(0) - V.min(0)))
+            bad = far | ((N * self.N[ok]).sum(-1) < 0.5)
+            yx = np.argwhere(ok)[bad]
+            g = g[bad]
+            q = yx[:, ::-1] + 0.5
+            a, b, c = T[g, 0], T[g, 1], T[g, 2]
+            cross = lambda u, v: u[:, 0] * v[:, 1] - u[:, 1] * v[:, 0]  # noqa: E731
+            area = cross(b - a, c - a)
+            area = np.where(np.abs(area) < 1e-9, 1e-9, area)
+            w1 = np.clip(cross(q - a, c - a) / area, 0, 1)
+            w2 = np.clip(cross(b - a, q - a) / area, 0, 1)
+            Pm = V[tris[g, 0]] * (1 - w1 - w2)[:, None] + V[tris[g, 1]] * w1[:, None] + V[tris[g, 2]] * w2[:, None]
+            Ps, Ns = self.P.copy(), self.N.copy()
+            Ps[tuple(yx.T)] = Pm
+            Ns[tuple(yx.T)] = N[bad]
+            # texels outside every face are bake padding: they take the nearest real texel's values
+            pad = self.valid & (G < 0)
+            if ok.any() and pad.any():
+                from scipy import ndimage as ndi
+                iy, ix = ndi.distance_transform_edt(~ok, return_distances=False, return_indices=True)
+                Ps[pad] = Ps[iy[pad], ix[pad]]
+                Ns[pad] = Ns[iy[pad], ix[pad]]
+            self._surf = (Ps, Ns, int(bad.sum()))
+        return self._surf
+
+    def repaired(self):
+        """The same context reading surface() instead of the raw position and normal bakes."""
+        c = copy.copy(self)
+        c.P, c.N, _ = self.surface()
+        return c
 
     def palette(self, material, role):
         return (self.stack or {}).get("palettes", {}).get(material, {}).get(role)
@@ -357,7 +424,17 @@ def gen_cracks(c: Ctx, r):
         dgr = cKDTree(gp).query(RP)[0]
     else:
         dgr = np.zeros(len(RP))
-    cand = np.where((np.abs(RN[:, 2]) < 0.35) & (dgr < 0.16 * k) & (RP[:, 2] - z0 > r["start_height"] * k))[0]
+    ok = (np.abs(RN[:, 2]) < 0.35) & (dgr < 0.16 * k) & (RP[:, 2] - z0 > r["start_height"] * k)
+    on_edges = r.get("start_on") == "edges"
+    if on_edges:
+        # level edges and splits only: a crack running down from an upright edge would just follow it
+        pts = []
+        for a, b in _mesh_edges(c, 24.0, concave=False) + _mesh_edges(c, 24.0, concave=True):
+            L = np.linalg.norm(b - a)
+            if L > 1e-6 and abs(b[2] - a[2]) / L < 0.6:
+                pts.append(a + np.linspace(0, 1, max(2, int(L / (0.02 * k))))[:, None] * (b - a))
+        ok &= cKDTree(np.concatenate(pts)).query(RP)[0] < 0.03 * k if pts else False
+    cand = np.where(ok)[0]
     starts = []
     for _ in range(4000 if len(cand) else 0):
         if len(starts) >= r["count"]:
@@ -403,7 +480,9 @@ def gen_cracks(c: Ctx, r):
     wob = fbm3(RP, 0.05 * k, 2, 77)
     for pts, w0 in paths:
         t = np.linspace(0, 1, len(pts))
-        width = w0 * np.sin(np.pi * np.clip(t * 0.92 + 0.04, 0, 1)) ** 0.6 * (0.7 + 0.6 * fbm3(pts, 0.08 * k, 2, 9))
+        prof = (np.clip(1 - t, 0, 1) ** 0.62 + 0.10 if on_edges
+                else np.sin(np.pi * np.clip(t * 0.92 + 0.04, 0, 1)) ** 0.6)
+        width = w0 * prof * (0.7 + 0.6 * fbm3(pts, 0.08 * k, 2, 9))
         pt = cKDTree(pts)
         near = tree.query_ball_point(pts, r=0.05 * k)
         idx = np.unique(np.concatenate([np.array(n, int) for n in near if len(n)]))
@@ -418,8 +497,8 @@ def gen_cracks(c: Ctx, r):
     return img, {"cracks": len(starts), "paths": len(paths)}
 
 
-def _mesh_edges(c: Ctx, angle, concave):
-    """Points along the mesh's sharp edges: convex (concave=False) or concave ones."""
+def _mesh_edges(c: Ctx, angle, concave, with_angle=False):
+    """End points of the mesh's sharp edges: convex (concave=False) or concave ones (and their bend in degrees)."""
     from .meshio import edge_faces, face_normals
     me = c.mesh
     V, tris = me["V"], me["tris"]
@@ -436,7 +515,7 @@ def _mesh_edges(c: Ctx, angle, concave):
         conv = (fc[j] - fc[i]) @ fn[i]
         if (not concave and conv > -1e-4) or (concave and conv < 1e-4):
             continue
-        out.append((V[v0], V[v1]))
+        out.append((V[v0], V[v1]) + ((float(np.degrees(np.arccos(np.clip(fn[i] @ fn[j], -1, 1)))),) if with_angle else ()))
     return out
 
 
@@ -476,6 +555,102 @@ def gen_edge_highlight_mesh(c: Ctx, r):
     img[..., :3] = _hex(r["color"])
     img[..., 3] = al
     return img, {"edge_px": int((al > 0.5).sum()), "mesh_edges": len(pts)}
+
+
+def _texel(c: Ctx):
+    """Metres per texel (median), for anti-aliased lines."""
+    v = c.valid[:, 1:] & c.valid[:, :-1]
+    d = np.linalg.norm(c.P[:, 1:] - c.P[:, :-1], axis=-1)[v]
+    return float(np.median(d)) if len(d) else 0.001
+
+
+def gen_edge_line(c: Ctx, r):
+    from scipy.spatial import cKDTree
+    c = c.repaired()
+    sel = c.mask(r["material"])
+    k = r["size_scale"]
+    seed = int(r["seed"])
+    V = c.mesh["V"]
+    zlo, zhi = float(V[:, 2].min()), float(V[:, 2].max())
+    ground = zlo + 0.01 * (zhi - zlo)
+    a0, a1 = r["angle"]
+    segs, ends, force = [], [], []       # force: soft bends get a fainter line than sharp ones
+    for a, b, bend in _mesh_edges(c, a0, concave=False, with_angle=True):
+        if r["skip_ground"] and a[2] < ground and b[2] < ground:
+            continue
+        L = np.linalg.norm(b - a)
+        segs.append(a + np.linspace(0, 1, max(2, int(L / (0.002 * k)) + 1))[:, None] * (b - a))
+        force.append(np.full(len(segs[-1]), _ss(bend, a0, a1), np.float32))
+        if bend > 0.5 * (a0 + a1):
+            ends += [a, b]
+    core = np.zeros(sel.shape, np.float32)
+    if segs and sel.any():
+        P = c.P[sel]
+        d, near_i = cKDTree(np.concatenate(segs)).query(P, workers=-1)
+        fc = np.concatenate(force)[near_i]
+        n1 = c.nz(0.05 * k, 2, seed)[sel]
+        n2 = c.nz(0.014 * k, 2, seed + 2)[sel]
+        w = r["width"] * 0.5 * k * (1 + r["width_var"] * ((0.65 * n1 + 0.35 * n2) * 2 - 1))
+        # corners: vertices where three or more sharp edges meet get a wider, brighter dab
+        q, cnt = np.unique(np.round(np.array(ends).reshape(-1, 3), 5), axis=0, return_counts=True)
+        q = q[cnt >= 3]
+        near = (1 - _ss(cKDTree(q).query(P, workers=-1)[0], 0.0, 0.016 * k)) if len(q) else np.zeros(len(P))
+        w = w * (1 + 0.9 * r["corner"] * near)
+        px = _texel(c)
+        a = np.clip((w * (0.6 + 0.4 * fc) - d) / (1.2 * px) + 0.5, 0, 1) * fc
+        a *= (1 - r["fade"] * (1 - _ss(n1, 0.30, 0.50))) * (1 - r["corner"] * 0.6 * (1 - near))
+        core[sel] = a
+    glow = _ss(c.B.scalar("convex"), 0.05, 0.40) * sel if c.B.has("curvature") else 0 * core
+    if r["skip_ground"]:
+        glow = glow * _ss(c.P[..., 2], ground, ground + 0.03 * k)
+    if c.B.has("ao"):
+        vis = _ss(c.B.scalar("ao"), *r["crevice"])
+        core, glow = core * vis, glow * vis
+    warm = _hex(r["tint"])
+    warm = 1 - r["tint_amount"] + r["tint_amount"] * warm / warm.mean()
+    lift = np.maximum(core, r["glow"] * glow)[..., None] * r["gain"] * warm
+    # kind light: the PNG holds ratio / 2, 0.5 grey leaves the paint as it is
+    img = np.clip((1 + lift) / 2, 0, 1)
+    img[~sel] = 0.5
+    return img, {"edge_px": int((core > 0.4).sum()), "mesh_edges": len(segs)}
+
+
+def gen_brush_patches(c: Ctx, r):
+    from scipy.spatial import cKDTree
+    from .noise import fbm3
+    c = c.repaired()
+    sel = c.mask(r["material"])
+    img = np.zeros(sel.shape + (4,), np.float32)
+    if not sel.any() or not r["colors"]:
+        return img, {"coverage": 0.0}
+    k = r["size_scale"]
+    seed = int(r["seed"])
+    rng = np.random.default_rng(seed)
+    Q = c.P[sel].astype(np.float32)
+    lo, hi = Q.min(0) - 0.05 * k, Q.max(0) + 0.05 * k
+    wv = np.stack([fbm3(Q, 0.11 * k, 1, seed + 13 + i) - 0.5 for i in range(3)], -1)
+    pal = np.stack([_hex(h) for h in r["colors"]])
+    col = np.zeros((len(Q), 3), np.float32)
+    al = np.zeros(len(Q), np.float32)
+    for size, op in ((r["size"] * k, r["opacity"]), (r["size2"] * k, r["opacity"] * 0.55)):
+        if size <= 0:
+            continue
+        n = int(min(np.prod((hi - lo) / size) * 1.6 + 8, 20000))
+        S = rng.uniform(lo, hi, (n, 3))
+        d, j = cKDTree(S).query(Q * [1, 1, 0.85] + wv * r["warp"] * k * 2.2 * size / max(r["size"] * k, 1e-6),
+                                k=2, workers=-1)
+        kind = rng.integers(0, len(pal), n)
+        painted = rng.random(n) >= r["bare"]
+        var = 0.8 + 0.4 * rng.random(n)
+        g = j[:, 0]
+        rim = _ss(d[:, 1] - d[:, 0], 0.0005 * k, 0.0045 * k)
+        a = op * painted[g] * var[g] * (0.55 + 0.45 * rim)
+        na = a + al * (1 - a)
+        col = (pal[kind[g]] * a[:, None] + col * (al * (1 - a))[:, None]) / np.maximum(na, 1e-4)[:, None]
+        al = na
+    img[sel, :3] = col
+    img[sel, 3] = al
+    return img, {"coverage": round(float((al > 0.05).mean()), 3)}
 
 
 def gen_hand_line(c: Ctx, r):
@@ -521,7 +696,8 @@ def gen_hand_line(c: Ctx, r):
 
 _FN = {"rust_variation": gen_rust_variation, "face_patches": gen_face_patches,
        "grass_patches": gen_grass_patches, "grass_overhang": gen_grass_overhang, "cracks": gen_cracks,
-       "edge_highlight_mesh": gen_edge_highlight_mesh, "hand_line": gen_hand_line}
+       "edge_highlight_mesh": gen_edge_highlight_mesh, "edge_line": gen_edge_line,
+       "brush_patches": gen_brush_patches, "hand_line": gen_hand_line}
 for _g in _W_PRESETS:
     from .weathering import gen_weathering as _gw  # noqa: E402
     _FN[_g] = _gw

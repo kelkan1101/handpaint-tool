@@ -1,8 +1,9 @@
 # Stylized smart materials shipped with HandPaint
 
 Each one has a single slot `main` (it goes on the first material of the set, or use `map`). Built by
-`tools/make_stylized_presets.py` on the example `sample_block` following `stylized_material_workflow.md`;
-run that script again after changing a preset. Generated layers are made again from the target model's
+`tools/make_stylized_presets.py` (the `stylized_*` ones) on the example `sample_block` following
+`stylized_material_workflow.md`; run that script again after changing one of them. The `terrain_*` ones come from
+approved terrain blocks; edit their `smart.json`. Generated layers are made again from the target model's
 bakes, so they fit any baked model. `scale: auto` resizes patches and lines by model size.
 
 | name | label | what it is | layers |
@@ -11,6 +12,8 @@ bakes, so they fit any baked model. `scale: auto` resizes patches and lines by m
 | `stylized_stone_blocks` | Đá khối stylized | warm limestone, each rock face its own shade, AO masses, cream rim on convex mesh edges, hand line, a little moss on tops | 13 |
 | `stylized_mossy_rock` | Đá rêu stylized | warm grey rock, moss on tops and in hollows, dirt at the foot, face shading, light rim, hand line | 12 |
 | `stylized_wood_planks` | Gỗ stylized | warm oak, grain from long vertical painted strokes, 3-step form light, dark gaps, light edges, chips, dirt | 11 |
+| `terrain_cliff_mossy` | Vách địa hình có rêu | warm brown cliff, dark foot and light top, thin cracks, highlights lit from the stone under them, colour-only moss on faces turned up | 16 |
+| `terrain_rock_bare` | Đá địa hình trơn | grey brown rock without moss, large flat brush patches, same cracks and highlights | 16 |
 | `terrain_rock_grass_m05` | Khối đá + cỏ địa hình (M05) | F's approved 9-layer terrain method, 2 slots (rock, grass) | 12 |
 
 Typical use:
