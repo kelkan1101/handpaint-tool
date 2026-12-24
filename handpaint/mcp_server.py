@@ -223,10 +223,12 @@ TOOLS = [
      _obj({"name": {"type": "string"}, "set": S_SET, "preview": S_PREVIEW}, ["name"])),
     ("basecolor_import", "Add a picture made for the mesh's UVs (PNG, JPG, TGA...) as a base colour layer, above the "
                          "palette layers and below the lighting, wear and ink layers, so those still work on top of it. "
+                         "Pictures added one after another stack in that order, the newest on top. "
                          "Resized to the bake size. Undo takes it back.",
      _obj({"image": {"type": "string", "description": "path to the picture on this computer"}, "set": S_SET,
            "material": {"type": "string", "description": "only on these materials, comma separated"},
            "opacity": {"type": "number"}, "flip_v": {"type": "boolean", "description": "flip top to bottom"},
+           "index": {"type": "integer", "description": "position in the stack, 0 = bottom"},
            "preview": S_PREVIEW}, ["image"])),
     ("pbr_import", "Turn a PBR texture set (albedo, AO, height, normal, roughness, metallic) into hand-painted "
                    "layers: the albedo becomes a base colour image layer, and the other maps become 'tone' layers "
@@ -559,7 +561,7 @@ class Server:
             A = ["look", "apply", P, args["name"]]; set_opt()
         elif name == "basecolor_import":
             A = ["basecolor", "import", P, args["image"]]; set_opt()
-            opt("--material", "material"); opt("--opacity", "opacity")
+            opt("--material", "material"); opt("--opacity", "opacity"); opt("--index", "index")
             if args.get("flip_v"):
                 A.append("--flip-v")
         elif name == "pbr_import":

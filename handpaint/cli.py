@@ -219,10 +219,11 @@ def cmd_bake(a):
     if bad:
         raise HPError("unknown_map", f"unknown map(s): {', '.join(bad)}", known=list(BAKE_MAPS))
     size = a.size or p.data["texture_size"]
+    _check_bake_size(p, set_name, size, maps)
     done = _bl().bake_maps(p.mesh_path, p.bake_dir(set_name), size, s, maps,
                            high_path=p.highpoly_path, log=log)
     used = {k: s.get(k) for k in ("bevel_radius", "ao_distance", "curv_distance", "samples")}
-    p.data.setdefault("bakes", {})[set_name] = {"size": size, "maps": done, "settings_used": used}
+    _record_bakes(p, set_name, size, {m: {**r, "size": size, "settings_used": used} for m, r in done.items()}, used)
     p.save()
     log("bake radii (metres): " + ", ".join(f"{k}={v}" for k, v in used.items()))
     regenerated = []
@@ -237,6 +238,35 @@ def cmd_bake(a):
             **({"regenerated_layers": [r["layer"] for r in regenerated]} if regenerated else {}),
             "note": "ao_distance is used by the ao and thickness maps; curv_distance by curvature, which the "
                     "cavity and edge_highlight layers both read; bevel_radius rounds normals for ao, curvature, normal_os"}
+
+
+def _check_bake_size(p, set_name, size, maps):
+    """All maps of a set are read together, so they share one size: stop before a partial bake breaks that."""
+    from PIL import Image
+
+    other = {}
+    for m in BAKE_MAPS:
+        f = p.bake_path(set_name, m)
+        if m not in maps and f.exists():
+            with Image.open(f) as im:
+                if im.size[0] != size:
+                    other[m] = im.size[0]
+    if other:
+        raise HPError("mixed_bake_size", f"this bakes at {size} px but set '{set_name}' already has "
+                      + ", ".join(f"{m} at {n}" for m, n in other.items())
+                      + f"; bake all maps at {size}, or leave out --size", have=other, asked=size)
+
+
+def _record_bakes(p, set_name, size, maps, used=None):
+    """Merge the records of `maps` into project.json; the other maps keep theirs. Files are kept relative."""
+    rec = p.data.setdefault("bakes", {}).setdefault(set_name, {})
+    rec["size"] = size
+    recs = rec.setdefault("maps", {})
+    recs.update(maps)
+    for m, r in recs.items():
+        r["file"] = p.bake_path(set_name, m).relative_to(p.root).as_posix()
+    if used is not None:
+        rec["settings_used"] = used
 
 
 def cmd_bake_import(a):
@@ -261,8 +291,8 @@ def cmd_bake_import(a):
     else:
         dst.parent.mkdir(parents=True, exist_ok=True)
         Image.open(src).convert("RGB").save(dst)
-    rec = p.data.setdefault("bakes", {}).setdefault(set_name, {"size": size, "maps": {}})
-    rec["maps"][a.map] = {"file": str(dst), "imported_from": str(src)}
+    _record_bakes(p, set_name, p.data.get("bakes", {}).get(set_name, {}).get("size", size),
+                  {a.map: {"imported_from": src.name, "size": w}})
     p.save()
     return {"ok": True, "set": set_name, "map": a.map, "file": str(dst)}
 
@@ -704,6 +734,10 @@ def _next_image_name(d, stem):
     return f"{stem}_{n:02d}.png"
 
 
+def _is_imported_basecolor(layer):
+    return layer["type"] == "image" and str(layer["params"].get("file", "")).startswith("images/basecolor_")
+
+
 def cmd_basecolor_import(a):
     """Put a picture (PNG, JPG, TGA...) made for this mesh's UVs into the stack as the base colour."""
     from PIL import Image
@@ -745,6 +779,8 @@ def cmd_basecolor_import(a):
         # above the palette and region colours, below every lighting, wear and ink layer
         idx = [i for i, l in enumerate(layers) if l["type"] in ("fill", "base_palette", "region_fill")]
         index = (max(idx) + 1) if idx else 0
+        while index < len(layers) and _is_imported_basecolor(layers[index]):
+            index += 1                      # pictures imported one after another stack in that order
     spec = {"ltype": "image", "name": a.name or f"base color ({src.name})",
             "params": {"file": f"images/{name}", "kind": "rgba" if has_alpha else "color"},
             "opacity": a.opacity, "mask": mask}

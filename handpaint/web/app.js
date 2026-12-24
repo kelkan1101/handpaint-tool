@@ -1552,9 +1552,21 @@ $('#tabs').addEventListener('click', (e) => { const b = e.target.closest('button
 $('#setSel').onchange = async (e) => { S.set = e.target.value; S.channel = 'final'; S.sel = []; await refreshData(); await loadTextures(); };
 function setChannel(c) { S.channel = c; renderTop(); loadTextures(); }
 $('#chanSel').onchange = (e) => setChannel(e.target.value);
+const lightKey = () => 'hp.light:' + (window.__hpProject || S.status?.name || '');
+function setLight(v) {
+  S.light = v;
+  document.querySelectorAll('#lightSeg button').forEach((x) => x.classList.toggle('on', x.dataset.light === v));
+}
+// what this person last chose for this project; without a choice, a cel project opens lit as in the game
+function restoreLight() {
+  let v = null;
+  try { v = localStorage.getItem(lightKey()); } catch { /* storage off */ }
+  setLight(v === 'game' || v === 'flat' ? v : ((S.shader || {}).light_mode === 'cel' ? 'game' : 'flat'));
+}
 document.querySelectorAll('#lightSeg button').forEach((b) => {
   b.onclick = async () => {
-    S.light = b.dataset.light; document.querySelectorAll('#lightSeg button').forEach((x) => x.classList.toggle('on', x === b));
+    setLight(b.dataset.light);
+    try { localStorage.setItem(lightKey(), S.light); } catch { /* storage off */ }
     if (celMode() !== !!S.texFlat) await loadTextures(); else applyMaterials();
     if (S.sel.length) highlightSelection();
     if (S.tab === 'shader') renderPanelSoon();
@@ -1622,6 +1634,7 @@ async function main() {
     }
     const r = await API.rev(); S.rev = r.rev;
     await refreshData();
+    restoreLight();
     for (const s of S.status.sets) for (const m of s.materials) setOfMaterial[m] = s.name;
     boot('Đang tải mesh…');
     await loadMesh();
