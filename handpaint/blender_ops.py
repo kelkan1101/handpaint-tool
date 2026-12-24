@@ -370,8 +370,63 @@ def _store_hp_id(obj):
     attr.data.foreach_set("value", [float(p.material_index) for p in me.polygons])
 
 
+# Share of open directions around the true surface normal, every direction counting the same (`contact` adds a
+# second, short-range pass that deepens the crevice itself). The AO node weighs directions towards the normal it is
+# given, so a normal that leans out of a crevice (bevel node, rounded high poly) sees more sky and the crevice
+# comes out lighter than the walls beside it.
+_OPEN_OSL = """
+float open_share(point p, vector n, float dist, int rays, float seed) {
+    vector t = normalize(cross(fabs(n[0]) < 0.9 ? vector(1, 0, 0) : vector(0, 1, 0), n));
+    vector b = cross(n, t);
+    int hit = 0;
+    for (int i = 0; i < rays; i++) {
+        point c = point(u * 7919 + i * 13.37 + seed, v * 7907 + i * 3.1, i);
+        float z = (i + noise("cell", c)) / rays;
+        float r = sqrt(max(0, 1 - z * z)), a = M_2PI * noise("cell", c + point(17.3, 5.9, 0.5));
+        if (trace(p + n * dist * 1e-4, r * cos(a) * t + r * sin(a) * b + z * n, "maxdist", dist)) hit += 1;
+    }
+    return 1 - (float)hit / rays;
+}
+shader hp_open(string kind = "ao", float dist = 0.3, float near = 0.03, float contact = 0, float gain = 1.6,
+               int rays = 24, output color Out = 0) {
+    vector n = normalize(N);
+    if (kind == "ao") {
+        float o = open_share(P, n, dist, rays, 0);
+        if (contact > 0) o *= mix(1, min(1, open_share(P, n, near, rays, 101)), contact);
+        Out = color(o);
+    } else {                                        /* curvature: convex - concave around 0.5 */
+        float convex = 1 - open_share(P, -n, near, rays, 0), concave = 1 - open_share(P, n, near, rays, 101);
+        Out = color(clamp(0.5 + 0.5 * gain * (convex - concave), 0, 1));
+    }
+}
+"""
+
+
+def _open_material(kind, s):
+    m = bpy.data.materials.new(f"HP_Open_{kind}")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    nt.links.new(em.outputs[0], out.inputs[0])
+    t = bpy.data.texts.new("hp_open.osl")
+    t.write(_OPEN_OSL)
+    n = nt.nodes.new("ShaderNodeScript")
+    n.script = t
+    if "Out" not in n.outputs:
+        raise HPError("osl_failed", "Blender could not compile the AO shader")
+    for k, v in (("kind", kind), ("dist", s["ao_distance"]), ("near", s["curv_distance"]),
+                 ("contact", s.get("ao_contact", 0.0)), ("gain", s.get("curv_gain", 1.6))):
+        n.inputs[k].default_value = v
+    nt.links.new(n.outputs["Out"], em.inputs["Color"])
+    return m
+
+
 def _bake_material(kind: str, s: dict, bbox_min, bbox_size):
     """Emission material whose colour is the map `kind`."""
+    if kind == "ao" and s.get("ao_mode") == "even" or kind == "curvature" and s.get("curv_mode") == "even":
+        return _open_material(kind, s)
     m = bpy.data.materials.new(f"HP_Bake_{kind}")
     m.use_nodes = True
     nt = m.node_tree
@@ -464,6 +519,161 @@ def _assign_only(obj, mat):
     obj.data.materials.append(mat)
 
 
+def _img_array(img):
+    w, h = img.size
+    px = np.empty(w * h * 4, np.float32)
+    img.pixels.foreach_get(px)
+    return px.reshape(h, w, 4)[..., :3].copy()       # bottom row first, as Blender keeps it
+
+
+def _probe_material(low_side):
+    """Emission = object position + 100, + 1000 where the ray met the back of a face. 0 = the ray met nothing."""
+    m = bpy.data.materials.new("HP_Probe")
+    m.use_nodes = True
+    nt = m.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    em = nt.nodes.new("ShaderNodeEmission")
+    tc = nt.nodes.new("ShaderNodeTexCoord")
+    add = nt.nodes.new("ShaderNodeVectorMath")
+    add.operation = "ADD"
+    nt.links.new(tc.outputs["Object"], add.inputs[0])
+    ge = nt.nodes.new("ShaderNodeNewGeometry")
+    mul = nt.nodes.new("ShaderNodeMath")
+    mul.operation = "MULTIPLY_ADD"
+    nt.links.new(ge.outputs["Backfacing"], mul.inputs[0])
+    mul.inputs[1].default_value = 0.0 if low_side else 1000.0
+    mul.inputs[2].default_value = 100.0
+    nt.links.new(mul.outputs[0], add.inputs[1])
+    nt.links.new(add.outputs[0], em.inputs["Color"])
+    nt.links.new(em.outputs[0], out.inputs[0])
+    return m
+
+
+def _bake_into(low, high, mat_low, size, bake_type="EMIT", cage=None, reach=0.0, **kw):
+    img = bpy.data.images.new("HP_tmp", size, size, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    tex = mat_low.node_tree.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    mat_low.node_tree.nodes.active = tex
+    for o in bpy.context.view_layer.objects:
+        o.select_set(False)
+    low.select_set(True)
+    bpy.context.view_layer.objects.active = low
+    if high is not None:
+        high.select_set(True)
+        kw.update(use_selected_to_active=True, cage_extrusion=cage, max_ray_distance=reach)
+    bpy.ops.object.bake(type=bake_type, margin=0, **kw)
+    a = _img_array(img)
+    bpy.data.images.remove(img)
+    mat_low.node_tree.nodes.remove(tex)
+    return a
+
+
+class _Projection:
+    """Which ray start distance to use for each texel, so every texel reads the high surface next to it.
+
+    One distance for the whole model cannot work: too short and the ray starts under the high poly's rounded
+    crevice, too long and it starts inside the neighbouring stone. Both read another part of the model. So a few
+    distances are probed with a cheap position bake, and each texel keeps the one that lands nearest."""
+
+    def __init__(self, low, high, size, diag, base):
+        self.size = size
+        _setup_cycles(1)
+        pm = _probe_material(True)
+        _assign_only(low, pm)
+        ref = _bake_into(low, None, pm, size)
+        self.inside = ref[..., 0] > 50
+        _assign_only(high, _probe_material(False))
+        self.cages = sorted({round(base, 5), *(round(diag * f, 5) for f in (0.0015, 0.005, 0.015, 0.045))})
+        err = []
+        for c in self.cages:
+            h = _bake_into(low, high, pm, size, cage=c, reach=2 * c)
+            e = np.linalg.norm(h - ref, axis=-1)
+            e[(h[..., 0] < 50) | (h[..., 0] > 500)] = np.inf
+            err.append(e)
+        err = np.stack(err)
+        self.pick = err.argmin(0)
+        self.miss = self.inside & ~np.isfinite(err.min(0))
+        base_i = self.cages.index(round(base, 5))
+        # the usual distance stays wherever it already reads the right surface: fewer extra bakes
+        self.pick = np.where(err[base_i] <= err.min(0) + 0.003 * diag, base_i, self.pick)
+        self.stats = {"distances": self.cages,
+                      "misread_before": round(float((err[base_i][self.inside] > 0.04 * diag).mean()), 4),
+                      "unresolved": round(float(self.miss[self.inside].mean()), 4)}
+        # triangle of each texel, so a distance only bakes the faces that use it
+        from PIL import Image, ImageDraw
+        me = low.data
+        me.calc_loop_triangles()
+        im = Image.new("I", (size, size), 0)
+        dr = ImageDraw.Draw(im)
+        uv = me.uv_layers.active.data
+        for t in me.loop_triangles:
+            dr.polygon([(uv[i].uv[0] * size, uv[i].uv[1] * size) for i in t.loops], fill=t.polygon_index + 1)
+        poly = np.asarray(im, np.int32) - 1
+        from scipy import ndimage
+        self.parts = []
+        for i, c in enumerate(self.cages):
+            use = self.inside & ~self.miss & (self.pick == i)
+            near = ndimage.binary_dilation(use, iterations=2)       # texels on an edge may belong to the next face
+            faces = np.unique(poly[near & (poly >= 0)])
+            if not len(faces):
+                continue
+            part = self._part(low, faces)
+            _assign_only(part, pm)
+            part.hide_render = False
+            h = _bake_into(part, high, pm, size, cage=c, reach=2 * c)
+            part.hide_render = True
+            use &= (h[..., 0] > 50) & (h[..., 0] < 500) & (np.linalg.norm(h - ref, axis=-1) < 0.04 * diag)
+            self.parts.append((c, use, part))
+        done = np.zeros_like(self.inside)
+        for _, use, _p in self.parts:
+            done |= use
+        self.miss = self.inside & ~done
+        self.stats["unresolved"] = round(float(self.miss[self.inside].mean()), 4)
+        self.fill = self._nearest(ref)
+
+    @staticmethod
+    def _part(low, faces):
+        import bmesh
+        o = low.copy()
+        o.data = low.data.copy()
+        bpy.context.collection.objects.link(o)
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        keep = set(int(f) for f in faces)
+        bmesh.ops.delete(bm, geom=[f for f in bm.faces if f.index not in keep], context="FACES_ONLY")
+        bm.to_mesh(o.data)
+        bm.free()
+        o.hide_render = True
+        return o
+
+    def _nearest(self, ref):
+        from scipy.spatial import cKDTree
+        good = self.inside & ~self.miss
+        if not self.miss.any() or not good.any():
+            return None
+        _, j = cKDTree(ref[good]).query(ref[self.miss])
+        ys, xs = np.nonzero(good)
+        return ys[j], xs[j]
+
+    def bake(self, high, bake_type="EMIT", **kw):
+        out = np.zeros((self.size, self.size, 3), np.float32)
+        for c, use, part in self.parts:
+            m = bpy.data.materials.new("HP_Part")
+            m.use_nodes = True
+            _assign_only(part, m)
+            part.hide_render = False
+            a = _bake_into(part, high, m, self.size, bake_type, cage=c, reach=2 * c, **kw)
+            part.hide_render = True
+            out[use] = a[use]
+        if self.fill is not None:
+            out[self.miss] = out[self.fill]
+        from scipy import ndimage
+        iy, ix = ndimage.distance_transform_edt(~self.inside, return_distances=False, return_indices=True)
+        return out[iy, ix]
+
+
 def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: list[str],
               high_path: Path | None = None, log=print) -> dict:
     """Bake `maps` for the lowpoly into out_dir/<map>.png. Returns timings."""
@@ -478,11 +688,19 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
     sc.render.bake.margin_type = "EXTEND"
     out_dir.mkdir(parents=True, exist_ok=True)
     done = {}
+    proj = None
+    even = settings.get("ao_mode") == "even" or settings.get("curv_mode") == "even"
+    if high is not None and settings.get("projection") == "nearest":
+        proj = _Projection(low, high, size, info["largest_part_diagonal"] if "largest_part_diagonal" in info
+                           else float(np.linalg.norm(bbox_size)), settings.get("cage_extrusion", 0.02))
+        low.hide_render = True
+        log(f"projection: {proj.stats}")
     for kind in maps:
         t0 = time.time()
         bits = 16 if kind in ("curvature", "normal_os", "position", "normal_ts") else 8
         noisy = kind in ("ao", "curvature", "thickness", "normal_os")
         _setup_cycles(settings["samples"] if noisy else 4)
+        sc.cycles.shading_system = even and kind in ("ao", "curvature")
         img = bpy.data.images.new(f"HP_{kind}", size, size, alpha=False, float_buffer=True)
         img.colorspace_settings.name = "Non-Color"
         use_high = high is not None and kind not in ("id",)
@@ -501,6 +719,18 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
             mat.use_nodes = True
             _assign_only(low, mat)
             _assign_only(high, bpy.data.materials.new("HP_High_nts"))
+        if proj is not None and use_high:
+            px = proj.bake(high, "NORMAL" if kind == "normal_ts" else "EMIT",
+                           **({"normal_space": "TANGENT"} if kind == "normal_ts" else {}))
+            img.pixels.foreach_set(np.concatenate([px, np.ones((size, size, 1), np.float32)], -1).ravel())
+            path = out_dir / f"{kind}.png"
+            _save_png(img, path, bits, smooth=settings.get("smooth_px", 1.2) if noisy else 0.0,
+                      mask=_uv_mask(low, size) if noisy else None)
+            done[kind] = {"file": str(path), "bits": bits, "seconds": round(time.time() - t0, 1),
+                          "from_highpoly": True, "projection": proj.stats}
+            log(f"baked {kind} in {done[kind]['seconds']} s")
+            continue
+        low.hide_render = False
         tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
         tex.image = img
         mat.node_tree.nodes.active = tex
