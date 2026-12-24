@@ -1136,8 +1136,9 @@ def cmd_look(a):
         return {"ok": True, "look": looks.load(a.name)}
     if a.look_cmd == "apply":
         p = Project.open(a.project)
-        res = looks.apply(p, a.name, [p.resolve_set(a.set)] if a.set else None)
-        return {"ok": True, **res, "next": "run hp evaluate to see it; hp undo takes the look back"}
+        res = looks.apply(p, a.name, [p.resolve_set(a.set)] if a.set else None, a.only)
+        nxt = "hp preview --light game shows it" if res["only"] == "display" else "run hp evaluate to see it"
+        return {"ok": True, **res, "next": nxt + "; hp undo takes the look back"}
     raise HPError("bad_command", a.look_cmd)
 
 
@@ -1741,7 +1742,9 @@ def _cel_preview_inputs(p, st, sh):
     img = np.round((np.clip(mid, 0, n - 1) + 0.5) / n * 255).astype(np.uint8)
     mid_png = out_dir / "cel_mid.png"
     Image.fromarray(img, "L").convert("RGB").save(mid_png)
-    raw = shader_mod.cel_raw(st.data, mats, style.get(p)["knobs"])
+    from .looks import display_stack
+    data, knobs = display_stack(p, st.data, style.get(p)["knobs"])
+    raw = shader_mod.cel_raw(data, mats, knobs)
     return out_dir / "albedo_flat.png", {"mid_png": mid_png, "mats": [shader_mod.cel_resolve(raw[m], sh) for m in mats]}
 
 
@@ -2236,6 +2239,9 @@ def build_parser():
     x = ss.add_parser("list")
     x = ss.add_parser("show"); x.add_argument("name")
     x = ss.add_parser("apply"); x.add_argument("project"); x.add_argument("name"); x.add_argument("--set")
+    x.add_argument("--only", choices=["auto", "display", "all"], default="auto",
+                   help="display: game light and outline only, the painted texture stays as it is; all: also knobs, layers "
+                        "and palettes; auto (default): display when the project shows an imported picture, else all")
     s.set_defaults(fn=cmd_look)
 
     s = sub.add_parser("export", help="export for a game: web (glb + albedo + three.js material) or unity (FBX + URP shader + import script)")

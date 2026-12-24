@@ -603,8 +603,11 @@ function panelStyle(P) {
 }
 
 async function panelLooks(P) {
+  const imported = S.layers.some((l) => l.type === 'image' && l.enabled && l.params?.file && !l.params.recipe);
   const box = h(`<div style="margin-top:14px"><h4 style="margin:0 0 4px">Look có sẵn</h4>
-    <p class="muted small">Một lần bấm đổi cả núm phong cách, lớp, palette và shader game. Hoàn tác được như mọi sửa khác.</p><div class="looks"></div></div>`);
+    <p class="muted small">Một lần bấm đổi cả núm phong cách, lớp, palette và shader game. Hoàn tác được như mọi sửa khác.</p>
+    <label class="small"><input type="checkbox" class="disp" ${imported ? 'checked' : ''}> Chỉ đổi ánh sáng và viền trong game, giữ nguyên texture đã vẽ</label>
+    <div class="looks"></div></div>`);
   P.append(box);
   const list = box.querySelector('.looks');
   let r;
@@ -617,7 +620,12 @@ async function panelLooks(P) {
     const el = h(`<div class="row needs-draft" style="margin-top:6px;align-items:flex-start">
       <div style="flex:1"><b>${esc(lk.label || lk.name)}</b>${lk.name === cur ? ' <span class="small muted">(đang dùng)</span>' : ''}
       <div class="small muted">${esc(lk.note || '')}</div></div><button>Áp look</button></div>`);
-    el.querySelector('button').onclick = () => edit(['look', 'apply'], [lk.name]);
+    el.querySelector('button').onclick = () => {
+      const disp = box.querySelector('.disp').checked;
+      edit(['look', 'apply'], [lk.name, '--only', disp ? 'display' : 'all']).then((r) => {
+        if (r.ok && disp && S.light !== 'game') toast('Đã đổi ánh sáng và viền. Bấm “Ánh sáng game” để xem.');
+      });
+    };
     list.append(el);
   }
 }

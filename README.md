@@ -273,6 +273,7 @@ A look sets style knobs, layer settings, palette and the game shader in one step
 hp look list
 hp look show anime_tuoi
 hp look apply examples/stone_wall_block.hpp anime_tuoi
+hp look apply P anime_tuoi --only display      # game light and outline only; the painted texture stays as it is
 hp evaluate examples/stone_wall_block.hpp
 ```
 

@@ -229,7 +229,10 @@ TOOLS = [
     ("brush_list", "Brush presets (name, tip, hardness, spacing, flow, jitters) and alpha tip pictures.", _obj({})),
     ("look_list", "Ready-made art directions (looks), e.g. bright anime cel shading. Each sets style knobs, layers, palette and the game shader at once.", _obj({})),
     ("look_apply", "Apply a look to the project (undo takes it back). Re-applying never stacks: the palette starts from the one before the first look.",
-     _obj({"name": {"type": "string"}, "set": S_SET, "preview": S_PREVIEW}, ["name"])),
+     _obj({"name": {"type": "string"}, "set": S_SET, "preview": S_PREVIEW,
+           "only": {"type": "string", "enum": ["auto", "display", "all"],
+                    "description": "display: change the game light and outline, never the painted texture; all: also knobs, layers "
+                                   "and palettes; auto (default): display when the project shows an imported picture"}}, ["name"])),
     ("basecolor_import", "Add a picture made for the mesh's UVs (PNG, JPG, TGA...) as a base colour layer, above the "
                          "palette layers and below the lighting, wear and ink layers, so those still work on top of it. "
                          "Resized to the bake size. Undo takes it back.",
@@ -608,7 +611,7 @@ class Server:
         elif name == "look_list":
             A = ["look", "list"]
         elif name == "look_apply":
-            A = ["look", "apply", P, args["name"]]; set_opt()
+            A = ["look", "apply", P, args["name"]]; set_opt(); opt("--only", "only")
         elif name == "basecolor_import":
             A = ["basecolor", "import", P, args["image"]]; set_opt()
             opt("--material", "material"); opt("--opacity", "opacity")

@@ -17,6 +17,12 @@ Added
   no longer limited to the built-in names.
 - Tests: `tests/test_blend_crack.py` (9 tests), one more each in `test_server.py` and `test_mcp.py`.
 
+Changed: looks can leave the painted texture alone
+- `hp look apply NAME --only display` changes the game light, outline and light steps only; the texture, layers, palettes and
+  style knobs stay as they are, pixel for pixel. `--only all` is the old behaviour. Without `--only`, a project that shows an
+  imported picture gets `display` (and says so), any other project gets `all` as before. Editor: a checkbox above the looks.
+  MCP: `look_apply` takes `only`. Tests: `tests/test_look_display.py`.
+
 Good to know
 - The parts that depend only on the mesh are kept in `cache/<set>/` (up to about 40 MB per border at 1024); the first
   evaluate after adding a border takes a few seconds longer.
