@@ -526,8 +526,9 @@ def _img_array(img):
     return px.reshape(h, w, 4)[..., :3].copy()       # bottom row first, as Blender keeps it
 
 
-def _probe_material(low_side):
-    """Emission = object position + 100, + 1000 where the ray met the back of a face. 0 = the ray met nothing."""
+def _probe_material(low_side, near=0.0):
+    """Emission = object position + 100, + 1000 where the ray met the back of a face. 0 = the ray met nothing.
+    With `near`: y alone + 1000 where less than 0.3 of the surroundings within that distance is open."""
     m = bpy.data.materials.new("HP_Probe")
     m.use_nodes = True
     nt = m.node_tree
@@ -544,7 +545,25 @@ def _probe_material(low_side):
     nt.links.new(ge.outputs["Backfacing"], mul.inputs[0])
     mul.inputs[1].default_value = 0.0 if low_side else 1000.0
     mul.inputs[2].default_value = 100.0
-    nt.links.new(mul.outputs[0], add.inputs[1])
+    if near:
+        ao = nt.nodes.new("ShaderNodeAmbientOcclusion")
+        ao.samples = 32
+        ao.inputs["Distance"].default_value = near
+        shut = nt.nodes.new("ShaderNodeMath")
+        shut.operation = "LESS_THAN"
+        shut.inputs[1].default_value = 0.3
+        nt.links.new(ao.outputs["AO"], shut.inputs[0])
+        y = nt.nodes.new("ShaderNodeMath")
+        y.operation = "MULTIPLY_ADD"
+        y.inputs[1].default_value = 1000.0
+        nt.links.new(shut.outputs[0], y.inputs[0])
+        nt.links.new(mul.outputs[0], y.inputs[2])
+        xyz = nt.nodes.new("ShaderNodeCombineXYZ")
+        for i, n in enumerate((mul, y, mul)):
+            nt.links.new(n.outputs[0], xyz.inputs[i])
+        nt.links.new(xyz.outputs[0], add.inputs[1])
+    else:
+        nt.links.new(mul.outputs[0], add.inputs[1])
     nt.links.new(add.outputs[0], em.inputs["Color"])
     nt.links.new(em.outputs[0], out.inputs[0])
     return m
@@ -583,28 +602,40 @@ class _Projection:
     distances are probed with a cheap position bake, and each texel keeps the one that lands nearest."""
 
     def __init__(self, low, high, size, diag, base):
+        from scipy import ndimage
         self.size = size
         _setup_cycles(1)
         pm = _probe_material(True)
         _assign_only(low, pm)
         ref = _bake_into(low, None, pm, size)
         self.inside = ref[..., 0] > 50
-        _assign_only(high, _probe_material(False))
+        # pieces laid over each other (roof tiles, planks): a short distance starts under the top piece and lands on
+        # the covered one below it, which is nearer to the low poly but always black. Any open surface goes first.
+        _assign_only(high, _probe_material(False, near=0.02 * diag))
         self.cages = sorted({round(base, 5), *(round(diag * f, 5) for f in (0.0015, 0.005, 0.015, 0.045))})
-        err = []
+        err, shut = [], []
         for c in self.cages:
             h = _bake_into(low, high, pm, size, cage=c, reach=2 * c)
+            k = (h[..., 0] < 500) & (h[..., 1] > 500)
+            h[..., 1] -= 1000 * k
+            lost = (h[..., 0] < 50) | (h[..., 0] > 500)
+            shut.append(ndimage.binary_closing(k | lost, iterations=3))    # no lone texel left inside a covered area
             e = np.linalg.norm(h - ref, axis=-1)
-            e[(h[..., 0] < 50) | (h[..., 0] > 500)] = np.inf
+            e[lost] = np.inf
             err.append(e)
         err = np.stack(err)
+        base_i = self.cages.index(round(base, 5))
+        err_base = err[base_i].copy()
+        _assign_only(high, _probe_material(False))
+        open_err = np.where(np.stack(shut), np.inf, err)
+        far = open_err.min(0) > 0.04 * diag                 # no open surface close by: the covered one is right
+        err = np.where(far, err, open_err)
         self.pick = err.argmin(0)
         self.miss = self.inside & ~np.isfinite(err.min(0))
-        base_i = self.cages.index(round(base, 5))
         # the usual distance stays wherever it already reads the right surface: fewer extra bakes
         self.pick = np.where(err[base_i] <= err.min(0) + 0.003 * diag, base_i, self.pick)
         self.stats = {"distances": self.cages,
-                      "misread_before": round(float((err[base_i][self.inside] > 0.04 * diag).mean()), 4),
+                      "misread_before": round(float((err_base[self.inside] > 0.04 * diag).mean()), 4),
                       "unresolved": round(float(self.miss[self.inside].mean()), 4)}
         # triangle of each texel, so a distance only bakes the faces that use it
         from PIL import Image, ImageDraw
@@ -616,7 +647,6 @@ class _Projection:
         for t in me.loop_triangles:
             dr.polygon([(uv[i].uv[0] * size, uv[i].uv[1] * size) for i in t.loops], fill=t.polygon_index + 1)
         poly = np.asarray(im, np.int32) - 1
-        from scipy import ndimage
         self.parts = []
         for i, c in enumerate(self.cages):
             use = self.inside & ~self.miss & (self.pick == i)

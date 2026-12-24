@@ -2,6 +2,30 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.9 (not released) - fixes from the 0.1.7 review
+
+Built on 0.1.7. 0.1.8 is the material border and crack update on its own branch.
+
+Fixed
+- `hp basecolor import`: several pictures imported one after another now stack in import order, the last on top. They used
+  to go in reverse, so an overlay ended up under the picture it belongs on. `--index` still places one by hand; the MCP
+  tool has `index` now too.
+- Editor: the game light stays on after closing or reloading a project, remembered per project in the browser. A project
+  with a `cel` look opens in game light the first time.
+- `hp bake --maps ...` and `hp bake-import` keep the records of the maps they did not touch, with paths relative to the
+  project. They used to drop them, and `export` or a smart material then missed those maps.
+- Baking or importing some maps at another size than the ones kept is refused (`mixed_bake_size`) and changes nothing. It
+  used to be accepted and broke the next smart material. Bake all maps to change the size.
+
+Trial, off by default
+- AO that stays dark in crevices, for a project with a high poly. In `project.json`, `bake`: `"ao_mode": "even"` (equal share
+  of open directions around the true normal) and `"projection": "nearest"` (each texel reads the high surface next to it
+  instead of one fixed 2 cm ray distance; all maps gain from it). Optional `"ao_contact"` 0 to 1 darkens contact lines.
+  A bake takes about twice as long.
+- Pieces laid over each other, like roof tiles, read the piece on top; the first trial left black specks there.
+
+Tests: `tests/test_bug_fixes.py` (7 tests), `tests/light_restore.mjs` (needs node, skipped without it).
+
 ## 0.1.7 (24/12/2026) - two terrain smart materials
 
 Added
