@@ -104,3 +104,65 @@ class ScreenMap:
             return None
         t = int(best[1])
         return divmod(t, self.size), best[2]
+
+
+def ray_points(project, materials, cam: dict, pixels, step_px=3.0):
+    """Screen line -> pieces of line on the mesh, by exact rays (no leaks through narrow gaps, unlike the texel
+    map). The line is followed every `step_px` and cut where it jumps to a surface further away.
+    Returns (pieces [(n,3) metres], samples that missed the mesh)."""
+    from .meshio import read_glb
+    me = read_glb(project.mesh_path, materials)
+    V, T = np.asarray(me["V"], float), me["tris"]
+    A, E1, E2 = V[T[:, 0]], V[T[:, 1]] - V[T[:, 0]], V[T[:, 2]] - V[T[:, 0]]
+    diag = float(np.linalg.norm(V.max(0) - V.min(0)))
+    px = [np.asarray(pixels[0], float)]
+    for a, b in zip(np.asarray(pixels, float), np.asarray(pixels, float)[1:]):
+        n = max(1, int(np.ceil(np.linalg.norm(b - a) / step_px)))
+        px += [a + (b - a) * k / n for k in range(1, n + 1)]
+    inv, res = np.linalg.inv(np.array(cam["matrix"], float)), cam["res"]
+    pieces, cur, missed = [], [], 0
+    for x, y in px:
+        nx, ny = 2 * x / res - 1, 1 - 2 * y / res
+        ends = np.array([[nx, ny, -1, 1], [nx, ny, 1, 1]]) @ inv.T
+        o, f = ends[:, :3] / ends[:, 3:]
+        d = f - o
+        h = np.cross(d, E2)
+        det = (E1 * h).sum(1)
+        ok = np.abs(det) > 1e-14
+        k = 1 / np.where(ok, det, 1)
+        s = o - A
+        u = (s * h).sum(1) * k
+        q = np.cross(s, E1)
+        v, t = (q @ d) * k, (E2 * q).sum(1) * k
+        t = t[ok & (u >= -1e-9) & (v >= -1e-9) & (u + v <= 1 + 1e-9) & (t > 0)]
+        if not len(t):
+            missed += 1
+            continue
+        p = o + d * t.min()
+        if cur and np.linalg.norm(p - cur[-1]) > 0.06 * diag:
+            pieces.append(cur)
+            cur = []
+        cur.append(p)
+    pieces.append(cur)
+    return [np.round(np.array(c), 5) for c in pieces if len(c) > 1], missed
+
+
+def thin(points, off):
+    """Drop points that lie within `off` of the line through the ones kept (Douglas-Peucker)."""
+    P = np.asarray(points, float)
+    keep = np.zeros(len(P), bool)
+    keep[[0, -1]] = True
+    todo = [(0, len(P) - 1)]
+    while todo:
+        a, b = todo.pop()
+        if b - a < 2:
+            continue
+        ab = P[b] - P[a]
+        t = np.clip(((P[a + 1:b] - P[a]) @ ab) / max(ab @ ab, 1e-18), 0, 1)
+        d = np.linalg.norm(P[a + 1:b] - P[a] - t[:, None] * ab, axis=1)
+        i = int(d.argmax())
+        if d[i] > off:
+            m = a + 1 + i
+            keep[m] = True
+            todo += [(a, m), (m, b)]
+    return P[keep]

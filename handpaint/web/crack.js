@@ -52,10 +52,13 @@ export function createCrackTool(E) {
       `<option value="${esc(c.name)}">Ảnh: ${esc(c.name)}</option>`).join('');
     if (pick) { $('#crackCam').value = pick; showPicture(pick); }
   }
+  // brush sizes are for a 5.7 m block; the layer scales them to its model (border.py model_scale)
+  const usual = () => brush().width * (layer()?.params.size_scale || diag() / 5.731);
+  const cm = (v) => `${+(+v).toFixed(+v < 1 ? 2 : 1)} cm`;
   function onBrush() {
-    const b = brush();
-    if (!b) return;
-    $('#crackSize').value = b.width * 100; $('#crackSizeV').textContent = `${+(b.width * 100).toFixed(1)} cm`;
+    if (!brush()) return;
+    const w = usual() * 100, s = $('#crackSize');
+    s.min = w * 0.15; s.max = w * 5; s.step = w / 50; s.value = w; T.asBrush = true; $('#crackSizeV').textContent = cm(w);
   }
   function refresh() {
     const cur = $('#crackLayer').value, ls = layers();
@@ -253,11 +256,19 @@ export function createCrackTool(E) {
     const L = T.line, c = canvas2d(); T.line = null;
     try {
       if (L.pts.length < 2) return;
-      const line = { points: L.pts, brush: brush().name, strength: $('#crackStrength').value / 100, seed: 1 + Math.floor(Math.random() * 99999) };
-      const w = parseFloat($('#crackSize').value) / 100;
-      if (Math.abs(w - brush().width) > 1e-6) line.width = w;
+      // a drag across a gap lands on a surface further away: one crack per side, not a line through the air
+      const parts = [[L.pts[0]]];
+      for (let i = 1; i < L.pts.length; i++) {
+        const far = Math.hypot(...L.pts[i].map((x, k) => x - L.pts[i - 1][k])), px = Math.hypot(L.px[i][0] - L.px[i - 1][0], L.px[i][1] - L.px[i - 1][1]);
+        if (far > diag() * 0.06 && far * L.pxPerM > px * 2.5) parts.push([]);
+        parts.at(-1).push(L.pts[i]);
+      }
+      const line = { brush: brush().name, strength: $('#crackStrength').value / 100, seed: 1 + Math.floor(Math.random() * 99999) };
+      if (!T.asBrush) line.width = +(parseFloat($('#crackSize').value) / 100).toFixed(5);
+      const lines = parts.filter((p) => p.length > 1).map((points) => ({ ...line, points }));
+      if (!lines.length) return;
       const l = $('#crackLayer').value;
-      const r = await edit(['crack', 'add'], ['--set', S.set, '--lines', JSON.stringify([line]), ...(l ? ['--layer', l] : ['--new'])], { quiet: true });
+      const r = await edit(['crack', 'add'], ['--set', S.set, '--lines', JSON.stringify(lines), ...(l ? ['--layer', l] : ['--new'])], { quiet: true });
       if (r.ok && r.result?.layer) { refresh(); $('#crackLayer').value = r.result.layer; }
     } finally { c.clearRect(0, 0, c.canvas.width, c.canvas.height); }
   }
@@ -309,7 +320,7 @@ export function createCrackTool(E) {
   }
 
   $('#crackBrush').onchange = onBrush;
-  $('#crackSize').oninput = () => { $('#crackSizeV').textContent = `${+(+$('#crackSize').value).toFixed(1)} cm`; };
+  $('#crackSize').oninput = () => { T.asBrush = false; $('#crackSizeV').textContent = cm($('#crackSize').value); };
   $('#crackMode').onchange = () => { mouse(); drawLines(); };
   $('#crackLayer').onchange = drawLines;
   $('#crackCam').onchange = () => { closeMatch(); const n = $('#crackCam').value; if (n) showPicture(n); else leavePicture(); mouse(); };

@@ -326,6 +326,49 @@ See `examples/bo_co_va_khoet_alpha.png`.
 
 Extra stroke options (from the hand-painted workflow): `"brush": "vuong"` is a flat square tip for blocky strokes; `"pressure": [..]` gives pen pressure 0..1 per point, which scales flow along a tip stroke; `"mirror": "x"|"y"|"z"` also paints the stroke mirrored across the model's middle. In the editor: **Đối xứng** picks the mirror axis, **Lực bút** uses a stylus's pressure, and **Hút màu** (key P) takes the colour under the next click.
 
+## Soft border between two materials
+
+Layer type `material_blend` mixes the colours the layers below have on both sides of a border, by the real distance over
+the model. Nothing is saved as a picture: change the moss colour and the border follows.
+
+```
+hp layer add P --type material_blend --params '{"a": "M_Rock", "b": "M_Moss"}'
+```
+
+- `a` ground, `b` the cover on it (moss, grass, dirt); left out, they are filled in. The set needs two materials.
+- `style`: `brush` (ragged like brush hairs, default), `fade` (even), `steps` (flat steps, for cel art).
+- `width_a`, `width_b` metres it reaches into each side, `ragged`, `spots` (loose dabs near the border), `strength`,
+  `meet` (how much of `b` right at the contact). Sizes are multiplied by `size_scale`, set from the model's size.
+- It goes under ink, cracks and hand strokes unless `--index` says otherwise. Two materials of nearly the same colour
+  change very little. A set whose moss is only a mask on one material has no border to blend; soften that mask instead.
+
+## Cracks
+
+A crack is a line on the model plus a crack brush: how width and darkness run along it, how it kinks, which branches grow
+from it. The dark core and the thin light rim come from the colours below, so one brush fits any stone.
+
+```
+hp crack brushes                                              # nut_chinh, nut_toc, khia_mep, nut_y, nut_giua
+hp crack add P --lines '[{"points": [[x,y,z],...], "brush": "nut_toc"}]' [--level nhat]
+hp crack list P | hp crack remove P c1,c4 | hp crack level P nhat     # nhat: 30% fainter, half width
+```
+
+The first point is where the crack opens. Brushes are in `brushes/cracks.json`; `<project>/brushes/cracks.json` adds or
+changes some for one project. Cracks belong to one mesh, so a smart material leaves them out.
+
+Over a reference picture: match the model to it once, from 6 or more pairs of a pixel and the same corner on the model
+(at different depths, not all on one face), then give points in pixels of that picture.
+
+```
+hp camera solve P --image ref.png --pairs '[[px,py,x,y,z],...]' --name anh_mau      # says how far off it is
+hp crack add P --camera anh_mau --lines '[{"points": [[px,py],...]}]'
+hp preview P --camera anh_mau                                                       # any command that takes a camera
+```
+
+Web editor: tool **Vết nứt** draws by dragging, deletes by clicking, and **Khớp ảnh mẫu…** takes the picture and the pairs,
+then lays the picture over the model to trace. MCP: `crack_add`, `crack_list`, `crack_remove`, `crack_level`,
+`crack_brush_list`, `camera_solve`, `camera_list`.
+
 ## Coloured light baked into a layer
 
 `hp layer add P --type color_light --params '{"color":"#ffd9a0","shadow_color":"#6a5a9a","azimuth":35,"elevation":50,"bands":3,"line":true}'`

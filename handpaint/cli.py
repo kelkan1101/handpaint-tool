@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.7"
+VERSION = "0.1.8"
 
 
 def log(*a):
@@ -1577,21 +1577,32 @@ def cmd_crack_add(a):
     known = cracks.brushes(p.root)
     lines = _read_json_or_file(a.lines, "lines")
     new, notes = [], []
-    res = a.res or (refcam.load(p, a.camera) or {}).get("res") or 512
+    if a.camera:
+        from .border import model_scale
+        from .picking import camera_info, ray_points, thin
+        res = a.res or (refcam.load(p, a.camera) or {}).get("res") or 512
+        cam, off = camera_info(p, [a.camera], res)[a.camera], 0.002 * model_scale(p)
     for i, l in enumerate(lines if isinstance(lines, list) else [lines]):
         if not isinstance(l, dict) or not isinstance(l.get("points"), list) or len(l["points"]) < 2:
             raise HPError("bad_line", f"line {i} must be an object with points (2 or more)")
         l = dict(l)
         if l.setdefault("brush", a.brush) not in known:
             raise HPError("unknown_brush", f"no crack brush '{l['brush']}'", known=list(known))
-        if a.camera:
-            s, dropped = _screen_to_pos(p, st, {"space": "screen", "camera": a.camera, "res": res, "radius": 3,
-                                                "points": l["points"]})
-            l["points"] = s["points"]
-            if dropped:
-                notes.append(f"line {i}: {dropped} point(s) were off the mesh and were dropped")
         l.setdefault("seed", i + 1)
-        new.append(l)
+        if not a.camera:
+            new.append(l)
+            continue
+        try:
+            pieces, missed = ray_points(p, st.materials(), cam, l["points"])
+        except (TypeError, ValueError):
+            raise HPError("bad_line", f"line {i}: with --camera the points are [px, py]") from None
+        if not pieces:
+            raise HPError("off_mesh", f"line {i} does not land on the mesh", camera=a.camera, res=res)
+        if missed or len(pieces) > 1:
+            notes.append(f"line {i}: " + ", ".join(([f"{missed} sample(s) missed the mesh"] if missed else [])
+                         + ([f"cut into {len(pieces)} where it jumps to a surface further away"] if len(pieces) > 1 else [])))
+        for q in pieces:
+            new.append({**{k: v for k, v in l.items() if k != "id"}, "points": thin(q, off).tolist()})
     layer = None if a.new else _crack_layer(st, a.layer, need=False)
     if layer:
         old = [] if a.clear else layer["params"]["lines"]

@@ -14,6 +14,8 @@ import numpy as np
 
 from .project import HPError
 
+# sizes in metres are for a block about 5.7 m corner to corner (terrain block M07); a new layer scales them to its model
+REF_DIAGONAL = 5.731
 STYLES = ("brush", "fade", "steps")
 NEIGHBOURS = 5
 _KEPT: dict = {}
@@ -40,9 +42,16 @@ def validate(p, materials):
     if p.get("style") not in STYLES:
         raise HPError("bad_value", f"material_blend style must be one of {', '.join(STYLES)}", known=list(STYLES))
     for k, lo, hi in (("width_a", 0, 5), ("width_b", 0, 5), ("meet", 0, 1), ("strength", 0, 1), ("ragged", 0, 1),
-                      ("spots", 0, 1), ("scale", 0.01, 10), ("size_scale", 0.01, 100), ("soft_px", 0, 40), ("steps", 1, 6)):
+                      ("spots", 0, 1), ("scale", 0.01, 10), ("size_scale", 0.001, 100), ("soft_px", 0, 40), ("steps", 1, 6)):
         if not lo <= float(p[k]) <= hi:
             raise HPError("bad_value", f"material_blend {k} must be between {lo} and {hi}")
+
+
+def model_scale(project) -> float:
+    m = project.data["mesh"]
+    size = m.get("bbox_size") or m.get("size")
+    d = float(np.linalg.norm(size)) if size else 0.0
+    return min(100.0, max(0.001, float(f"{d / REF_DIAGONAL:.3g}"))) if d > 0 else 1.0
 
 
 def auto_materials(p, materials):
@@ -133,7 +142,7 @@ def geometry_stamp(project, set_name, bakes_dir):
 
 def kept(project, set_name, bakes_dir, what: str, key, make):
     """Arrays that depend on geometry only: from memory, else cache/<set>/<what>_<hash>.npz, else made now."""
-    tag = hashlib.sha1(json.dumps([geometry_stamp(project, set_name, bakes_dir), key, 3], sort_keys=True,
+    tag = hashlib.sha1(json.dumps([geometry_stamp(project, set_name, bakes_dir), key, 4], sort_keys=True,
                                   default=str).encode()).hexdigest()[:16]
     mem = (str(project.root), what, tag)
     if mem in _KEPT:

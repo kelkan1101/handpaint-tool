@@ -73,10 +73,10 @@ LAYER_TYPES = {
     # soft border between two materials, from the colours below on both sides (handpaint/border.py)
     "material_blend": {"a": None, "b": None, "width_a": 0.20, "width_b": 0.075, "meet": 0.58,
                        "strength": 1.0, "style": "brush", "ragged": 0.6, "scale": 0.28, "steps": 2,
-                       "spots": 0.4, "soft_px": 5.0, "size_scale": 1.0, "seed": 5},
+                       "spots": 0.4, "soft_px": 5.0, "size_scale": None, "seed": 5},
     # cracks as lines on the model, dark core plus thin light lip (handpaint/cracks.py)
     "crack_lines": {"lines": [], "width_scale": 1.0, "dark": 0.62, "tint": None, "lip": 0.45, "lip_side": 1.0,
-                    "wobble": 0.5, "seed": 3},
+                    "wobble": 0.5, "size_scale": None},
     # hand strokes (agent or artist): list of strokes, see paint.py
     "paint": {"strokes": [], "seed": 41},
     # a coloured light shining on the model, painted into the texture in steps (cel look).
@@ -248,6 +248,9 @@ class Stack:
             r = over.get("role")
             if r is not None and r not in ROLES:
                 raise HPError("unknown_role", f"unknown palette role '{r}'", known=ROLES)
+        if layer["type"] in ("material_blend", "crack_lines") and layer["params"].get("size_scale") is None:
+            from .border import model_scale
+            layer["params"]["size_scale"] = model_scale(self.p)   # sizes in proportion to the model
         if layer["type"] == "material_blend":
             from .border import auto_materials, validate as validate_blend
             validate_blend(auto_materials(layer["params"], self.materials()), self.materials())

@@ -1,7 +1,7 @@
 """The `crack_lines` layer: cracks kept as lines on the model, drawn with crack brushes.
 
 A line: {"id": "c1", "points": [[x,y,z], ...] metres, first point = where the crack opens, "brush": name,
-"width": metres (left out = the brush's), "strength": 0..1, "seed": n}. The brush (brushes/cracks.json, plus the
+"width": metres (left out = the brush's width times the layer's size_scale), "strength": 0..1, "seed": n}. The brush (brushes/cracks.json, plus the
 project's own brushes/cracks.json) says how width and darkness run along the line, how the line kinks and which
 branches grow from it. The colour comes from the layers below, a darker core and a thin lighter lip, so one brush
 fits every stone colour, and width_scale / layer opacity thin or fade all cracks at once.
@@ -79,7 +79,7 @@ def validate(p, project_root=None):
         if l.get("id") in ids and l.get("id"):
             raise HPError("bad_line", f"two crack lines have the id '{l['id']}'")
         ids.add(l.get("id"))
-    for k, lo, hi in (("width_scale", 0.05, 20), ("dark", 0, 1), ("lip", 0, 1), ("lip_side", -1, 1), ("wobble", 0, 2)):
+    for k, lo, hi in (("width_scale", 0.05, 20), ("dark", 0, 1), ("lip", 0, 1), ("lip_side", -1, 1), ("wobble", 0, 2), ("size_scale", 0.001, 100)):
         if not lo <= float(p[k]) <= hi:
             raise HPError("bad_value", f"crack_lines {k} must be between {lo} and {hi}")
     if p.get("tint"):
@@ -108,10 +108,11 @@ def _resample(pts, step):
     return np.stack([np.interp(t, ln, pts[:, k]) for k in range(3)], 1), ln[-1]
 
 
-def build(line, b, tree, SP, SN, wobble=1.0):
+def build(line, b, tree, SP, SN, wobble=1.0, k_size=1.0):
     """One stored line -> [(points, width per point, darkness per point)], branches included."""
     rng = np.random.default_rng(int(line.get("seed", 1)))
-    w0 = float(line.get("width") or b["width"])
+    w0 = float(line.get("width") or b["width"] * k_size)
+    b = dict(b, step=b["step"] * k_size)
     pts, L = _resample(line["points"], min(b["step"], 0.25 * max(_len(line["points"]), 1e-3)))
     out = []
 
@@ -130,7 +131,7 @@ def build(line, b, tree, SP, SN, wobble=1.0):
     def add(p, w, dark):
         u = np.linspace(0, 1, len(p))
         x, y = zip(*b["profile"])
-        fine, _ = _resample(p, 0.0025)
+        fine, _ = _resample(p, 0.0025 * k_size)
         fine = _smooth(stick(fine), 12.0)   # texel centres are a grid: smooth the snapped path or it looks stepped
         v = np.linspace(0, 1, len(fine))
         out.append((fine, w * np.interp(v, x, y), dark * (1 - (1 - b["fade"]) * v)))
@@ -146,10 +147,26 @@ def build(line, b, tree, SP, SN, wobble=1.0):
         t /= max(np.linalg.norm(t), 1e-9)
         sg = 1 if (i + int(line.get("seed", 1))) % 2 else -1
         d = t * 0.8 + side[at] * sg * 0.7
-        q = p[at] + np.linspace(0, 1, 6)[:, None] * d * L * bl
+        q = _walk(p[at], d, L * bl, max(L * bl / 5, 0.004 * k_size), tree, SP, SN)
+        if len(q) < 3:
+            continue
         q, _ = kinked(q)
         add(np.vstack([p[at], q[1:]]), w0 * bw * np.interp(at / len(p), *zip(*b["profile"])) * 1.2, k * 0.8)
     return out
+
+
+def _walk(p, d, length, step, tree, SP, SN):
+    """A path on the surface from p towards d, step by step, stopping where the face turns away sharply."""
+    out, n = [p], SN[tree.query(p)[1]]
+    for _ in range(max(1, int(round(length / step)))):
+        d = d - n * (d @ n)
+        d = d / max(np.linalg.norm(d), 1e-9)
+        j = tree.query(out[-1] + d * step)[1]
+        if SN[j] @ n < 0.7 or np.linalg.norm(SP[j] - out[-1]) < 0.4 * step:
+            break
+        out.append(SP[j])
+        n = SN[j]
+    return np.array(out)
 
 
 def _smooth(p, sigma):
@@ -177,9 +194,9 @@ def fields(p, g):
     tree = cKDTree(SP)
     px = _texel(g)
     core, lip = np.zeros(len(SP), np.float32), np.zeros(len(SP), np.float32)
-    ws = float(p["width_scale"])
+    ws, ks = float(p["width_scale"]), float(p.get("size_scale") or 1.0)
     for line in p["lines"]:
-        for pts, w, dk in build(line, known[line.get("brush", "nut_chinh")], tree, SP, SN, float(p["wobble"]) * 2):
+        for pts, w, dk in build(line, known[line.get("brush", "nut_chinh")], tree, SP, SN, float(p["wobble"]) * 2, ks):
             r = float(w.max()) * ws * 2.5 + 4 * px
             idx = np.unique(np.concatenate([np.asarray(i, int) for i in tree.query_ball_point(pts, r)]))
             Q = SP[idx]
@@ -187,7 +204,7 @@ def fields(p, g):
             d, j = cKDTree(pts).query(Q)
             n_line = SN[tree.query(pts)[1]]
             ok = ((SN[idx] * n_line[j]).sum(1) > 0.25)
-            wv = w[j] * ws * (0.75 + 0.5 * fbm3(Q, 0.12, 2, 9))
+            wv = w[j] * ws * (0.75 + 0.5 * fbm3(Q, 0.12 * ks, 2, 9))
             half = np.maximum(wv * 0.5, 0.0)
             # thinner than a texel: keep the line, lower the darkness by the missing width
             thin = np.minimum(1.0, 2 * half / px)
@@ -217,7 +234,7 @@ def layer(p, get_gctx, project, set_name, bakes, below):
     out, al = below.copy().reshape(-1, 3), np.zeros(H * W, np.float32)
     if p["lines"]:
         known = brushes(project.root)
-        key = [{k: p[k] for k in ("lines", "width_scale", "wobble", "lip_side")},
+        key = [{k: p[k] for k in ("lines", "width_scale", "wobble", "lip_side", "size_scale")},
                {b: known[b] for b in sorted({l.get("brush", "nut_chinh") for l in p["lines"]})}]
         F = kept(project, set_name, bakes.dir, "crack", key, lambda: fields(p, get_gctx()))
         i, C, K = F["where"], F["core"][:, None], F["lip"][:, None]
