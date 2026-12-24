@@ -65,7 +65,7 @@ def write_relief(P_high, me, path):
     a = np.clip(0.5 + r / (2 * rng), 0, 1)
     a[~ok] = 0.5
     _write_png16(np.repeat(np.round(a * 65535).astype(np.uint16)[..., None], 3, -1), Path(path))
-    Path(path).with_suffix(".json").write_text(json.dumps({"range_m": rng, "zero": 0.5}) + "\n")
+    Path(path).with_suffix(".json").write_text(json.dumps({"range_m": rng, "zero": 0.5}) + "\n", encoding="utf-8")
     return rng
 
 
@@ -75,7 +75,7 @@ def read_relief(ctx):
     d = ctx.B.dir
     if (d / "relief.png").exists():
         from .maps import read_png
-        rng = json.loads((d / "relief.json").read_text())["range_m"]
+        rng = json.loads((d / "relief.json").read_text(encoding="utf-8"))["range_m"]
         return (read_png(d / "relief.png")[..., 0] - 0.5) * 2 * rng
     return relief_metres(ctx.P, ctx.mesh)[0]
 
@@ -496,7 +496,7 @@ def write_parts(project, set_name="main", high=None):
     from .maps import read_png
     d = project.bake_dir(set_name)
     size = read_png(d / "relief.png").shape[0]
-    rng = json.loads((d / "relief.json").read_text())["range_m"]
+    rng = json.loads((d / "relief.json").read_text(encoding="utf-8"))["range_m"]
     P, N, G = low_fields(read_glb(project.mesh_path), size)
     X = P + N * ((read_png(d / "relief.png")[..., :1] - 0.5) * 2 * rng)
     hi = read_glb(high or project.highpoly_path, weld=1e-7)
