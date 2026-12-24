@@ -57,6 +57,12 @@ GENERATORS = {
         ["material"], "thin unbroken highlight on the mesh's sharp convex edges, lit from the colour under it "
                       "(kind light), with a soft glow from the bake curvature; brighter at corners, fades in "
                       "places, none in crevices or on the ground rim"),
+    "edge_dash": ("light", {
+        "material": None, "angle": [10.0, 34.0], "width": 0.022, "vary": 0.75, "vary_len": 0.22, "gaps": 0.35,
+        "gap_len": 0.30, "taper": 0.14, "merge": 0.15, "dry": 0.45, "gain": 0.55, "tint": "#ead9b8", "tint_amount": 0.5, "glow": 0.0, "corner": 0.4,
+        "crevice": [0.25, 0.55], "skip_ground": True, "seed": 61, "size_scale": 1.0},
+        ["material"], "hand-painted highlight on the mesh's sharp convex edges: thick in places, thin in places, broken "
+                      "into strokes with pointed ends; vary = how uneven, gaps = share of the edges left bare"),
     "brush_patches": ("rgba", {
         "material": None, "colors": ["#4d473c", "#bfb49b", "#93764c", "#6d6d66"], "size": 0.20, "size2": 0.12,
         "opacity": 0.23, "bare": 0.33, "warp": 0.03, "seed": 77, "size_scale": 1.0},
@@ -618,6 +624,79 @@ def gen_edge_line(c: Ctx, r):
     return img, {"edge_px": int((core > 0.4).sum()), "mesh_edges": len(segs)}
 
 
+def gen_edge_dash(c: Ctx, r):
+    """Width and breaks are read at the nearest point of the edge, so both sides of a line change together and a
+    stroke ends in a point instead of fading out as a grey smear."""
+    from scipy.spatial import cKDTree
+    from .meshio import edge_faces, face_normals
+    from .noise import fbm3
+    c = c.repaired()
+    sel = c.mask(r["material"])
+    k, seed = r["size_scale"], int(r["seed"])
+    me = c.mesh
+    V, tris = np.asarray(me["V"], float), me["tris"]
+    own = np.asarray(me["mat"]) == c.materials.index(r["material"])     # the cover's own edges draw nothing here
+    fn, zlo, zhi = face_normals(V, tris), V[:, 2].min(), V[:, 2].max()
+    ground = zlo + 0.01 * (zhi - zlo)
+    a0, a1 = r["angle"]
+    segs, force, ends, tan, high = [], [], [], [], []
+    for (i, j), fs in edge_faces(tris).items():
+        fs = [f for f in fs if own[f]]
+        if len(fs) != 2:
+            continue
+        bend = np.degrees(np.arccos(np.clip(fn[fs[0]] @ fn[fs[1]], -1, 1)))
+        a, b = V[i], V[j]
+        far = V[[v for v in tris[fs[1]] if v not in (i, j)][0]]
+        if bend < a0 or (far - a) @ fn[fs[0]] > 0 or r["skip_ground"] and max(a[2], b[2]) < ground:
+            continue
+        n = max(2, int(np.linalg.norm(b - a) / (0.003 * k)) + 1)
+        segs.append(a + np.linspace(0, 1, n)[:, None] * (b - a))
+        force.append(np.full(n, _ss(bend, a0, a1), np.float32))
+        tan.append(np.repeat(((b - a) / max(np.linalg.norm(b - a), 1e-9))[None], n, 0))
+        high.append(np.full(n, fn[fs[0]][2] + fn[fs[1]][2] + 1e-4 * len(segs)))
+        if bend > 0.5 * (a0 + a1):
+            ends += [a, b]
+    core = np.zeros(sel.shape, np.float32)
+    share = 0.0
+    if segs and sel.any():
+        E, fc = np.concatenate(segs).astype(np.float32), np.concatenate(force)
+        if r["merge"] > 0:                          # the two edges of a narrow bevel are one line: keep the upper one
+            T, h = np.concatenate(tan), np.concatenate(high)
+            i, j = cKDTree(E).query_pairs(r["merge"] * k, output_type="ndarray").T
+            o = E[j] - E[i]
+            pair = (np.abs((T[i] * T[j]).sum(1)) > 0.9) & (np.abs((o * T[i]).sum(1)) < 0.35 * np.linalg.norm(o, axis=1))
+            i, j = i[pair & (h[i] != h[j])], j[pair & (h[i] != h[j])]
+            lower = np.zeros(len(E), bool)
+            lower[np.where(h[i] < h[j], i, j)] = True
+            E, fc = E[~lower], fc[~lower]
+        rank = lambda x: np.argsort(np.argsort(x)).astype(np.float32) / max(len(x) - 1, 1)  # noqa: E731  (even 0..1)
+        nw = rank(fbm3(E, r["vary_len"] * k, 2, seed))
+        ng = rank(fbm3(E, r["gap_len"] * k, 2, seed + 7) + 0.25 * fbm3(E, 0.3 * r["gap_len"] * k, 1, seed + 9))
+        open_ = np.clip((ng - r["gaps"]) / max(r["taper"], 1e-3), 0, 1) if r["gaps"] > 0 else np.ones(len(E))
+        w = 0.5 * r["width"] * k * (1 - r["vary"] + r["vary"] * (0.15 + 2.1 * nw ** 1.8)) * open_ ** 0.7 * (0.55 + 0.45 * fc)
+        q, cnt = np.unique(np.round(np.array(ends).reshape(-1, 3), 5), axis=0, return_counts=True)
+        q = q[cnt >= 3]
+        if len(q):                                  # corners where three edges meet get a dab
+            w = w * (1 + r["corner"] * (1 - _ss(cKDTree(q).query(E)[0], 0.0, 3 * r["width"] * k)))
+        share = float((open_ > 0.05).mean())
+        d, near = cKDTree(E).query(c.P[sel], workers=-1)
+        px = _texel(c)
+        ww = w[near]
+        thin = np.clip(2 * ww / px, 0, 1)           # thinner than a texel: fainter, not wider
+        dry = 1 - r["dry"] * _ss(fbm3(c.P[sel], 0.022 * k, 2, seed + 11), 0.52, 0.72)     # bristle marks in the stroke
+        core[sel] = (np.clip((np.maximum(ww, 0.5 * px) - d) / (1.3 * px) + 0.5, 0, 1) * thin * dry
+                     * (0.62 + 0.38 * nw[near]))
+    glow = _ss(c.B.scalar("convex"), 0.05, 0.40) * sel if r["glow"] > 0 and c.B.has("curvature") else 0 * core
+    if c.B.has("ao"):
+        vis = _ss(c.B.scalar("ao"), *r["crevice"])
+        core, glow = core * vis, glow * vis
+    warm = _hex(r["tint"])
+    warm = 1 - r["tint_amount"] + r["tint_amount"] * warm / warm.mean()
+    img = np.clip((1 + np.maximum(core, r["glow"] * glow)[..., None] * r["gain"] * warm) / 2, 0, 1)
+    img[~sel] = 0.5
+    return img, {"edge_px": int((core > 0.4).sum()), "drawn_share": round(share, 2)}
+
+
 def gen_brush_patches(c: Ctx, r):
     from scipy.spatial import cKDTree
     from .noise import fbm3
@@ -699,7 +778,7 @@ def gen_hand_line(c: Ctx, r):
 
 _FN = {"rust_variation": gen_rust_variation, "face_patches": gen_face_patches,
        "grass_patches": gen_grass_patches, "grass_overhang": gen_grass_overhang, "cracks": gen_cracks,
-       "edge_highlight_mesh": gen_edge_highlight_mesh, "edge_line": gen_edge_line,
+       "edge_highlight_mesh": gen_edge_highlight_mesh, "edge_line": gen_edge_line, "edge_dash": gen_edge_dash,
        "brush_patches": gen_brush_patches, "hand_line": gen_hand_line}
 _FN.update(_STD_FN)
 for _g in _W_PRESETS:
