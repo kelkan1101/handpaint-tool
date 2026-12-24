@@ -2,7 +2,7 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
-## 0.1.10 (not released) - fixes from the 0.1.7 review
+## 0.1.10 (24/12/2026) - fixes from the 0.1.7 review
 
 Fixed
 - `hp basecolor import`: several pictures imported one after another now stack in import order, the last on top. They used
@@ -15,7 +15,7 @@ Fixed
 - Baking or importing some maps at another size than the ones kept is refused (`mixed_bake_size`) and changes nothing. It
   used to be accepted and broke the next smart material. Bake all maps to change the size.
 
-Trial, off by default
+Added, off by default
 - AO that stays dark in crevices, for a project with a high poly. In `project.json`, `bake`: `"ao_mode": "even"` (equal share
   of open directions around the true normal) and `"projection": "nearest"` (each texel reads the high surface next to it
   instead of one fixed 2 cm ray distance; all maps gain from it). Optional `"ao_contact"` 0 to 1 darkens contact lines.
