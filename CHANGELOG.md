@@ -19,8 +19,9 @@ Trial, off by default
 - AO that stays dark in crevices, for a project with a high poly. In `project.json`, `bake`: `"ao_mode": "even"` (equal share
   of open directions around the true normal) and `"projection": "nearest"` (each texel reads the high surface next to it
   instead of one fixed 2 cm ray distance; all maps gain from it). Optional `"ao_contact"` 0 to 1 darkens contact lines.
-  A bake takes about twice as long.
+  A bake takes about 2.3 times as long on a rock block, 4 times on a high poly of 1.6 million triangles.
 - Pieces laid over each other, like roof tiles, read the piece on top; the first trial left black specks there.
+- With it on, the light line of `std_roof_tile` shows a little more on small dents of the tiles. Not tuned yet.
 
 Tests: `tests/test_bug_fixes.py` (7 tests), `tests/light_restore.mjs` (needs node, skipped without it).
 
