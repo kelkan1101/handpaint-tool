@@ -26,7 +26,7 @@ def jpeg(png: Path) -> bytes:
 
 def main():
     posters = Path(sys.argv[1]) if len(sys.argv) > 1 else None
-    for f in ["app.js", "demo.js", "hp_material.js", "style.css"]:
+    for f in ["app.js", "crack.js", "demo.js", "hp_material.js", "style.css"]:
         shutil.copy2(WEB / f, SITE / "web" / f)
     first = ""
     for i, (name, d) in enumerate(ASSETS):

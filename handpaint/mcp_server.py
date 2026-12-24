@@ -27,9 +27,15 @@ S_PREVIEW = {"type": "boolean", "description": "also return a 384 px picture of 
 S_PROJECT = {"type": "string", "description": "project folder (.hpp); default: the open project"}
 LAYER_TYPES = ["fill", "base_palette", "region_fill", "color_variation", "form_light", "contact_shadow",
                "cavity", "edge_highlight", "wear", "brush_breakup", "lineart", "paint", "color_light", "image",
-               "gradient_map", "thickness_glow", "slope_blur", "stylize", "final_pass"]
+               "gradient_map", "thickness_glow", "slope_blur", "stylize", "final_pass", "material_blend", "crack_lines"]
 ROLES = ["base", "light", "shadow", "edge", "cavity", "ink", "wear"]
-CAMERAS = ["iso_game", "front", "three_quarter", "top", "back"]
+CAMERAS = {"type": "string", "description": "iso_game, front, three_quarter, top, back, or a camera saved by camera_solve"}
+CRACK = {"type": "object", "properties": {
+    "points": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+               "description": "first point = where the crack opens. [x,y,z] in metres, or [px,py] when camera is given"},
+    "brush": {"type": "string", "description": "crack_brush_list; default nut_chinh"},
+    "width": {"type": "number", "description": "metres at the widest; default the brush's"},
+    "strength": {"type": "number"}, "seed": {"type": "integer"}}, "required": ["points"]}
 STROKE = {
     "type": "object",
     "description": ("One stroke. space 'pos': points [[x,y,z]] in metres, object space, Z up, radius in metres. "
@@ -44,7 +50,7 @@ STROKE = {
         "color": {"type": "string"}, "role": {"type": "string", "enum": ROLES},
         "erase": {"type": "boolean"},
         "opacity": {"type": "number"}, "hardness": {"type": "number"}, "jitter": {"type": "number"},
-        "camera": {"type": "string", "enum": CAMERAS}, "res": {"type": "integer"},
+        "camera": CAMERAS, "res": {"type": "integer"},
         "restore": {"type": "boolean", "description": "carve only: put the layer's alpha back"},
         "brush": {"type": "string", "description": "brush preset (brush_list); its values fill fields left out"},
         "tip": {"type": "string", "description": "alpha tip picture (brush_list tips); stamps dabs along the line"},
@@ -88,7 +94,10 @@ TOOLS = [
      _obj({"set": S_SET, "preset": {"type": "string", "enum": ["basic", "maintex", "empty"]},
            "force": {"type": "boolean"}, "preview": S_PREVIEW})),
     ("layer_list", "Layers bottom first, with all parameters.", _obj({"set": S_SET})),
-    ("layer_add", "Add a layer. index 0 = bottom; default top.",
+    ("layer_add", "Add a layer. index 0 = bottom; default top. material_blend softens the border between two materials "
+                  "(params a = ground material, b = cover such as moss, style brush | fade | steps, width_a and width_b in "
+                  "metres, ragged, spots, strength); it goes under ink, cracks and hand strokes by default and follows "
+                  "every later colour change.",
      _obj({"set": S_SET, "type": {"type": "string", "enum": LAYER_TYPES}, "name": {"type": "string"},
            "params": {"type": "object"}, "blend": {"type": "string"}, "opacity": {"type": "number"},
            "mask": {"type": "object"}, "index": {"type": "integer"}, "preview": S_PREVIEW}, ["type"])),
@@ -252,6 +261,30 @@ TOOLS = [
                                                      "sit on one mesh, usually with material"},
            "only": {"type": "string", "description": "only these maps, comma separated (e.g. albedo)"},
            "set": S_SET, "preview": S_PREVIEW})),
+    ("camera_solve", "Work out the camera of a reference picture from 6 or more point pairs and save it, so cracks, "
+                     "strokes, inspect_point and render_preview can use it with pixels measured on the picture.",
+     _obj({"image": {"type": "string", "description": "picture file on this computer"}, "name": {"type": "string"},
+           "pairs": {"type": "array", "items": {"type": "array", "items": {"type": "number"}},
+                     "description": "[[px, py, x, y, z], ...]: a pixel on the picture and the same spot on the model in metres; "
+                                    "corners at different depths, not all on one face"}}, ["image", "pairs"])),
+    ("camera_list", "Cameras saved in this project and how well each one fits its picture.", _obj({})),
+    ("crack_brush_list", "Crack brushes: how width, darkness, kinks and branches run along a line.", _obj({})),
+    ("crack_add", "Draw cracks: each is a line on the model with a crack brush, darker core and thin light rim taken from the "
+                  "colours below. With camera, points are pixels on that camera's picture. Goes on the crack_lines layer, "
+                  "made when missing.",
+     _obj({"set": S_SET, "lines": {"type": "array", "items": CRACK}, "camera": CAMERAS,
+           "res": {"type": "integer", "description": "picture size the pixels are measured on; default the saved camera's"},
+           "layer_id": {"type": "string"}, "new_layer": {"type": "boolean"}, "clear": {"type": "boolean"},
+           "material": {"type": "string", "description": "new layer: only on this material"},
+           "level": {"type": "string", "enum": ["vua", "nhat"], "description": "new layer: normal, or 30% fainter at half width"},
+           "preview": S_PREVIEW}, ["lines"])),
+    ("crack_list", "Crack layers and their lines (ids, brushes, ends).", _obj({"set": S_SET})),
+    ("crack_remove", "Remove crack lines by id.",
+     _obj({"set": S_SET, "ids": {"type": "array", "items": {"type": "string"}}, "layer_id": {"type": "string"},
+           "preview": S_PREVIEW}, ["ids"])),
+    ("crack_level", "How strongly all cracks of a layer show: vua (normal) or nhat (30% fainter, half width).",
+     _obj({"set": S_SET, "level": {"type": "string", "enum": ["vua", "nhat"]}, "layer_id": {"type": "string"},
+           "preview": S_PREVIEW}, ["level"])),
     ("assets_list", "The asset library: brush alphas (usable as brush tips by name) and tiling PBR texture sets "
                     "(usable with pbr_import texture), each with its source and licence.",
      _obj({"kind": {"type": "string", "enum": ["alpha", "texture"]}})),
@@ -299,7 +332,7 @@ TOOLS = [
     ("unity_targets", "The Unity targets linked to this project.", _obj({})),
     ("evaluate", "Compute the albedo texture (about 5 s at 1024).", _obj({"set": S_SET})),
     ("render_preview", "Picture of the mesh from one or more cameras, side by side.",
-     _obj({"set": S_SET, "cameras": {"type": "array", "items": {"type": "string", "enum": CAMERAS}},
+     _obj({"set": S_SET, "cameras": {"type": "array", "items": CAMERAS},
            "light": {"type": "string", "enum": ["flat", "game"]},
            "channel": {"type": "string",
                        "description": "final, upto:<layer>, solo:<layer>, regions, ink, bake:<map>"},
@@ -310,7 +343,7 @@ TOOLS = [
      _obj({"set": S_SET, "uv": {"type": "array", "items": {"type": "number"}},
            "pos": {"type": "array", "items": {"type": "number"}},
            "screen": {"type": "array", "items": {"type": "number"}},
-           "camera": {"type": "string", "enum": CAMERAS}, "res": {"type": "integer"},
+           "camera": CAMERAS, "res": {"type": "integer"},
            "layers": {"type": "boolean"}})),
     ("history_list", "Edits of the layer stack, oldest first.", _obj({"set": S_SET})),
     ("history_undo", "Undo the last stack edit(s).",
@@ -553,6 +586,25 @@ class Server:
                 A.append("--clear")
         elif name == "brush_list":
             A = ["brush", "list", P]
+        elif name == "camera_solve":
+            A = ["camera", "solve", P, "--image", args["image"], "--pairs", j(args["pairs"])]; opt("--name", "name")
+        elif name == "camera_list":
+            A = ["camera", "list", P]
+        elif name == "crack_brush_list":
+            A = ["crack", "brushes", P]
+        elif name == "crack_add":
+            A = ["crack", "add", P, "--lines", j(args["lines"])]; set_opt()
+            opt("--camera", "camera"); opt("--res", "res"); opt("--layer", "layer_id")
+            opt("--material", "material"); opt("--level", "level")
+            for k, flag in (("new_layer", "--new"), ("clear", "--clear")):
+                if args.get(k):
+                    A.append(flag)
+        elif name == "crack_list":
+            A = ["crack", "list", P]; set_opt()
+        elif name == "crack_remove":
+            A = ["crack", "remove", P, ",".join(args["ids"])]; set_opt(); opt("--layer", "layer_id")
+        elif name == "crack_level":
+            A = ["crack", "level", P, args["level"]]; set_opt(); opt("--layer", "layer_id")
         elif name == "look_list":
             A = ["look", "list"]
         elif name == "look_apply":

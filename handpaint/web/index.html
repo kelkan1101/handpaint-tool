@@ -52,6 +52,7 @@
       <button data-tool="pick" title="Bấm lên mesh để chọn một vùng (viên đá)">Chọn vùng</button>
       <button data-tool="ink" title="Bấm gần một nét mực để tắt, bật hoặc đổi độ dày">Sửa nét</button>
       <button data-tool="brush" title="Kéo trên mesh để tô">Cọ</button>
+      <button data-tool="crack" title="Vẽ vết nứt bằng cọ nứt, có thể tô theo ảnh mẫu">Vết nứt</button>
       <span class="sep"></span>
       <button id="undoBtn" title="Hoàn tác thay đổi cuối (Ctrl+Z)">Hoàn tác</button>
       <button id="resetCam" title="Về góc nhìn game">Góc game</button>
@@ -93,6 +94,21 @@
       </label>
       <label title="Bút cảm ứng: ấn mạnh thì đậm, ấn nhẹ thì nhạt (cần chọn một đầu cọ)"><input type="checkbox" id="brushPressure" checked> Lực bút</label>
       <button id="brushPick" title="Hút màu: bấm lên model để lấy màu chỗ đó (phím P)">Hút màu</button>
+    </div>
+    <div id="crackBar" class="brushbar" hidden>
+      <label>Cọ nứt <select id="crackBrush"></select></label>
+      <label>Kiểu
+        <select id="crackMode"><option value="draw">Vẽ</option><option value="remove">Bấm để xoá</option></select>
+      </label>
+      <label title="Chỗ rộng nhất của vết nứt">Cỡ <input type="range" id="crackSize" min="0.2" max="12" step="0.1" value="2.2"> <span id="crackSizeV">2.2 cm</span></label>
+      <label>Độ đậm <input type="range" id="crackStrength" min="10" max="100" value="100"></label>
+      <label>Lớp <select id="crackLayer"></select></label>
+      <span class="row">
+        <label>Góc nhìn <select id="crackCam"><option value="">Góc tự do</option></select></label>
+        <label title="Độ hiện của ảnh mẫu trên model">Ảnh <input type="range" id="crackOpacity" min="0" max="100" value="50"></label>
+        <button id="crackMatch" title="Chọn ảnh mẫu, bấm 6 cặp điểm trở lên để đặt model đúng góc ảnh">Khớp ảnh mẫu…</button>
+        <input type="file" id="crackFile" accept="image/png,image/jpeg,image/webp" hidden>
+      </span>
     </div>
     <div id="view"></div>
     <div id="boot" class="boot">

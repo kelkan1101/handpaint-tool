@@ -48,6 +48,16 @@ aside#side { width: 360px; min-width: 300px; background: var(--panel); border-ri
 .brushbar label { display: flex; gap: 6px; align-items: center; }
 .brushbar input[type=range] { width: 80px; }
 .tipimg { width: 26px; height: 26px; border-radius: 4px; background: #000; object-fit: contain; }
+.refpic { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; pointer-events: none; z-index: 1; }
+#view { overflow: hidden; }
+.refpane { position: absolute; left: 0; top: 0; bottom: 0; width: 50%; z-index: 1; overflow: hidden; background: #1d1a18; border-right: 1px solid var(--line); }
+.refpane .pic { position: absolute; inset: 0; cursor: crosshair; touch-action: none; }
+.refpane .pic img { position: absolute; left: 0; top: 0; transform-origin: 0 0; max-width: none; pointer-events: none; }
+.refpane .marks { position: absolute; inset: 0; pointer-events: none; }
+.refpane .marks i { position: absolute; transform: translate(-50%, -50%); width: 18px; height: 18px; line-height: 18px; border-radius: 50%; text-align: center; font: 600 11px/18px sans-serif; background: #ffd84a; color: #2a2016; }
+.refpane .marks i.new { background: #ff5a36; color: #fff; }
+.refbar { position: absolute; left: 0; right: 0; bottom: 0; min-height: 44px; box-sizing: border-box; display: flex; gap: 6px; align-items: center; padding: 6px 10px; background: rgba(38,35,32,.95); font-size: 12px; }
+.refbar button { white-space: nowrap; }
 .strokeCanvas { position: absolute; inset: 0; pointer-events: none; z-index: 1; }
 .inspector { position: absolute; z-index: 3; right: 10px; top: 10px; width: 270px; background: rgba(38,35,32,.96); border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
 .inspector h3 { margin: 0 0 6px; font-size: 13px; }

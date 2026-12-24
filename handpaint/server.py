@@ -44,11 +44,12 @@ WRITE_CMDS = {
     ("smart", "apply"), ("smart", "save-from"), ("smart", "regen"),
     ("region", "update"), ("lineart", "edit"), ("pattern", "set"), ("style", "set"),
     ("paint",), ("undo",), ("request-lock",), ("shader", "set"), ("look", "apply"),
-    ("light", "bake"),
+    ("light", "bake"), ("crack", "add"), ("crack", "remove"), ("crack", "level"),
 }
 READ_CMDS = {
     ("status",), ("layer", "list"), ("palette", "get"), ("history",), ("style", "get"),
     ("lineart", "list"), ("pattern", "get"), ("region", "list"), ("inspect",), ("shader", "get"),
+    ("crack", "list"), ("crack", "brushes"),
     ("unity", "targets"), ("unity", "link"), ("unity", "unlink"),   # only unity_targets.json in the project
 }
 # export: writes only into the project's own export folder; the page passes no arguments
@@ -57,7 +58,7 @@ NO_PROJECT = {("smart", "list"), ("smart", "show"), ("smart", "generators"), ("m
 # how many leading words are the command (the rest of `cmd` are positionals before the project)
 CMD_WORDS = {"layer": 2, "palette": 2, "material": 2, "smart": 2, "region": 2, "lineart": 2, "pattern": 2,
              "style": 2, "shader": 2, "look": 2, "export": 2, "light": 2, "basecolor": 2, "pbr": 2, "assets": 2,
-             "unity": 2}
+             "unity": 2, "crack": 2}
 
 
 _THUMBS: dict = {}
@@ -437,6 +438,24 @@ class App:
             pass
         return out
 
+    def solve_camera(self, filename: str, data: bytes, name: str, pairs: str) -> dict:
+        """The page sends a reference picture and point pairs; the camera is saved in the project's cameras/."""
+        self.require()
+        ext = Path(Path(filename or "").name).suffix.lower()
+        if ext not in (".png", ".jpg", ".jpeg", ".webp"):
+            raise HPError("bad_image_format", "a reference picture must be png, jpg or webp")
+        d = self.root / "cache" / "_upload_img"
+        d.mkdir(parents=True, exist_ok=True)
+        f = d / f"ref_{_safe_name(name, 'anh_mau')}{ext}"
+        f.write_bytes(data)
+        try:
+            with Busy.lock:
+                res = run_hp(["camera", "solve", str(self.root), "--image", str(f), "--name", name,
+                              "--pairs", json.dumps(json.loads(pairs or "[]"))])
+        finally:
+            f.unlink(missing_ok=True)
+        return {"ok": True, "result": res} if res.get("ok") else res
+
     def pbr_texture(self, body: dict) -> dict:
         """Wrap a tiling texture set from the asset library around the mesh and paint it in."""
         self.require()
@@ -665,6 +684,16 @@ def make_handler(app: App, bind_host: str = "127.0.0.1"):
                     return self._json({"rev": app.rev(), "state": p.data["state"],
                                        "lock_request": p.data.get("lock_request"),
                                        "from_ui": app.rev() == app.last_ui_rev})
+                if path == "/api/cameras":
+                    from .refcam import load_all
+                    return self._json({"ok": True, "cameras": [dict(name=k, **v) for k, v in load_all(app.p).items()]})
+                if path == "/api/camera-picture":
+                    from .refcam import load
+                    c = load(app.p, q.get("name", ""))
+                    f = app.p.root / "cameras" / Path(c["image"]).name if c and c.get("image") else None
+                    if f is None or not f.is_file() or f.suffix.lower() not in IMAGE_EXT:
+                        return self._json({"ok": False, "error": "unknown_camera"}, 404)
+                    return self._file(f)
                 if path == "/api/mesh":
                     return self._file(app.p.mesh_path)
                 if path == "/api/texture":
@@ -714,6 +743,13 @@ def make_handler(app: App, bind_host: str = "127.0.0.1"):
                     return self._json(app.import_basecolor(unquote(self.headers.get("X-HP-Filename", "")),
                                                            self.rfile.read(n), self.headers.get("X-HP-Set") or None,
                                                            unquote(self.headers.get("X-HP-Material", ""))))
+                if u.path == "/api/camera":
+                    if n > 80_000_000:
+                        raise HPError("too_large", "a picture can be up to 80 MB")
+                    from urllib.parse import unquote
+                    return self._json(app.solve_camera(unquote(self.headers.get("X-HP-Filename", "")), self.rfile.read(n),
+                                                       unquote(self.headers.get("X-HP-Name", "")),
+                                                       self.headers.get("X-HP-Pairs", "")))
                 if u.path == "/api/pbr-file":
                     if n > 80_000_000:
                         raise HPError("too_large", "a picture can be up to 80 MB")
