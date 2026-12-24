@@ -2,9 +2,7 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
-## 0.1.9 (not released) - fixes from the 0.1.7 review
-
-Built on 0.1.7. 0.1.8 is the material border and crack update on its own branch.
+## 0.1.10 (not released) - fixes from the 0.1.7 review
 
 Fixed
 - `hp basecolor import`: several pictures imported one after another now stack in import order, the last on top. They used
@@ -25,6 +23,61 @@ Trial, off by default
 - Pieces laid over each other, like roof tiles, read the piece on top; the first trial left black specks there.
 
 Tests: `tests/test_bug_fixes.py` (7 tests), `tests/light_restore.mjs` (needs node, skipped without it).
+
+## 0.1.9 (24/12/2026) - standard stylized material library
+
+Added
+- Smart materials `std_rock`, `std_rock_grass`, `std_wall`, `std_roof_tile`, `std_wood`: one slot, one shared order of ten
+  layer groups (approved 24/12): base, position gradient, rust, one tone per piece, dark form, light form, grain of the
+  kind, dark line, light line, cover. Rock and wall also get cracks. Written by `tools/make_std_library.py`.
+- `hp smart apply NAME P --to Roof`: put a smart material on one material and keep the layers of the others, so a house can
+  carry a wall and a roof material. A one-slot smart material goes on several at once: `--to Wall,Tower`. MCP: `to`. Editor:
+  a checkbox, on by default when the set has two materials or more.
+- Bake maps `relief` (how far the high poly stands out of or sinks under the low face) and `part` (which stone, tile or
+  plank), both made with `position`, without an extra bake pass.
+- Image layers of kind `mask`: the picture is only a grey mask and the colour is a palette role, so a new palette recolours
+  rust, form, lines and grass at once (about a second at 1024), nothing is made again.
+- Generators `std_form`, `std_part_tone`, `std_part_gradient`, `std_rust`, `std_line`, `std_grain`, `std_glaze`, `std_strokes`,
+  `std_cover`, `std_cover_tone`. `std_line` reads curvature from the normal and position bakes: thin even lines.
+  `std_cover` leaves faces narrower than `min_width` bare (stair treads), but for their back corner.
+- Layer `crack_lines`: `auto` = a recipe for the first cracks of a new model, drawn with the crack brushes. They are
+  ordinary crack lines: remove or redraw any of them. Smart materials keep the recipe, not the lines.
+- Tests: `tests/test_standard.py`.
+
+Changed
+- `hp new --high`: when the high poly is made of four loose pieces or more, the bake radii follow the width of one piece
+  instead of the whole model. `--bevel`, `--ao-distance`, `--curv-distance` still win. Existing projects keep theirs.
+
+Good to know
+- A fused high poly has no pieces to tell apart: tones then follow the loose pieces or flat areas of the low poly.
+- Projects baked before 0.1.9 work without a new bake; bake again to get `relief` and `part`.
+
+## 0.1.8 (24/12/2026) - soft material borders, crack brushes, reference picture camera
+
+Added
+- Layer `material_blend`: a soft border between two materials, worked out from the colours below on every evaluate, so
+  it follows colour changes. Styles `brush` (ragged, default), `fade`, `steps`. Its size follows the model.
+- Layer `crack_lines` and `hp crack add | list | remove | level | brushes`: cracks as lines on the model drawn with a crack
+  brush (5 in `brushes/cracks.json`, a project can add its own), dark core and thin light rim from the colours below.
+  Level `nhat` is 30% fainter at half width, the strength picked for the 27 terrain blocks.
+- `hp camera solve | list | remove`: the camera of a reference picture from 6 or more point pairs. Any command that takes
+  a camera can use it, `hp preview` included.
+- Editor: tool "Vết nứt" (draw, delete, match a reference picture and trace over it) and plain controls for both layers.
+- MCP: `crack_add`, `crack_list`, `crack_remove`, `crack_level`, `crack_brush_list`, `camera_solve`, `camera_list`; cameras are
+  no longer limited to the built-in names.
+- Tests: `tests/test_blend_crack.py` (9 tests), one more each in `test_server.py` and `test_mcp.py`.
+
+Changed: looks can leave the painted texture alone
+- `hp look apply NAME --only display` changes the game light, outline and light steps only; the texture, layers, palettes and
+  style knobs stay as they are, pixel for pixel. `--only all` is the old behaviour. Without `--only`, a project that shows an
+  imported picture gets `display` (and says so), any other project gets `all` as before. Editor: a checkbox above the looks.
+  MCP: `look_apply` takes `only`. Tests: `tests/test_look_display.py`.
+
+Good to know
+- The parts that depend only on the mesh are kept in `cache/<set>/` (up to about 40 MB per border at 1024); the first
+  evaluate after adding a border takes a few seconds longer.
+- `material_blend` needs two materials in the set. Smart materials keep it and leave crack lines out.
+- Existing projects give the same texture as before, pixel for pixel, until one of these layers is added.
 
 ## 0.1.7 (24/12/2026) - two terrain smart materials
 

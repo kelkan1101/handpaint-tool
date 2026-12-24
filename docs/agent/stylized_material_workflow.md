@@ -29,6 +29,8 @@ one UV layout. HandPaint works the same way.
 | Rust leaks, grunge, dirt, moss (smart masks) | generators `rust`, `dirt`, `moss` (image layer with `params.recipe`) |
 | Material breakup (per stone face, per plank) | generator `face_patches`, `region_fill` after `lineart_generate`, `brush_breakup` |
 | Blur + histogram scan to drop photo detail | `bands` in generators and `form_light`, `brush_breakup.levels`, `stylize` |
+| Soft border between two materials (moss on rock, grass on wall) | `material_blend` (follows colour changes; two materials needed) |
+| Cracks drawn by hand, also traced from a picture | `crack_add` with a crack brush; `camera_solve` first to place them in pixels of the picture |
 | Hand-painted fixes and details on a black mask | `paint` layer (`paint_strokes`) |
 | Outlines / ink | `lineart`, generator `hand_line` |
 | Smart material | `smart_save` / `smart_apply` (generated layers are made again from the new model's bakes) |

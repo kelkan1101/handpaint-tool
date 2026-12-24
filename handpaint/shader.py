@@ -183,6 +183,7 @@ def cel_resolve(raw: dict, settings: dict) -> dict:
 def cel_materials(p) -> dict:
     """{material: raw cel data} over every set of the project."""
     from . import style
+    from .looks import display_stack
     from .stack import Stack
 
     knobs = style.get(p)["knobs"]
@@ -190,7 +191,8 @@ def cel_materials(p) -> dict:
     for name in p.set_names():
         st = Stack(p, name)
         if st.data:
-            out.update(cel_raw(st.data, st.materials(), knobs))
+            data, kn = display_stack(p, st.data, knobs)
+            out.update(cel_raw(data, st.materials(), kn))
     return out
 
 

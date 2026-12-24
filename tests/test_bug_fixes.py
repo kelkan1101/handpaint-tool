@@ -110,6 +110,11 @@ class EvenAO(unittest.TestCase):
                                      (self.flat(0.5, 1, 0.012), uv)])
         a = self.ao(low, high)
         self.assertGreater(a[40:216, 148:224].min(), 0.8)     # the covered strip under the top piece would be 0
+        ok("bake", self.tmp / "p.hpp", "--maps", "position", "--samples", "1")
+        rec = json.loads((self.tmp / "p.hpp/project.json").read_text("utf-8"))["bakes"]
+        maps = next(iter(rec.values()))["maps"]
+        self.assertLessEqual({"ao", "position", "relief"}, set(maps))
+        self.assertAlmostEqual(maps["relief"]["range_m"], 0.012, delta=0.004)     # the top piece, not the covered one
 
     def test_right_angle_crevice_is_half_dark(self):
         """A solid step: floor and wall meet at 90 degrees, so half of the sky is hidden (0.1.7 reads it lighter, 0.7 here)."""

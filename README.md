@@ -273,6 +273,7 @@ A look sets style knobs, layer settings, palette and the game shader in one step
 hp look list
 hp look show anime_tuoi
 hp look apply examples/stone_wall_block.hpp anime_tuoi
+hp look apply P anime_tuoi --only display      # game light and outline only; the painted texture stays as it is
 hp evaluate examples/stone_wall_block.hpp
 ```
 
@@ -325,6 +326,50 @@ Web editor: Vẽ tay tool, mode Vẽ / Tẩy / Khoét / Trả lại, preset list
 See `examples/bo_co_va_khoet_alpha.png`.
 
 Extra stroke options (from the hand-painted workflow): `"brush": "vuong"` is a flat square tip for blocky strokes; `"pressure": [..]` gives pen pressure 0..1 per point, which scales flow along a tip stroke; `"mirror": "x"|"y"|"z"` also paints the stroke mirrored across the model's middle. In the editor: **Đối xứng** picks the mirror axis, **Lực bút** uses a stylus's pressure, and **Hút màu** (key P) takes the colour under the next click.
+
+## Soft border between two materials
+
+Layer type `material_blend` mixes the colours the layers below have on both sides of a border, by the real distance over
+the model. Nothing is saved as a picture: change the moss colour and the border follows.
+
+```
+hp layer add P --type material_blend --params '{"a": "M_Rock", "b": "M_Moss"}'
+```
+
+- `a` ground, `b` the cover on it (moss, grass, dirt); left out, they are filled in. The set needs two materials.
+- `style`: `brush` (ragged like brush hairs, default), `fade` (even), `steps` (flat steps, for cel art).
+- `width_a`, `width_b` metres it reaches into each side, `ragged`, `spots` (loose dabs near the border), `strength`,
+  `meet` (how much of `b` right at the contact). Sizes are multiplied by `size_scale`, set from the model's size.
+- It goes under ink, cracks and hand strokes unless `--index` says otherwise. Two materials of nearly the same colour
+  change very little. A set whose moss is only a mask on one material has no border to blend; soften that mask instead.
+
+## Cracks
+
+A crack is a line on the model plus a crack brush: how width and darkness run along it, how it kinks, which branches grow
+from it. The dark core and the thin light rim come from the colours below, so one brush fits any stone.
+
+```
+hp crack brushes                                              # nut_chinh, nut_toc, khia_mep, nut_y, nut_giua
+hp crack add P --lines '[{"points": [[x,y,z],...], "brush": "nut_toc"}]' [--level nhat]
+hp crack list P | hp crack remove P c1,c4 | hp crack level P nhat     # nhat: 30% fainter, half width
+```
+
+The first point is where the crack opens. Brushes are in `brushes/cracks.json`; `<project>/brushes/cracks.json` adds or
+changes some for one project. Cracks belong to one mesh, so a smart material leaves drawn lines out; a `crack_lines` layer
+with an `auto` recipe (`per_m2`, `length`, `brushes`, `seed`) gets new lines on each model it is applied to.
+
+Over a reference picture: match the model to it once, from 6 or more pairs of a pixel and the same corner on the model
+(at different depths, not all on one face), then give points in pixels of that picture.
+
+```
+hp camera solve P --image ref.png --pairs '[[px,py,x,y,z],...]' --name anh_mau      # says how far off it is
+hp crack add P --camera anh_mau --lines '[{"points": [[px,py],...]}]'
+hp preview P --camera anh_mau                                                       # any command that takes a camera
+```
+
+Web editor: tool **Vết nứt** draws by dragging, deletes by clicking, and **Khớp ảnh mẫu…** takes the picture and the pairs,
+then lays the picture over the model to trace. MCP: `crack_add`, `crack_list`, `crack_remove`, `crack_level`,
+`crack_brush_list`, `camera_solve`, `camera_list`.
 
 ## Coloured light baked into a layer
 
@@ -465,7 +510,7 @@ hp smart list
 hp smart show terrain_rock_grass_m05
 hp smart save-from P.hpp --as my_cliff [--label "..."] [--keep-uv] [--force]
 hp new NEW_LOW.fbx --high NEW_HIGH.fbx --size 1024 && hp bake NEW.hpp
-hp smart apply my_cliff NEW.hpp [--map slot=material,...] [--scale auto|1|N] [--keep-style] [--no-evaluate]
+hp smart apply my_cliff NEW.hpp [--map slot=material,... | --to material,...] [--scale auto|1|N] [--keep-style] [--no-evaluate]
 hp smart regen NEW.hpp [--layer L5,L9]          # make the generated layers again (hp bake does it too)
 hp smart generators                              # what a recipe can use
 ```
@@ -475,6 +520,31 @@ slot name is one of them, else in order (slot 1 to material 1 ...), or as `--map
 default) scales the generators' sizes in metres (crack width and length, patch size, grass rim, edge band) by the
 new model's bounding-box diagonal against the one it was saved from; `--scale 1` keeps the metres as saved.
 Smart materials live in `<library>/smart/<name>/smart.json` (+ `preview.png`, and `images/` with `--keep-uv`).
+
+**One material at a time.** `--to Roof` puts a smart material on the material `Roof` only. The layers of the other
+materials stay and get a mask that keeps them off `Roof`; soft borders, ink and cracks without a mask stay on top. Style
+knobs and look are left alone. Applying another one to `Roof` later replaces only what was there.
+
+```
+hp smart apply std_wall HOUSE.hpp --to Wall && hp smart apply std_roof_tile HOUSE.hpp --to Roof
+```
+
+**Standard library (0.1.9).** `std_rock`, `std_rock_grass`, `std_wall`, `std_roof_tile`, `std_wood` share one order of layers, so
+what you learn on one holds for all:
+
+| group | what it does | map |
+|---|---|---|
+| 01 | base colour | palette |
+| 02 | dark foot, light top | position |
+| 03 | rust-shaped tonal patches | rust texture |
+| 04 | each stone, tile or plank its own tone | part |
+| 05, 06 | dark form, light form | ao, relief, normal |
+| 07 | grain of the kind (strokes, glaze, wood grain) | part, position |
+| 08, 09 | dark line in creases, light line on edges, then cracks | curvature from normal + position |
+| 10 | cover: grass, its colour is the role `wear` | normal, position |
+
+For the best result the high poly has one loose piece per stone, tile or plank, rounded edges and real joints. Sizes are
+metres for props of 1 to 3 m; use `--scale` for much larger or smaller ones. `tools/make_std_library.py` writes the five files.
 
 Generated image layers: add one with a recipe and the picture is made at once, e.g.
 `hp layer add P.hpp --type image --name cracks --params '{"recipe":{"gen":"cracks","material":"M_Rock","near":"M_Grass"}}'`.

@@ -70,6 +70,14 @@ LAYER_TYPES = {
     "lineart": {"role": "ink", "sources": ["hard_edge", "material_border", "open_edge", "pattern"],
                 "edges": "all", "width_px": 4.5, "pattern_width_px": 3.0, "taper_px": 6.0,
                 "wobble": 0.35, "breakup": 0.25, "seed": 7},
+    # soft border between two materials, from the colours below on both sides (handpaint/border.py)
+    "material_blend": {"a": None, "b": None, "width_a": 0.20, "width_b": 0.075, "meet": 0.58,
+                       "strength": 1.0, "style": "brush", "ragged": 0.6, "scale": 0.28, "steps": 2,
+                       "spots": 0.4, "soft_px": 5.0, "size_scale": None, "seed": 5},
+    # cracks as lines on the model, dark core plus thin light lip (handpaint/cracks.py); auto = how a smart material
+    # draws the first lines on a new model (standard.auto_cracks), null = drawn by hand only
+    "crack_lines": {"lines": [], "width_scale": 1.0, "dark": 0.62, "tint": None, "lip": 0.45, "lip_side": 1.0,
+                    "wobble": 0.5, "size_scale": None, "auto": None},
     # hand strokes (agent or artist): list of strokes, see paint.py
     "paint": {"strokes": [], "seed": 41},
     # a coloured light shining on the model, painted into the texture in steps (cel look).
@@ -84,7 +92,9 @@ LAYER_TYPES = {
     # multiplies the layers below by twice its value (a frozen color_light); kind "rgba" uses its alpha
     # recipe: made from the bakes + mesh by a generator (handpaint/generators.py), so `hp smart regen`
     # can make it again on another model; null = a fixed picture for these UVs
-    "image": {"file": "", "kind": "color", "recipe": None},
+    # kind "mask": the PNG is a grey mask only; the colour is the palette role `role`, mixed `from_below` (0..1)
+    # with the colour underneath times `below_gain`, so a new palette recolours it without making the PNG again
+    "image": {"file": "", "kind": "color", "recipe": None, "role": "base", "from_below": 0.0, "below_gain": 1.0},
     # light or shadow painted into the colours below from a map, in flat steps (PBR conversion):
     # source is a map name (pbr_occlusion, pbr_lit, pbr_ridge, ao, curvature...) or a mask spec;
     # amount > 0 lightens, < 0 darkens; tint pulls toward the palette role tint_role
@@ -241,6 +251,19 @@ class Stack:
             r = over.get("role")
             if r is not None and r not in ROLES:
                 raise HPError("unknown_role", f"unknown palette role '{r}'", known=ROLES)
+        if layer["type"] in ("material_blend", "crack_lines") and layer["params"].get("size_scale") is None:
+            from .border import model_scale
+            layer["params"]["size_scale"] = model_scale(self.p)   # sizes in proportion to the model
+        if layer["type"] == "material_blend":
+            from .border import auto_materials, validate as validate_blend
+            validate_blend(auto_materials(layer["params"], self.materials()), self.materials())
+        if layer["type"] == "crack_lines":
+            from .cracks import new_ids, validate as validate_cracks
+            validate_cracks(layer["params"], self.p.root)
+            if layer["params"].get("auto") is not None:
+                from .standard import check_auto
+                layer["params"]["auto"] = check_auto(layer["params"]["auto"], self.materials(), self.p.root)
+            new_ids(layer["params"]["lines"], [])
         if layer["type"] == "gradient_map":
             from .finish import validate_stops
             validate_stops(layer["params"].get("stops"))
@@ -259,8 +282,8 @@ class Stack:
         if layer["type"] == "image" and layer["params"].get("recipe") is not None:
             from .generators import validate as validate_recipe
             validate_recipe(layer["params"]["recipe"], self.materials())
-            if layer["params"].get("kind") not in ("color", "light", "rgba"):
-                raise HPError("bad_value", "image kind must be color, light or rgba")
+            if layer["params"].get("kind") not in ("color", "light", "rgba", "mask"):
+                raise HPError("bad_value", "image kind must be color, light, rgba or mask")
         if layer["mask"] is not None:
             from .evaluate import validate_mask
             validate_mask(layer["mask"], self.materials())
@@ -277,6 +300,9 @@ class Stack:
         self.p.require_draft()
         self.ensure()
         prev = copy.deepcopy(self.data)
+        if ltype == "material_blend" and kw.get("index") is None:   # under the ink, cracks and hand strokes
+            top = [i for i, l in enumerate(self.data["layers"]) if l["type"] in ("lineart", "crack_lines", "paint")]
+            kw["index"] = top[0] if top else None
         layer = self._new_layer(ltype, **kw)
         self._save(f"layer add {layer['id']} {ltype}", prev)
         return layer

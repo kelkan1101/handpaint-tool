@@ -15,6 +15,10 @@ bakes, so they fit any baked model. `scale: auto` resizes patches and lines by m
 | `terrain_cliff_mossy` | Vách địa hình có rêu | warm brown cliff, dark foot and light top, thin cracks, highlights lit from the stone under them, colour-only moss on faces turned up | 16 |
 | `terrain_rock_bare` | Đá địa hình trơn | grey brown rock without moss, large flat brush patches, same cracks and highlights | 16 |
 | `terrain_rock_grass_m05` | Khối đá + cỏ địa hình (M05) | F's approved 9-layer terrain method, 2 slots (rock, grass) | 12 |
+| `std_rock`, `std_rock_grass`, `std_wall`, `std_roof_tile`, `std_wood` | Chuẩn · ... | the standard library: one shared order of ten layer groups driven by the bakes, see README "Standard library" | 13-16 |
+
+Start with the `std_*` one of the right kind when the model has a high poly. On a set with several materials pass
+`to: ["Roof"]` so the other materials keep their layers.
 
 Typical use:
 

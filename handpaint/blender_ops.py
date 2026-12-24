@@ -708,6 +708,18 @@ class _Projection:
         return out[iy, ix]
 
 
+def _relief(img, size, low_path, out_dir, bbox_min, bbox_size):
+    """Height of the high poly over the low one: from the position bake's float image, before it is cut to 0..1."""
+    from .meshio import read_glb
+    from .standard import write_relief
+    px = np.empty(size * size * 4, np.float32)
+    img.pixels.foreach_get(px)
+    ph = px.reshape(size, size, 4)[::-1, :, :3] * np.array(bbox_size, np.float32) + np.array(bbox_min, np.float32)
+    rng = write_relief(ph, read_glb(low_path), out_dir / "relief.png")
+    return {"file": str(out_dir / "relief.png"), "bits": 16, "seconds": 0.0, "from_highpoly": True,
+            "range_m": round(rng, 5)}
+
+
 def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: list[str],
               high_path: Path | None = None, log=print) -> dict:
     """Bake `maps` for the lowpoly into out_dir/<map>.png. Returns timings."""
@@ -772,6 +784,8 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
             path = out_dir / f"{kind}.png"
             _save_png(img, path, bits, smooth=settings.get("smooth_px", 1.2) if noisy else 0.0,
                       mask=_uv_mask(low, size) if noisy else None)
+            if kind == "position":
+                done["relief"] = _relief(img, size, low_path, out_dir, bbox_min, bbox_size)
             done[kind] = {"file": str(path), "bits": bits, "seconds": round(time.time() - t0, 1),
                           "from_highpoly": True, "projection": proj.stats}
             log(f"baked {kind} in {done[kind]['seconds']} s")
@@ -794,6 +808,8 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
         path = out_dir / f"{kind}.png"
         _save_png(img, path, bits, smooth=settings.get("smooth_px", 1.2) if noisy else 0.0,
                   mask=_uv_mask(low, size) if noisy else None)
+        if kind == "position" and use_high:
+            done["relief"] = _relief(img, size, low_path, out_dir, bbox_min, bbox_size)
         done[kind] = {"file": str(path), "bits": bits, "seconds": round(time.time() - t0, 1),
                       "from_highpoly": bool(use_high)}
         log(f"baked {kind} in {done[kind]['seconds']} s")
@@ -876,6 +892,7 @@ CAMERAS = {
     "top": ((0.0, 0.0, 0.0), True),
     "back": ((60.0, 0.0, -135.0), True),
 }
+SAVED_CAMERAS: dict = {}  # name -> camera solved from a reference picture (refcam.py), filled by the caller
 
 
 def render_maps_on_mesh(low_path: Path, bake_dir: Path, maps: list[str], out_dir: Path,
@@ -922,8 +939,21 @@ def render_maps_on_mesh(low_path: Path, bake_dir: Path, maps: list[str], out_dir
 
 
 def _make_camera(info, name):
-    from mathutils import Vector
+    from mathutils import Matrix, Vector
 
+    if name in SAVED_CAMERAS:
+        c = SAVED_CAMERAS[name]
+        cam_data = bpy.data.cameras.new("HP_Cam")
+        cam = bpy.data.objects.new("HP_Cam", cam_data)
+        bpy.context.scene.collection.objects.link(cam)
+        cam.matrix_world = Matrix.Translation(c["eye"]) @ Matrix(c["rot"]).transposed().to_4x4()
+        cam_data.sensor_width = 36
+        cam_data.lens = 36 * c["f"] / c["res"]
+        cam_data.shift_x = 0.5 - c["centre"][0] / c["res"]
+        cam_data.shift_y = c["centre"][1] / c["res"] - 0.5
+        far = max((Vector(p) - cam.matrix_world.translation).length for p in (info["bbox_min"], info["bbox_max"]))
+        cam_data.clip_start, cam_data.clip_end = far / 1000, far * 20
+        return cam
     rot, ortho = CAMERAS[name]
     cam_data = bpy.data.cameras.new("HP_Cam")
     cam = bpy.data.objects.new("HP_Cam", cam_data)

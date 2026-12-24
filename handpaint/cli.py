@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.9"
+VERSION = "0.1.10"
 
 
 def log(*a):
@@ -79,15 +79,25 @@ def cmd_new(a):
             bl.reset_scene()
             hobj = bl.import_as_single_mesh(high, bl.HIGHPOLY)
             bl.export_glb(hobj, p.highpoly_path)
+            from .standard import store_pieces
+            pieces = store_pieces(p, high)
         # radii from the largest object, so props laid out apart in one file bake like each one alone;
         # --bevel / --ao-distance / --curv-distance set them in metres
         diag = info.get("largest_part_diagonal") or math.dist(info["bbox_min"], info["bbox_max"])
         b = p.data["bake"]
-        b["bevel_radius"] = round(a.bevel if a.bevel is not None else 0.012 * diag, 4)
-        b["ao_distance"] = round(a.ao_distance if a.ao_distance is not None else 0.3 * diag, 4)
-        b["curv_distance"] = round(a.curv_distance if a.curv_distance is not None else 0.03 * diag, 4)
-        b["radius_from"] = "arguments" if None not in (a.bevel, a.ao_distance, a.curv_distance) else \
-            ("largest object diagonal" if info.get("largest_part_diagonal") else "mesh diagonal")
+        auto = {"bevel_radius": 0.012 * diag, "ao_distance": 0.3 * diag, "curv_distance": 0.03 * diag}
+        radius_from = "largest object diagonal" if info.get("largest_part_diagonal") else "mesh diagonal"
+        if high and pieces:
+            # a wall of stones or a tiled roof: radii that suit one stone, or every joint fills up
+            info["high_pieces"] = pieces
+            w = pieces["width"]
+            auto = {"bevel_radius": min(auto["bevel_radius"], 0.025 * w), "ao_distance": min(auto["ao_distance"], 1.2 * w),
+                    "curv_distance": min(auto["curv_distance"], 0.08 * w)}
+            radius_from = f"highpoly pieces ({pieces['count']}, about {w:.2f} m wide)"
+        b["bevel_radius"] = round(a.bevel if a.bevel is not None else auto["bevel_radius"], 4)
+        b["ao_distance"] = round(a.ao_distance if a.ao_distance is not None else auto["ao_distance"], 4)
+        b["curv_distance"] = round(a.curv_distance if a.curv_distance is not None else auto["curv_distance"], 4)
+        b["radius_from"] = "arguments" if None not in (a.bevel, a.ao_distance, a.curv_distance) else radius_from
         if high:
             b["maps"].append("normal_ts")
         p.data["mesh"].update(info)
@@ -219,9 +229,19 @@ def cmd_bake(a):
     if bad:
         raise HPError("unknown_map", f"unknown map(s): {', '.join(bad)}", known=list(BAKE_MAPS))
     size = a.size or p.data["texture_size"]
+    # relief and part come from the position bake, so asking for them means baking position
+    extra = {"relief", "part"} & set(maps)
+    maps = [m for m in maps if m not in extra]
+    if extra and "position" not in maps:
+        maps.append("position")
     _check_bake_size(p, set_name, size, maps)
     done = _bl().bake_maps(p.mesh_path, p.bake_dir(set_name), size, s, maps,
                            high_path=p.highpoly_path, log=log)
+    if "relief" in done:
+        from .standard import write_parts
+        n = write_parts(p, set_name)
+        if n:
+            done["part"] = {"file": str(p.bake_path(set_name, "part")), "bits": 16, "from_highpoly": True, "pieces": n}
     used = {k: s.get(k) for k in ("bevel_radius", "ao_distance", "curv_distance", "samples")}
     _record_bakes(p, set_name, size, {m: {**r, "size": size, "settings_used": used} for m, r in done.items()}, used)
     p.save()
@@ -245,9 +265,10 @@ def _check_bake_size(p, set_name, size, maps):
     from PIL import Image
 
     other = {}
+    new = {*maps, *(("relief", "part") if "position" in maps else ())}      # those two are remade with position
     for m in BAKE_MAPS:
         f = p.bake_path(set_name, m)
-        if m not in maps and f.exists():
+        if m not in new and f.exists():
             with Image.open(f) as im:
                 if im.size[0] != size:
                     other[m] = im.size[0]
@@ -263,6 +284,8 @@ def _record_bakes(p, set_name, size, maps, used=None):
     rec["size"] = size
     recs = rec.setdefault("maps", {})
     recs.update(maps)
+    for m in [m for m in recs if not p.bake_path(set_name, m).exists()]:
+        del recs[m]
     for m, r in recs.items():
         r["file"] = p.bake_path(set_name, m).relative_to(p.root).as_posix()
     if used is not None:
@@ -309,6 +332,7 @@ def cmd_render(a):
     if not maps:
         raise HPError("no_bakes", f"set '{set_name}' has no baked maps; run hp bake first")
     cams = a.camera.split(",")
+    _saved_cameras(p, cams)
     vdir = p.root / "cache" / "preview"
     views = {}
     for cam in cams:
@@ -342,6 +366,7 @@ def _render_stack(a, p, set_name):
     st.ensure()
     final, steps = _evaluate(p, st, keep_steps=True)
     cams = a.camera.split(",")
+    _saved_cameras(p, cams)
     vdir = p.root / "cache" / "preview"
     bl = _bl()
     imgs = {"final": final}
@@ -593,7 +618,8 @@ def cmd_smart(a):
         return smart.save_from(p, set_name, a.as_name, label=a.label, description=a.description,
                                keep_uv=a.keep_uv, force=a.force)
     if c == "apply":
-        out = smart.apply(p, set_name, a.name, mapping=_map_arg(a.map), keep_style=a.keep_style, scale=a.scale)
+        out = smart.apply(p, set_name, a.name, mapping=_map_arg(a.map), keep_style=a.keep_style, scale=a.scale,
+                          to=[x.strip() for x in (a.to or "").split(",") if x.strip()] or None)
         if not a.no_evaluate:
             from .stack import Stack
             p = Project.open(a.project)
@@ -1170,8 +1196,9 @@ def cmd_look(a):
         return {"ok": True, "look": looks.load(a.name)}
     if a.look_cmd == "apply":
         p = Project.open(a.project)
-        res = looks.apply(p, a.name, [p.resolve_set(a.set)] if a.set else None)
-        return {"ok": True, **res, "next": "run hp evaluate to see it; hp undo takes the look back"}
+        res = looks.apply(p, a.name, [p.resolve_set(a.set)] if a.set else None, a.only)
+        nxt = "hp preview --light game shows it" if res["only"] == "display" else "run hp evaluate to see it"
+        return {"ok": True, **res, "next": nxt + "; hp undo takes the look back"}
     raise HPError("bad_command", a.look_cmd)
 
 
@@ -1539,6 +1566,161 @@ def cmd_paint(a):
             "strokes_total": len(layer["params"]["strokes"]), "added": stored, "notes": notes}
 
 
+def _saved_cameras(p, names=()):
+    """Let Blender renders use the project's own cameras; a wrong name is told before Blender starts."""
+    from .refcam import load_all
+    bl = _bl()
+    bl.SAVED_CAMERAS.clear()
+    bl.SAVED_CAMERAS.update(load_all(p))
+    bad = [c for c in names if c not in bl.CAMERAS and c not in bl.SAVED_CAMERAS]
+    if bad:
+        raise HPError("unknown_camera", f"no camera {bad}", known=list(bl.CAMERAS) + list(bl.SAVED_CAMERAS))
+
+
+def cmd_camera_solve(a):
+    """Camera of a reference picture from point pairs; saved in the project, usable wherever a camera is named."""
+    from PIL import Image
+    from . import refcam
+
+    p = Project.open(a.project)
+    refcam.check_name(a.name, ("iso_game", "front", "three_quarter", "top", "back"))
+    img = Path(a.image)
+    if not img.is_file():
+        raise HPError("missing_file", "reference picture not found", file=str(img))
+    try:
+        size = max(Image.open(img).size)
+    except OSError:
+        raise HPError("bad_image", "the reference picture cannot be read", file=str(img)) from None
+    cam = refcam.solve(_read_json_or_file(a.pairs, "pairs"), size)
+    cam["pairs"] = _read_json_or_file(a.pairs, "pairs")
+    f = refcam.save(p, a.name, cam, img)
+    out = {"ok": True, "camera": a.name, "file": str(f), "image": cam["image"], "res": cam["res"],
+           "mean_error_px": cam["mean_error_px"], "error_px": cam["error_px"]}
+    if cam["mean_error_px"] > 0.006 * size:
+        worst = int(max(range(len(cam["error_px"])), key=lambda i: cam["error_px"][i]))
+        out["notes"] = [f"the fit is loose; check pair {worst + 1} first ({cam['error_px'][worst]} px off)"]
+    return out
+
+
+def cmd_camera_list(a):
+    from . import refcam
+
+    p = Project.open(a.project)
+    return {"ok": True, "cameras": [{"name": n, "res": c["res"], "image": c.get("image"), "pairs": len(c["error_px"]),
+                                     "mean_error_px": c["mean_error_px"]} for n, c in refcam.load_all(p).items()],
+            "built_in": ["iso_game", "front", "three_quarter", "top", "back"]}
+
+
+def cmd_camera_remove(a):
+    from . import refcam
+
+    refcam.remove(Project.open(a.project), a.name)
+    return {"ok": True, "removed": a.name}
+
+
+def _crack_layer(st, lid=None, need=True):
+    if lid:
+        _, layer = st.find(lid)
+        if layer["type"] != "crack_lines":
+            raise HPError("not_crack_layer", f"layer {layer['id']} is a {layer['type']} layer, not crack_lines")
+        return layer
+    have = [x for x in st.data["layers"] if x["type"] == "crack_lines"]
+    if not have and need:
+        raise HPError("no_crack_layer", "this set has no crack_lines layer; hp crack add makes one")
+    return have[-1] if have else None
+
+
+def cmd_crack_add(a):
+    """Add crack lines (points in metres, or pixels on a picture seen from --camera) to a crack_lines layer."""
+    from . import cracks, refcam
+
+    p, st = _stack(a)
+    known = cracks.brushes(p.root)
+    lines = _read_json_or_file(a.lines, "lines")
+    new, notes = [], []
+    if a.camera:
+        from .border import model_scale
+        from .picking import camera_info, ray_points, thin
+        res = a.res or (refcam.load(p, a.camera) or {}).get("res") or 512
+        cam, off = camera_info(p, [a.camera], res)[a.camera], 0.002 * model_scale(p)
+    for i, l in enumerate(lines if isinstance(lines, list) else [lines]):
+        if not isinstance(l, dict) or not isinstance(l.get("points"), list) or len(l["points"]) < 2:
+            raise HPError("bad_line", f"line {i} must be an object with points (2 or more)")
+        l = dict(l)
+        if l.setdefault("brush", a.brush) not in known:
+            raise HPError("unknown_brush", f"no crack brush '{l['brush']}'", known=list(known))
+        l.setdefault("seed", i + 1)
+        if not a.camera:
+            new.append(l)
+            continue
+        try:
+            pieces, missed = ray_points(p, st.materials(), cam, l["points"])
+        except (TypeError, ValueError):
+            raise HPError("bad_line", f"line {i}: with --camera the points are [px, py]") from None
+        if not pieces:
+            raise HPError("off_mesh", f"line {i} does not land on the mesh", camera=a.camera, res=res)
+        if missed or len(pieces) > 1:
+            notes.append(f"line {i}: " + ", ".join(([f"{missed} sample(s) missed the mesh"] if missed else [])
+                         + ([f"cut into {len(pieces)} where it jumps to a surface further away"] if len(pieces) > 1 else [])))
+        for q in pieces:
+            new.append({**{k: v for k, v in l.items() if k != "id"}, "points": thin(q, off).tolist()})
+    layer = None if a.new else _crack_layer(st, a.layer, need=False)
+    if layer:
+        old = [] if a.clear else layer["params"]["lines"]
+        cracks.new_ids(new, old)
+        layer = st.update(layer["id"], params={"lines": old + new})
+    else:
+        ink = [i for i, l in enumerate(st.data["layers"]) if l["type"] == "lineart"]
+        lv = cracks.LEVELS[a.level or "vua"]
+        cracks.new_ids(new, [])
+        layer = st.add("crack_lines", name=a.name or "Vết nứt", index=ink[0] if ink else None, opacity=lv["opacity"],
+                       params={"lines": new, "width_scale": lv["width_scale"]},
+                       mask={"material": a.material} if a.material else None)
+    return {"ok": True, "layer": layer["id"], "added": [l["id"] for l in new],
+            "lines_total": len(layer["params"]["lines"]), "notes": notes}
+
+
+def cmd_crack_list(a):
+    p, st = _stack(a)
+    out = []
+    for x in st.data["layers"]:
+        if x["type"] == "crack_lines":
+            out.append({"layer": x["id"], "name": x["name"], "opacity": x["opacity"],
+                        "width_scale": x["params"]["width_scale"],
+                        "lines": [{k: l.get(k) for k in ("id", "brush", "width", "strength", "seed")}
+                                  | {"start": l["points"][0], "end": l["points"][-1], "points": len(l["points"])}
+                                  for l in x["params"]["lines"]]})
+    return {"ok": True, "layers": out}
+
+
+def cmd_crack_remove(a):
+    p, st = _stack(a)
+    layer = _crack_layer(st, a.layer)
+    ids = [x for x in a.ids.split(",") if x]
+    have = [l["id"] for l in layer["params"]["lines"]]
+    bad = [x for x in ids if x not in have]
+    if bad:
+        raise HPError("unknown_line", f"no crack line {bad} on layer {layer['id']}", known=have)
+    layer = st.update(layer["id"], params={"lines": [l for l in layer["params"]["lines"] if l["id"] not in ids]})
+    return {"ok": True, "layer": layer["id"], "removed": ids, "lines_total": len(layer["params"]["lines"])}
+
+
+def cmd_crack_level(a):
+    from .cracks import LEVELS
+
+    p, st = _stack(a)
+    lv = LEVELS[a.level]
+    layer = st.update(_crack_layer(st, a.layer)["id"], params={"width_scale": lv["width_scale"]}, opacity=lv["opacity"])
+    return {"ok": True, "layer": layer["id"], "level": a.level, **lv}
+
+
+def cmd_crack_brushes(a):
+    from .cracks import brushes
+
+    root = Path(a.project).resolve() if a.project else None
+    return {"ok": True, "brushes": [dict(name=k, **v) for k, v in brushes(root).items()]}
+
+
 def cmd_brush_list(a):
     from .paint import presets, tip_names
 
@@ -1620,7 +1802,9 @@ def _cel_preview_inputs(p, st, sh):
     img = np.round((np.clip(mid, 0, n - 1) + 0.5) / n * 255).astype(np.uint8)
     mid_png = out_dir / "cel_mid.png"
     Image.fromarray(img, "L").convert("RGB").save(mid_png)
-    raw = shader_mod.cel_raw(st.data, mats, style.get(p)["knobs"])
+    from .looks import display_stack
+    data, knobs = display_stack(p, st.data, style.get(p)["knobs"])
+    raw = shader_mod.cel_raw(data, mats, knobs)
     return out_dir / "albedo_flat.png", {"mid_png": mid_png, "mats": [shader_mod.cel_resolve(raw[m], sh) for m in mats]}
 
 
@@ -1691,6 +1875,7 @@ def cmd_preview(a):
         tex = tex.with_name(tex.stem + "_ink.png")
         ImageChops.multiply(base, ink.resize(base.size)).save(tex)
     cams = a.camera.split(",")
+    _saved_cameras(p, cams)
     if a.light == "game":
         # what the game shader shows: painted colour, tinted cast shadows, silhouette outline
         from . import shader as shader_mod
@@ -1966,6 +2151,8 @@ def build_parser():
     x = ss.add_parser("apply", help="replace a set's stack with a smart material and make its generated layers")
     x.add_argument("name"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--map", help="slot=material,... (default: by name, else in order)")
+    x.add_argument("--to", help="put it on these materials only and keep the layers of the others "
+                                "(a one-slot smart material can go on several: --to Wall,Tower)")
     x.add_argument("--keep-style", action="store_true", help="keep this project's style knobs")
     x.add_argument("--scale", default="auto",
                    help="scale the generated layers' sizes in metres (cracks, patches, rims): auto (default) = by "
@@ -2114,6 +2301,9 @@ def build_parser():
     x = ss.add_parser("list")
     x = ss.add_parser("show"); x.add_argument("name")
     x = ss.add_parser("apply"); x.add_argument("project"); x.add_argument("name"); x.add_argument("--set")
+    x.add_argument("--only", choices=["auto", "display", "all"], default="auto",
+                   help="display: game light and outline only, the painted texture stays as it is; all: also knobs, layers "
+                        "and palettes; auto (default): display when the project shows an imported picture, else all")
     s.set_defaults(fn=cmd_look)
 
     s = sub.add_parser("export", help="export for a game: web (glb + albedo + three.js material) or unity (FBX + URP shader + import script)")
@@ -2168,6 +2358,36 @@ def build_parser():
     s.add_argument("--carve", metavar="LAYER", help="cut (or with restore: true, put back) the alpha of any layer")
     s.add_argument("--brush", help="brush preset for strokes that name none (hp brush list)")
     s.set_defaults(fn=cmd_paint)
+
+    s = sub.add_parser("camera", help="cameras solved from a reference picture")
+    cs = s.add_subparsers(dest="camera_cmd", required=True)
+    x = cs.add_parser("solve", help="work out the camera of a picture from 6 or more point pairs and save it")
+    x.add_argument("project"); x.add_argument("--image", required=True)
+    x.add_argument("--pairs", required=True, help="[[px, py, x, y, z], ...] or @file: pixel on the picture, point in metres")
+    x.add_argument("--name", default="anh_mau"); x.set_defaults(fn=cmd_camera_solve)
+    x = cs.add_parser("list"); x.add_argument("project"); x.set_defaults(fn=cmd_camera_list)
+    x = cs.add_parser("remove"); x.add_argument("project"); x.add_argument("name"); x.set_defaults(fn=cmd_camera_remove)
+
+    s = sub.add_parser("crack", help="cracks: lines on the model drawn with a crack brush")
+    cs = s.add_subparsers(dest="crack_cmd", required=True)
+    x = cs.add_parser("add", help="add crack lines to the crack layer (made when missing)")
+    x.add_argument("project"); x.add_argument("--set")
+    x.add_argument("--lines", required=True, help='[{"points": [[x,y,z],...], "brush", "width", "strength", "seed"}, ...] '
+                   "or @file; with --camera the points are [px, py] on that camera's picture. First point = the open end")
+    x.add_argument("--brush", default="nut_chinh", help="for lines that name none (hp crack brushes)")
+    x.add_argument("--camera"); x.add_argument("--res", type=int, help="picture size the pixels are measured on")
+    x.add_argument("--layer"); x.add_argument("--new", action="store_true", help="on a new layer")
+    x.add_argument("--clear", action="store_true", help="replace the layer's lines")
+    x.add_argument("--material", help="new layer: only on this material"); x.add_argument("--name")
+    x.add_argument("--level", choices=["vua", "nhat"], help="new layer: normal, or 30%% fainter at half width")
+    x.set_defaults(fn=cmd_crack_add)
+    x = cs.add_parser("list"); x.add_argument("project"); x.add_argument("--set"); x.set_defaults(fn=cmd_crack_list)
+    x = cs.add_parser("remove"); x.add_argument("project"); x.add_argument("ids", help="c1,c4")
+    x.add_argument("--set"); x.add_argument("--layer"); x.set_defaults(fn=cmd_crack_remove)
+    x = cs.add_parser("level", help="how strongly all cracks show: vua, or nhat (30%% fainter, half width)")
+    x.add_argument("project"); x.add_argument("level", choices=["vua", "nhat"])
+    x.add_argument("--set"); x.add_argument("--layer"); x.set_defaults(fn=cmd_crack_level)
+    x = cs.add_parser("brushes"); x.add_argument("project", nargs="?"); x.set_defaults(fn=cmd_crack_brushes)
 
     s = sub.add_parser("brush", help="brush presets and alpha tips")
     bs = s.add_subparsers(dest="brush_cmd", required=True)

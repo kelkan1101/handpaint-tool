@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
+import { createCrackTool } from './crack.js';
 import { createPaintedMaterial, createOutline, updateHandpaint, setupShadowLight, DEFAULTS as SHADER_DEFAULTS } from './hp_material.js';
 
 const HP = window.HP || {};
@@ -33,6 +34,14 @@ const LiveAPI = {
   },
   importMesh(body) { return this.post('api/import', body); },
   async brushes() { return (await fetch('api/brushes')).json(); },
+  async cameras() { return (await fetch('api/cameras')).json(); },
+  cameraPicture(name) { return `api/camera-picture?name=${encodeURIComponent(name)}&v=${Date.now()}`; },
+  async solveCamera(file, name, pairs) {
+    const r = await fetch('api/camera', { method: 'POST', body: file, headers: {
+      'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Filename': encodeURIComponent(file.name),
+      'X-HP-Name': encodeURIComponent(name), 'X-HP-Pairs': JSON.stringify(pairs) } });
+    return r.json();
+  },
   async importBaseColor(file, set) {
     const r = await fetch('api/basecolor', { method: 'POST', body: file, headers: {
       'X-HP-Token': HP.token, 'X-HP-Project': encodeURIComponent(window.__hpProject || ''), 'X-HP-Filename': encodeURIComponent(file.name), 'X-HP-Set': set || '' } });
@@ -71,8 +80,9 @@ const TYPE_VN = {
   wear: 'cũ mòn', brush_breakup: 'nét cọ', lineart: 'nét mực', paint: 'tô tay',
   color_light: 'ánh sáng màu', image: 'ảnh', tone: 'tông sáng tối',
   gradient_map: 'gradient map', thickness_glow: 'phát sáng chỗ mỏng', slope_blur: 'kéo bẩn', stylize: 'cách điệu nét cọ',
-  final_pass: 'hoàn thiện cuối',
+  final_pass: 'hoàn thiện cuối', material_blend: 'hoà mép vật liệu', crack_lines: 'vết nứt',
 };
+const BLEND_STYLE_VN = { brush: 'Cọ xơ', fade: 'Mờ đều', steps: 'Chia bậc' };
 const KNOB_VN = { light_dark: 'Sáng tối', edge_emphasis: 'Độ đậm cạnh', cleanliness: 'Độ sạch', detail_density: 'Độ dày chi tiết', warmth: 'Ấm lạnh' };
 const PATTERNS = ['none', 'ashlar', 'flagstone', 'bricks', 'planks', 'shingles', 'panels', 'clumps', 'rings'];
 const PATTERN_VN = { none: 'không', ashlar: 'đá xếp hàng', flagstone: 'đá lát', bricks: 'gạch', planks: 'ván gỗ', shingles: 'ngói', panels: 'tấm', clumps: 'khóm lá', rings: 'đá lát vòng tròn' };
@@ -184,6 +194,7 @@ async function refreshData() {
   if (meshRoot) applyMaterials();
   S.overrides = null; // reloaded when the regions tab opens
   if (S.tool === 'ink') await loadStrokes(); else S.strokes = null;
+  if (S.tool === 'crack') crackTool.refresh();
   renderTop();
   renderPanelSoon();
 }
@@ -299,7 +310,12 @@ function panelLayers(P) {
     el.querySelector('.down').onclick = () => edit(['layer', 'move'], [l.id, '--set', S.set, '--to', String(idx - 1)]);
     el.querySelector('.name').onclick = () => { S.open.has(l.id) ? S.open.delete(l.id) : S.open.add(l.id); renderPanel(); };
     if (S.open.has(l.id)) {
-      const keys = Object.keys(l.params || {}).filter((k) => k !== 'strokes');
+      const shown = l.type === 'material_blend' ? ['a', 'b', 'style', 'width_a', 'width_b', 'ragged', 'spots', 'strength']
+        : l.type === 'crack_lines' ? ['lines', 'width_scale', 'dark', 'lip', 'wobble', 'lip_side'] : [];
+      const keys = Object.keys(l.params || {}).filter((k) => k !== 'strokes' && !shown.includes(k));
+      const slide = (k, label, min, max, step, unit = '') => `<div class="slider needs-draft"><span>${label}</span><input type="range" data-lp="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${l.params[k]}"><span class="v">${l.params[k]}${unit}</span></div>`;
+      const pick = (k, label, opts) => `<div class="slider needs-draft"><span>${label}</span><select data-lp="${k}">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === l.params[k] ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select><span></span></div>`;
+      const mats = Object.keys(S.palettes).map((m) => [m, m]);
       const body = h(`<div class="body">
         <div class="kv">${keys.map((k) => `<label>${esc(k)}</label>${paramInput(k, l.params[k])}`).join('')}
           <label>blend</label><select data-blend>${BLENDS.map((b) => `<option ${b === l.blend ? 'selected' : ''}>${b}</option>`).join('')}</select>
@@ -312,9 +328,26 @@ function panelLayers(P) {
           <div class="slider needs-draft"><span>Đậm vùng tối</span><input type="range" data-cl="shadow_amount" min="0" max="1" step="0.05" value="${l.params.shadow_amount}"><span class="v">${l.params.shadow_amount}</span></div>
           <p class="muted small">Chỉnh đến khi ưng, rồi bấm “Chốt thành layer ảnh” để vẽ ánh sáng này thành ảnh tĩnh nhẹ cho game. Bật “line” để có viền nét tay ở ranh sáng tối.</p>
         </div>` : ''}
+        ${l.type === 'material_blend' ? `<div class="cl">
+          ${pick('a', 'Vật liệu nền', mats)}${pick('b', 'Vật liệu phủ', mats)}
+          ${pick('style', 'Kiểu mép', Object.entries(BLEND_STYLE_VN))}
+          ${slide('width_a', 'Lan ra nền', 0, 1, 0.01, ' m')}${slide('width_b', 'Lan vào lớp phủ', 0, 0.5, 0.005, ' m')}
+          ${slide('ragged', 'Độ xơ', 0, 1, 0.05)}${slide('spots', 'Đốm lẻ quanh mép', 0, 1, 0.05)}${slide('strength', 'Độ mạnh', 0, 1, 0.05)}
+          <p class="muted small">Màu lấy từ hai bên mép, nên đổi màu vật liệu thì mép tự đổi theo. Vật liệu phủ là rêu, cỏ, đất…</p>
+        </div>` : ''}
+        ${l.type === 'crack_lines' ? `<div class="cl">
+          <p class="muted small">${(l.params.lines || []).length} vết nứt. Dùng công cụ Vết nứt trên khung 3D để vẽ thêm hoặc xoá.</p>
+          <div class="row needs-draft"><span class="small">Cả lớp</span><button class="lv" data-lv="vua">Vừa</button><button class="lv" data-lv="nhat" title="Nhạt hơn 30%, nét mảnh một nửa">Nhạt</button></div>
+          ${slide('width_scale', 'Độ dày ×', 0.2, 3, 0.05)}${slide('dark', 'Độ tối', 0, 1, 0.02)}${slide('lip', 'Viền sáng', 0, 1, 0.05)}${slide('wobble', 'Độ gãy', 0, 2, 0.05)}
+          ${pick('lip_side', 'Viền sáng ở', [[1, 'phía dưới'], [-1, 'phía trên']])}
+        </div>` : ''}
         ${l.type === 'paint' ? `<p class="muted small">${(l.params.strokes || []).length} nét cọ. Dùng công cụ Cọ trên khung 3D để tô thêm.</p>` : ''}
         ${(l.carve || []).length ? `<p class="muted small">${l.carve.length} nét khoét trên lớp này (công cụ Cọ, kiểu “Khoét layer”).</p>` : ''}
         ${l.material_params ? `<p class="muted small">Riêng từng material: ${esc(Object.keys(l.material_params).join(', '))}</p>` : ''}
+        ${STD_KNOBS[l.params?.recipe?.gen] ? `<div class="cl">
+          ${STD_KNOBS[l.params.recipe.gen].map(([k, label, min, max, step, unit = '']) => `<div class="slider needs-draft"><span>${label}</span><input type="range" data-rp="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${l.params.recipe[k]}"><span class="v">${l.params.recipe[k]}${unit}</span></div>`).join('')}
+          ${l.params.kind === 'mask' ? pick('role', 'Màu lấy từ', ROLES.map((r) => [r, ROLE_VN[r]])) + slide('from_below', 'Pha màu bên dưới', 0, 1, 0.05) : ''}
+        </div>` : ''}
         ${l.type === 'image' && l.params?.recipe ? `<p class="muted small">Lớp tự sinh (${esc(l.params.recipe.gen)}) từ bake và mesh: sửa recipe rồi Lưu thông số là tính lại; smart material dựng lại lớp này trên model khác.</p>` : ''}
         <div class="row" style="margin-top:8px">
           <button class="primary save needs-draft">Lưu thông số</button>
@@ -354,6 +387,16 @@ function panelLayers(P) {
         r.oninput = () => { r.nextElementSibling.textContent = r.value + unit; };
         r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ [r.dataset.cl]: parseFloat(r.value) })]);
       });
+      body.querySelectorAll('[data-lp]').forEach((r) => {
+        const num = typeof l.params[r.dataset.lp] === 'number';
+        if (r.type === 'range') r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
+        r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ [r.dataset.lp]: num ? parseFloat(r.value) : r.value })]);
+      });
+      body.querySelectorAll('[data-rp]').forEach((r) => {
+        r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
+        r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ recipe: { ...l.params.recipe, [r.dataset.rp]: parseFloat(r.value) } })]);
+      });
+      body.querySelectorAll('.lv').forEach((b) => { b.onclick = () => edit(['crack', 'level'], [b.dataset.lv, '--set', S.set, '--layer', l.id]); });
       const bk = body.querySelector('.bake');
       if (bk) bk.onclick = () => edit(['light', 'bake'], [l.id, '--set', S.set]);
       const uc = body.querySelector('.uncarve');
@@ -568,8 +611,11 @@ function panelStyle(P) {
 }
 
 async function panelLooks(P) {
+  const imported = S.layers.some((l) => l.type === 'image' && l.enabled && l.params?.file && !l.params.recipe);
   const box = h(`<div style="margin-top:14px"><h4 style="margin:0 0 4px">Look có sẵn</h4>
-    <p class="muted small">Một lần bấm đổi cả núm phong cách, lớp, palette và shader game. Hoàn tác được như mọi sửa khác.</p><div class="looks"></div></div>`);
+    <p class="muted small">Một lần bấm đổi cả núm phong cách, lớp, palette và shader game. Hoàn tác được như mọi sửa khác.</p>
+    <label class="small"><input type="checkbox" class="disp" ${imported ? 'checked' : ''}> Chỉ đổi ánh sáng và viền trong game, giữ nguyên texture đã vẽ</label>
+    <div class="looks"></div></div>`);
   P.append(box);
   const list = box.querySelector('.looks');
   let r;
@@ -582,7 +628,12 @@ async function panelLooks(P) {
     const el = h(`<div class="row needs-draft" style="margin-top:6px;align-items:flex-start">
       <div style="flex:1"><b>${esc(lk.label || lk.name)}</b>${lk.name === cur ? ' <span class="small muted">(đang dùng)</span>' : ''}
       <div class="small muted">${esc(lk.note || '')}</div></div><button>Áp look</button></div>`);
-    el.querySelector('button').onclick = () => edit(['look', 'apply'], [lk.name]);
+    el.querySelector('button').onclick = () => {
+      const disp = box.querySelector('.disp').checked;
+      edit(['look', 'apply'], [lk.name, '--only', disp ? 'display' : 'all']).then((r) => {
+        if (r.ok && disp && S.light !== 'game') toast('Đã đổi ánh sáng và viền. Bấm “Ánh sáng game” để xem.');
+      });
+    };
     list.append(el);
   }
 }
@@ -703,6 +754,19 @@ async function panelLibrary(P) {
   await panelSmart(P, mats);
 }
 
+// the few numbers worth a slider in the layers of the standard library (std_*); the rest stays in the recipe
+const STD_KNOBS = {
+  std_form: [['radius', 'Độ rộng khối', 0.01, 0.3, 0.005, ' m'], ['breakup', 'Độ loang', 0, 1, 0.05]],
+  std_part_tone: [['value', 'Lệch sáng tối', 0, 0.6, 0.01], ['warm', 'Lệch ấm lạnh', 0, 0.2, 0.005], ['seed', 'Kiểu chia', 1, 99, 1]],
+  std_part_gradient: [['amount', 'Độ đậm', 0, 0.5, 0.01]],
+  std_rust: [['tile', 'Cỡ vết', 0.3, 4, 0.1, ' m'], ['contrast', 'Tương phản', 0.5, 3, 0.1]],
+  std_line: [['width', 'Độ rộng nét', 0.001, 0.03, 0.0005, ' m'], ['threshold', 'Chỉ lấy cạnh gắt', 0.1, 0.9, 0.01], ['break', 'Độ ngắt quãng', 0, 1, 0.05], ['glow', 'Quầng mềm', 0, 1, 0.05]],
+  std_grain: [['period', 'Khoảng cách vân', 0.008, 0.12, 0.002, ' m'], ['amount', 'Độ đậm vân', 0, 0.8, 0.02], ['knots', 'Số mắt gỗ', 0, 5, 0.2]],
+  std_glaze: [['amount', 'Đậm nhạt', 0, 0.5, 0.01], ['streaks', 'Vệt chảy', 0, 0.3, 0.005]],
+  std_strokes: [['size', 'Cỡ mảng cọ', 0.02, 0.5, 0.005, ' m'], ['amount', 'Độ đậm', 0, 0.5, 0.01]],
+  std_cover: [['coverage', 'Độ phủ', 0, 0.95, 0.01], ['min_width', 'Chừa mặt hẹp hơn', 0, 1.5, 0.02, ' m'], ['overhang', 'Rủ qua mép', 0, 0.2, 0.005, ' m']],
+};
+
 // Smart material: the whole layer stack, saved once, put on another model after import + bake
 async function panelSmart(P, mats) {
   P.append(h(`<h4 style="margin-top:14px">Smart material (cả chồng lớp)</h4>
@@ -720,14 +784,17 @@ async function panelSmart(P, mats) {
       <span class="grow"></span><button class="small needs-draft">Áp cả chồng</button></div>
       ${slots.map((sl) => `<div class="row small"><span class="chips">${ROLES.map((r) => `<span class="chip" title="${ROLE_VN[r]}" style="background:${esc(e.palettes?.[sl]?.[r] || 'transparent')}"></span>`).join('')}</span>
         <span class="muted">${esc(sl)} →</span><select data-slot="${esc(sl)}">${mats.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div>`).join('')}
+      ${slots.length === 1 && mats.length > 1 ? '<label class="small needs-draft"><input type="checkbox" class="one" checked> chỉ thay material đã chọn, giữ lớp của material khác</label>' : ''}
       <div class="row small needs-draft"><span>Cỡ chi tiết</span><select class="scale"><option value="auto">theo cỡ model</option><option value="1">giữ như lúc lưu</option></select></div>
       <div class="muted small">${esc(e.description || '')}</div></div>`);
     const sels = [...el.querySelectorAll('select[data-slot]')];
     sels.forEach((sel, i) => { const same = mats.indexOf(slots[i]); sel.value = mats[same >= 0 ? same : Math.min(i, mats.length - 1)]; });
     el.querySelector('button').onclick = async () => {
-      if (!(await askConfirm(`Thay cả chồng lớp của set ${S.set} bằng "${e.label || e.name}"?`))) return;
+      const one = el.querySelector('.one')?.checked;
+      const what = one ? `các lớp của material ${sels[0].value}` : `cả chồng lớp của set ${S.set}`;
+      if (!(await askConfirm(`Thay ${what} bằng "${e.label || e.name}"?`))) return;
       const map = sels.map((sel) => `${sel.dataset.slot}=${sel.value}`).join(',');
-      const r = await edit(['smart', 'apply', e.name], ['--set', S.set, '--map', map, '--scale', el.querySelector('.scale').value]);
+      const r = await edit(['smart', 'apply', e.name], ['--set', S.set, ...(one ? ['--to', sels[0].value] : ['--map', map]), '--scale', el.querySelector('.scale').value]);
       if (r.ok) renderPanel();
     };
     P.append(el);
@@ -895,6 +962,7 @@ function resize() {
   renderer.domElement.style.height = hh + 'px';
   camera.aspect = w / Math.max(1, hh);
   camera.updateProjectionMatrix();
+  if (S.tool === 'crack') crackTool.resized();
 }
 window.addEventListener('resize', resize);
 if (window.ResizeObserver) { let rq = 0; const viewObs = new ResizeObserver(() => { cancelAnimationFrame(rq); rq = requestAnimationFrame(resize); }); viewObs.observe(view); }
@@ -907,7 +975,7 @@ function gameCamera() {
   controls.target.copy(center);
   controls.update();
 }
-$('#resetCam').onclick = gameCamera;
+$('#resetCam').onclick = () => { if (S.tool === 'crack' && crackTool.state.cam) setTool('orbit'); gameCamera(); };
 
 function applyMaterials() {
   const sh = { ...SHADER_DEFAULTS, ...(S.shader || {}) };
@@ -1002,6 +1070,7 @@ function hitAt(ev) {
 // ------------------------------------------------------------------ tools
 function setTool(t) {
   S.tool = t;
+  crackTool.setActive(false);
   document.querySelectorAll('#tools [data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
   $('#brushBar').hidden = t !== 'brush';
   if (t === 'brush') { if (!BR.loaded) loadBrushes(); onModeChange(); }
@@ -1013,11 +1082,13 @@ function setTool(t) {
     pick: 'Bấm lên mesh để chọn một vùng. Shift + bấm để chọn thêm. Kéo vẫn xoay được.',
     ink: 'Bấm gần một nét mực (cạnh khối) để chọn nó. Nét đã tắt hiện màu xám.',
     brush: 'Kéo chuột trái để tô, chuột phải để xoay. Mỗi lần thả tay là một nét, hoàn tác được.',
+    crack: 'Kéo từ miệng vết nứt vào trong. Chuột phải để xoay. Khớp ảnh mẫu trước nếu muốn tô theo ảnh.',
   };
   $('#hint').textContent = hints[t];
   if (t !== 'pick') { S.sel = []; clearHighlight(); }
   if (t !== 'ink') { S.inkSel = null; }
   if (t === 'ink') loadStrokes(); else drawInkOverlay();
+  if (t === 'crack') crackTool.setActive(true); // sets its own mouse buttons
   if (t !== 'pick' && t !== 'ink') $('#inspector').hidden = true;
 }
 document.querySelectorAll('#tools [data-tool]').forEach((b) => { b.onclick = () => setTool(b.dataset.tool); });
@@ -1025,6 +1096,7 @@ document.querySelectorAll('#tools [data-tool]').forEach((b) => { b.onclick = () 
 let down = null, painting = null;
 renderer.domElement.addEventListener('pointerdown', (ev) => {
   down = { x: ev.clientX, y: ev.clientY, button: ev.button };
+  if (S.tool === 'crack') { crackTool.down(ev); return; }
   if (S.tool === 'brush' && ev.button === 0 && S.eyedrop) {
     S.eyedrop = false; $('#brushPick').classList.remove('on');
     const hit = hitAt(ev);
@@ -1042,10 +1114,11 @@ renderer.domElement.addEventListener('pointerdown', (ev) => {
     startStroke(ev);
   }
 });
-renderer.domElement.addEventListener('pointermove', (ev) => { if (painting) addPaintPoint(ev); });
+renderer.domElement.addEventListener('pointermove', (ev) => { if (S.tool === 'crack') crackTool.move(ev); else if (painting) addPaintPoint(ev); });
 renderer.domElement.addEventListener('pointerup', async (ev) => {
   const moved = down ? Math.hypot(ev.clientX - down.x, ev.clientY - down.y) : 99;
   const btn = down?.button; down = null;
+  if (S.tool === 'crack') return crackTool.up(ev, moved);
   if (painting) { const p = painting; painting = null; return finishStroke(p); }
   if (moved > 4 || btn !== 0) return;
   if (S.tool === 'pick') return pickRegion(ev);
@@ -1064,6 +1137,10 @@ function sizeStrokeCanvas() {
     strokeCanvas.width = Math.round(r.width); strokeCanvas.height = Math.round(r.height);
   }
 }
+const crackTool = createCrackTool({ THREE, S, API, $, h, esc, view, camera, controls, renderer, overlay, meshes, hitAt, toBlender, fromBlender,
+  edit, toast, setBusy, errText, resize, canvas2d: () => sctx, size2d: () => { sizeStrokeCanvas(); strokeCanvas.style.opacity = '1'; },
+  diag: () => diag, startCamera: () => gameCamera() });
+if (!API.cameras) $('#tools [data-tool="crack"]').hidden = true; // the demo page has no server to compute cracks
 function brushRadius() { return parseFloat($('#brushSize').value) / 100; }
 function brushPreset() { return BR.presets[$('#brushPreset').value] || null; }
 $('#brushSize').oninput = () => { $('#brushSizeV').textContent = $('#brushSize').value + ' cm'; };

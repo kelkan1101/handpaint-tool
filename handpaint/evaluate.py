@@ -447,6 +447,10 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         if kind == "light":
             # frozen color_light: the PNG holds ratio / 2, so 0.5 grey leaves the paint as it is
             return np.clip(below * img[..., :3] * 2.0, 0, 1).astype(np.float32), np.ones((H, W), np.float32)
+        if kind == "mask":
+            c, fb = role(p.get("role", "base")), float(p.get("from_below", 0.0))
+            c = c * (1 - fb) + np.clip(below * float(p.get("below_gain", 1.0)), 0, 1) * fb
+            return c.astype(np.float32), img[..., 0].astype(np.float32)
         a = img[..., 3] if kind == "rgba" else np.ones((H, W), np.float32)
         return img[..., :3].copy(), a.astype(np.float32)
 
@@ -464,6 +468,16 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
             return finish.stylize(p, bakes, below, H, W)
         return finish.final_pass(p, bakes, below, role, ctx, H, W, _noise_ctx)
 
+    if t in ("material_blend", "crack_lines"):
+        from . import border, cracks
+        from .project import Project
+
+        sd = Path(ctx["set_dir"])
+        project = Project.open(str(sd.parents[1]))
+        if t == "material_blend":
+            return border.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, materials, below)
+        return cracks.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, below)
+
     if t == "paint":
         from .paint import paint_layer
 
@@ -472,6 +486,16 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         return paint_layer(p, ctx["P_m"], nf.valid, H, role, noise, _normals(bakes, ctx), _proj_root(ctx))
 
     raise HPError("unknown_layer_type", f"cannot evaluate layer type '{t}'")
+
+
+def _gen_ctx(ctx):
+    """The generators' view of the set (repaired positions, mesh), once per evaluate."""
+    if ctx.get("_gctx") is None:
+        from .generators import Ctx
+        from .project import Project
+        sd = Path(ctx["set_dir"])
+        ctx["_gctx"] = Ctx(Project.open(str(sd.parents[1])), sd.name)
+    return ctx["_gctx"]
 
 
 _IMG_CACHE: dict = {}
@@ -644,7 +668,7 @@ def _brings_colour(layer):
     so it shades like the live layer it came from."""
     if layer["type"] not in SOURCE_TYPES:
         return False
-    return not (layer["type"] == "image" and layer.get("params", {}).get("kind") == "light")
+    return not (layer["type"] == "image" and layer.get("params", {}).get("kind") in ("light", "mask"))
 
 
 def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, ctx=None):

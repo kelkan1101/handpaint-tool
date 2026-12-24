@@ -27,6 +27,8 @@ BAKE_MAPS = {
     "position": (16, "object position normalised to the mesh bounding box"),
     "id": (8, "flat colour per material slot (hp_id)"),
     "thickness": (8, "1 = thin, 0 = thick"),
+    "part": (16, "loose piece of the highpoly (stone, tile, plank), (index + 1) / 65535; made with position"),
+    "relief": (16, "height of the highpoly over the low face, 0.5 = level; made with position"),
     "normal_ts": (16, "tangent-space normal, highpoly only"),
 }
 

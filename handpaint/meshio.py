@@ -50,7 +50,7 @@ def _node_matrix(nd):
     return m
 
 
-def read_glb(path, materials: list[str] | None = None) -> dict:
+def read_glb(path, materials: list[str] | None = None, weld: float = 1e-5) -> dict:
     """tris (T,3) welded vertex ids, V (n,3) Z-up positions, uv (T,3,2), mat (T,) slot index."""
     path = Path(path)
     if not path.exists():
@@ -99,7 +99,7 @@ def read_glb(path, materials: list[str] | None = None) -> dict:
         raise HPError("no_mesh", f"{path.name} has no triangles")
     corners = np.concatenate(Ps)              # (T,3,3) glTF axes, Y up
     zup = np.stack([corners[..., 0], -corners[..., 2], corners[..., 1]], -1)
-    key = np.round(zup.reshape(-1, 3) / 1e-5).astype(np.int64)
+    key = np.round(zup.reshape(-1, 3) / weld).astype(np.int64)
     _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True)
     V = zup.reshape(-1, 3)[first]
     tris = inv.reshape(-1, 3)
