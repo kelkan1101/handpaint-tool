@@ -468,6 +468,16 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
             return finish.stylize(p, bakes, below, H, W)
         return finish.final_pass(p, bakes, below, role, ctx, H, W, _noise_ctx)
 
+    if t in ("material_blend", "crack_lines"):
+        from . import border, cracks
+        from .project import Project
+
+        sd = Path(ctx["set_dir"])
+        project = Project.open(str(sd.parents[1]))
+        if t == "material_blend":
+            return border.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, materials, below)
+        return cracks.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, below)
+
     if t == "paint":
         from .paint import paint_layer
 
@@ -476,6 +486,16 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         return paint_layer(p, ctx["P_m"], nf.valid, H, role, noise, _normals(bakes, ctx), _proj_root(ctx))
 
     raise HPError("unknown_layer_type", f"cannot evaluate layer type '{t}'")
+
+
+def _gen_ctx(ctx):
+    """The generators' view of the set (repaired positions, mesh), once per evaluate."""
+    if ctx.get("_gctx") is None:
+        from .generators import Ctx
+        from .project import Project
+        sd = Path(ctx["set_dir"])
+        ctx["_gctx"] = Ctx(Project.open(str(sd.parents[1])), sd.name)
+    return ctx["_gctx"]
 
 
 _IMG_CACHE: dict = {}

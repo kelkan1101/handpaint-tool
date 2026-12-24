@@ -63,7 +63,7 @@ class McpTests(unittest.TestCase):
         for need in ("project_open", "layer_update", "evaluate", "look_apply", "region_update",
                      "export_web", "export_unity", "history_undo", "request_lock",
                      "brush_list", "basecolor_import", "light_bake", "pbr_import", "pbr_maps",
-                     "unity_link", "unity_targets", "palette_tint"):
+                     "unity_link", "unity_targets", "palette_tint", "camera_solve", "crack_add"):
             self.assertIn(need, names)
         self.assertFalse({"lock", "unlock", "material_lock", "project_lock"} & names,
                          "agents must not have a lock tool")
@@ -75,6 +75,20 @@ class McpTests(unittest.TestCase):
         self.m.tool("layer_update", layer_id=layer, opacity=0.3)
         self.assertNotEqual(before, stack_json(self.P))
         self.m.tool("history_undo")
+        self.assertEqual(before, stack_json(self.P))
+
+    def test_cracks_through_mcp(self):
+        self.m.tool("project_open", path=str(self.P))
+        before = stack_json(self.P)
+        self.m.tool("crack_brush_list")
+        self.m.tool("crack_add", lines=[{"points": [[-0.3, -0.5, 0.9], [0.2, -0.5, 0.7]], "brush": "khia_mep"}], level="nhat")
+        l = [x for x in stack_json(self.P)["layers"] if x["type"] == "crack_lines"][0]
+        self.assertEqual((l["opacity"], l["params"]["lines"][0]["id"]), (0.7, "c1"))
+        self.m.tool("crack_level", level="vua")
+        self.m.tool("crack_list")
+        self.m.tool("camera_list")
+        self.m.tool("crack_remove", ids=["c1"])
+        self.m.tool("history_undo", steps=3)
         self.assertEqual(before, stack_json(self.P))
 
     def test_request_lock_leaves_draft(self):

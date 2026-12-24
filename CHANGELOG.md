@@ -2,6 +2,33 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.8 (24/12/2026) - soft material borders, crack brushes, reference picture camera
+
+Added
+- Layer `material_blend`: a soft border between two materials, worked out from the colours below on every evaluate, so
+  it follows colour changes. Styles `brush` (ragged, default), `fade`, `steps`. Its size follows the model.
+- Layer `crack_lines` and `hp crack add | list | remove | level | brushes`: cracks as lines on the model drawn with a crack
+  brush (5 in `brushes/cracks.json`, a project can add its own), dark core and thin light rim from the colours below.
+  Level `nhat` is 30% fainter at half width, the strength picked for the 27 terrain blocks.
+- `hp camera solve | list | remove`: the camera of a reference picture from 6 or more point pairs. Any command that takes
+  a camera can use it, `hp preview` included.
+- Editor: tool "Vết nứt" (draw, delete, match a reference picture and trace over it) and plain controls for both layers.
+- MCP: `crack_add`, `crack_list`, `crack_remove`, `crack_level`, `crack_brush_list`, `camera_solve`, `camera_list`; cameras are
+  no longer limited to the built-in names.
+- Tests: `tests/test_blend_crack.py` (9 tests), one more each in `test_server.py` and `test_mcp.py`.
+
+Changed: looks can leave the painted texture alone
+- `hp look apply NAME --only display` changes the game light, outline and light steps only; the texture, layers, palettes and
+  style knobs stay as they are, pixel for pixel. `--only all` is the old behaviour. Without `--only`, a project that shows an
+  imported picture gets `display` (and says so), any other project gets `all` as before. Editor: a checkbox above the looks.
+  MCP: `look_apply` takes `only`. Tests: `tests/test_look_display.py`.
+
+Good to know
+- The parts that depend only on the mesh are kept in `cache/<set>/` (up to about 40 MB per border at 1024); the first
+  evaluate after adding a border takes a few seconds longer.
+- `material_blend` needs two materials in the set. Smart materials keep it and leave crack lines out.
+- Existing projects give the same texture as before, pixel for pixel, until one of these layers is added.
+
 ## 0.1.7 (24/12/2026) - two terrain smart materials
 
 Added

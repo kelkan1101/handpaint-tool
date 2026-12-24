@@ -71,6 +71,38 @@ class ServerTests(unittest.TestCase):
         except urllib.error.HTTPError as e:
             return json.loads(e.read() or b"{}")
 
+    def test_reference_camera_and_cracks(self):
+        import io
+        import sys
+        sys.path.insert(0, str(ROOT))
+        from PIL import Image
+        from test_blend_crack import ref_camera
+        pairs, size = ref_camera(self.P)
+        b = io.BytesIO()
+        Image.new("RGB", (size, size), (80, 80, 80)).save(b, "PNG")
+
+        def send(token, name="goc_web", fn="anh.png"):
+            req = urllib.request.Request(self.base + "/api/camera", data=b.getvalue(), headers={
+                "X-HP-Filename": fn, "X-HP-Name": name, "X-HP-Pairs": json.dumps(pairs), **({"X-HP-Token": token} if token else {})})
+            try:
+                return json.loads(urllib.request.urlopen(req, timeout=120).read())
+            except urllib.error.HTTPError as e:
+                return json.loads(e.read() or b"{}")
+        self.assertEqual(send(None)["error"], "bad_token")
+        self.assertEqual(send(self.token, name="../x")["error"], "bad_name")
+        self.assertEqual(send(self.token, fn="a.exe")["error"], "bad_image_format")
+        self.assertLess(send(self.token)["result"]["mean_error_px"], 1)
+        cams = json.loads(urllib.request.urlopen(self.base + "/api/cameras").read())["cameras"]
+        self.assertEqual([c["name"] for c in cams], ["goc_web"])
+        self.assertEqual(urllib.request.urlopen(self.base + "/api/camera-picture?name=goc_web").read()[:4], b"\x89PNG")
+        with self.assertRaises(urllib.error.HTTPError):
+            urllib.request.urlopen(self.base + "/api/camera-picture?name=../project")
+        line = json.dumps([{"points": [[-0.3, -0.5, 0.9], [0.2, -0.5, 0.7]]}])
+        r = self.post("/api/run", {"cmd": ["crack", "add"], "args": ["--set", "main", "--lines", line]}, self.token)
+        self.assertEqual(r["result"]["added"], ["c1"])
+        r = self.post("/api/run", {"cmd": ["crack", "list"], "args": []}, self.token)
+        self.assertEqual(len(r["layers"][0]["lines"]), 1)
+
     def get_with_host(self, host, origin=None):
         req = urllib.request.Request(self.base + "/", headers={"Host": host, **({"Origin": origin} if origin else {})})
         try:

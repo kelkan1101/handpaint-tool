@@ -16,8 +16,8 @@ them to the target's materials: by name when every slot name is a material of th
 order (slot 1 -> material 1 ...), or as `--map slot=material,...` says.
 
 What carries over: palettes, joint patterns, the order of the layers, blend, opacity, enabled, masks,
-every parameter, per-material settings, style knobs, and image layers that have a recipe (they are
-made again from the new model's bakes and mesh). What does not: hand strokes (paint layers, carve) and
+every parameter, per-material settings, style knobs, soft material borders, and image layers that have a recipe (they are
+made again from the new model's bakes and mesh). What does not: hand strokes (paint layers, carve), crack lines and
 pictures painted for one UV layout (image layers without a recipe). Those are listed in "dropped";
 `save-from --keep-uv` keeps the pictures for a model with the same UVs.
 """
@@ -124,6 +124,9 @@ def remap_layer(layer: dict, mp: dict, drop_missing=False) -> dict:
         for k in MATERIAL_KEYS.get(rc.get("gen"), []):
             if rc.get(k) is not None:
                 rc[k] = mp.get(rc[k], rc[k])
+    if l.get("type") == "material_blend":
+        for k in ("a", "b"):
+            p[k] = mp.get(p.get(k), p.get(k))
     if l.get("material_params"):
         l["material_params"] = {mp[k] if k in mp else k: v for k, v in l["material_params"].items()
                                 if k in mp or not drop_missing}
@@ -172,8 +175,8 @@ def save_from(project, set_name: str, as_name: str, label=None, description=None
         out = {k: copy.deepcopy(l[k]) for k in ("name", "type", "enabled", "opacity", "blend", "mask", "params")}
         if l.get("material_params"):
             out["material_params"] = copy.deepcopy(l["material_params"])
-        if l["type"] == "paint" or (l["type"] == "image" and not l["params"].get("recipe")):
-            what = "nét vẽ tay (gắn với mesh này)" if l["type"] == "paint" else "ảnh vẽ cho UV của mesh này"
+        if l["type"] in ("paint", "crack_lines") or (l["type"] == "image" and not l["params"].get("recipe")):
+            what = "đường nứt (gắn với mesh này)" if l["type"] == "crack_lines" else "nét vẽ tay (gắn với mesh này)" if l["type"] == "paint" else "ảnh vẽ cho UV của mesh này"
             if keep_uv and l["type"] == "image":
                 src = project.root / "sets" / set_name / l["params"].get("file", "")
                 if src.is_file():
@@ -184,7 +187,7 @@ def save_from(project, set_name: str, as_name: str, label=None, description=None
                     kept_images.append(l["name"])
                     layers.append(out)
                     continue
-            if keep_uv and l["type"] == "paint":
+            if keep_uv and l["type"] in ("paint", "crack_lines"):
                 out["uv_locked"] = True
                 layers.append(out)
                 kept_images.append(l["name"])
@@ -297,6 +300,8 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
         _mask_materials(l.get("mask"), used)
         _mask_materials((l.get("params") or {}).get("source"), used)
         used.update((l.get("material_params") or {}).keys())
+        if l["type"] == "material_blend":
+            used.update(l["params"].get(k) for k in ("a", "b") if l["params"].get(k))
         rc = (l.get("params") or {}).get("recipe") or {}
         from .generators import MATERIAL_KEYS
         used.update(rc.get(k) for k in MATERIAL_KEYS.get(rc.get("gen"), []) if rc.get(k))
@@ -349,6 +354,8 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
             if k != 1.0:
                 rc = layer["params"]["recipe"]
                 rc["size_scale"] = round(float(rc.get("size_scale", 1.0)) * k, 4)
+        if k != 1.0 and spec["type"] == "material_blend":
+            layer["params"]["size_scale"] = round(float(layer["params"].get("size_scale", 1.0)) * k, 4)
         if k != 1.0 and e.get("scale_noise"):
             for key in NOISE_SIZES.get(spec["type"], []):
                 layer["params"][key] = round(float(layer["params"][key]) * k, 5)

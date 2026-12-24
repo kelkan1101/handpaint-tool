@@ -11,6 +11,9 @@ game shader together. A look lives in <tool>/looks/<name>.json:
  "shader": {"shadow_tint": "#7b6fa8", "outline_width_px": 1.4, ...}
 }
 
+A look can also be applied to the display only: shader.json takes its light and outline, the game light reads its
+palette and steps (display_stack), and the stack, the knobs and the painted texture stay as they are.
+
 Palette colours are always rebuilt from the colours the set had before its first look, so applying
 looks one after another does not keep pushing saturation up. Editing a palette colour by hand makes
 the edited palette the new starting point.
@@ -91,15 +94,81 @@ def _layer_key(layer):
     return layer["type"]
 
 
-def apply(project, look_name: str, sets=None):
+# ------------------------------------------------------------------ display only
+def has_imported_picture(project, sets=None) -> bool:
+    """True when a set shows a picture made outside the tool: a look must not repaint around it unasked."""
+    from .stack import Stack
+    for s in sets or project.set_names():
+        d = Stack(project, s).data or {}
+        if any(l["type"] == "image" and l.get("enabled", True) and l.get("params", {}).get("file")
+               and not l["params"].get("recipe") for l in d.get("layers", [])):
+            return True
+    return False
+
+
+def _display_name(project):
+    from . import shader
+    f = project.root / shader.FILE
+    return json.loads(f.read_text(encoding="utf-8")).get("display_look") if f.exists() else None
+
+
+def display_stack(project, stack_data: dict, knobs: dict):
+    """What the game light should read: the stack as it is, or, under a display-only look, a copy with the look's
+    palette and light steps. The copy is never saved and never painted into a texture."""
+    name = _display_name(project)
+    if not name or not (LOOKS_DIR / f"{name}.json").exists():
+        return stack_data, knobs
+    L = load(name)
+    out = copy.deepcopy(stack_data)
+    if L.get("palette"):
+        cur, meta = out.get("palettes", {}), out.get("look") or {}
+        src = (meta.get("palettes_src") if meta.get("palettes_after") == cur else None) or cur  # one look, not two
+        out["palettes"] = {m: transform_palette(src.get(m, p), L["palette"]) for m, p in cur.items()}
+    form = ((L.get("layers") or {}).get("form_light") or {}).get("params") or {}
+    for layer in out.get("layers", []):
+        if layer["type"] == "form_light":
+            layer["params"].update({k: v for k, v in form.items() if k in layer["params"]})
+    return out, {**(knobs or {}), **(L.get("knobs") or {})}
+
+
+def _apply_display(project, look_name, L, sets):
+    from . import shader, style
+    from .stack import Stack
+
+    f = project.root / shader.FILE
+    before = f.read_text(encoding="utf-8") if f.exists() else None
+    vals = {k: "" if v is None else v for k, v in (L.get("shader") or {}).items() if k != "light_mode"}
+    # the warmth knob would tint the paint; here it tints the light instead
+    warm = style.warmth_tint(L.get("knobs"), 0.05)
+    tint = [a * b for a, b in zip(_rgb(vals.get("ambient_tint") or "#ffffff"), warm)]
+    vals["ambient_tint"] = _hex([x / max(tint) for x in tint])
+    shader.set_values(project, [f"{k}={v}" for k, v in vals.items()])
+    d = json.loads(f.read_text(encoding="utf-8"))
+    f.write_text(json.dumps({**d, "display_look": look_name}, indent=2) + "\n", encoding="utf-8")
+    first = next((s for s in sets if Stack(project, s).data is not None), None)
+    if first:
+        Stack(project, first).record(f"look {look_name} (display only)", files_before={shader.FILE: before})
+    return {"look": look_name, "label": L.get("label", look_name), "only": "display", "layers_changed": {},
+            "shader": shader.get(project)}
+
+
+def apply(project, look_name: str, sets=None, only="auto"):
     """Apply a look to every set (or the given ones). Each set gets one history entry, so one undo
-    per set takes the whole look back. Returns a summary."""
+    per set takes the whole look back. Returns a summary.
+    only: "display" changes the game light and outline and leaves the painted texture alone; "all" also changes
+    style knobs, layers and palettes; "auto" = display when a set shows an imported picture, else all."""
     from . import shader, style
     from .stack import LAYER_TYPES, Stack
 
     project.require_draft()
     L = load(look_name)
     sets = sets or project.set_names()
+    if only == "display" or (only == "auto" and has_imported_picture(project, sets)):
+        res = _apply_display(project, look_name, L, sets)
+        if only == "auto":
+            res["note"] = ("this project shows an imported picture, so only the game light and outline changed; "
+                           "pass --only all to repaint the texture too")
+        return res
     style_before = copy.deepcopy(project.data.get("style"))
     shader_file = project.root / shader.FILE
     shader_before = shader_file.read_text(encoding="utf-8") if shader_file.exists() else None
@@ -110,6 +179,10 @@ def apply(project, look_name: str, sets=None):
     project.data["style"] = {"preset": "look:" + look_name, "knobs": knobs}
     project.data["look"] = look_name
     project.save()
+    if shader_before and "display_look" in shader_before:
+        d = json.loads(shader_before)
+        d.pop("display_look", None)
+        shader_file.write_text(json.dumps(d, indent=2) + "\n", encoding="utf-8")
     if L.get("shader"):
         shader.set_values(project, [f"{k}={'' if v is None else v}" for k, v in L["shader"].items()])
 
@@ -144,5 +217,5 @@ def apply(project, look_name: str, sets=None):
             extra["files_before"] = {shader.FILE: shader_before}
         st._save(f"look {look_name}", prev, extra)
         changed[set_name] = n
-    return {"look": look_name, "label": L.get("label", look_name), "layers_changed": changed,
+    return {"look": look_name, "label": L.get("label", look_name), "only": "all", "layers_changed": changed,
             "knobs": knobs, "shader": shader.get(project)}
