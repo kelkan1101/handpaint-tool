@@ -570,6 +570,11 @@ def _bake_into(low, high, mat_low, size, bake_type="EMIT", cage=None, reach=0.0,
     return a
 
 
+def _nearest_inside(inside):
+    from scipy import ndimage
+    return ndimage.distance_transform_edt(~inside, return_distances=False, return_indices=True)
+
+
 class _Projection:
     """Which ray start distance to use for each texel, so every texel reads the high surface next to it.
 
@@ -669,8 +674,7 @@ class _Projection:
             out[use] = a[use]
         if self.fill is not None:
             out[self.miss] = out[self.fill]
-        from scipy import ndimage
-        iy, ix = ndimage.distance_transform_edt(~self.inside, return_distances=False, return_indices=True)
+        iy, ix = _nearest_inside(self.inside)
         return out[iy, ix]
 
 
@@ -722,6 +726,18 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
         if proj is not None and use_high:
             px = proj.bake(high, "NORMAL" if kind == "normal_ts" else "EMIT",
                            **({"normal_space": "TANGENT"} if kind == "normal_ts" else {}))
+            if kind == "ao" and settings.get("ao_mode") == "even" and settings.get("ao_low_floor", True):
+                # the low poly's own crevices as a lower bound: covers the few texels no ray distance reads right
+                high.hide_render, low.hide_render = True, False
+                m = _open_material("ao", settings)
+                _assign_only(low, m)
+                a = _bake_into(low, None, m, size)
+                high.hide_render, low.hide_render = False, True
+                t = np.clip((a - 0.5) / 0.35, 0, 1)
+                a = a + (1 - a) * t * t * (3 - 2 * t)        # deep crevices only: flat facets of the low stay out
+                px = np.where(proj.inside[..., None], np.minimum(px, a), px)
+                iy, ix = _nearest_inside(proj.inside)
+                px = px[iy, ix]
             img.pixels.foreach_set(np.concatenate([px, np.ones((size, size, 1), np.float32)], -1).ravel())
             path = out_dir / f"{kind}.png"
             _save_png(img, path, bits, smooth=settings.get("smooth_px", 1.2) if noisy else 0.0,
