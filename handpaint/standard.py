@@ -1,12 +1,14 @@
-"""TRIAL (not released): what the standard stylized library needs beyond 0.1.7.
+"""The standard stylized library: the maps, generators and automatic cracks behind the std_* smart materials.
 
-Maps
-  relief   height of the high poly over the low poly's face, in metres along the low face's normal. Written by
-           `hp bake` next to `position` (no extra bake pass); for older projects it is worked out from position.png.
-           Not the same as the existing name `height`, which is the vertical position (Z).
-  part     which loose piece of the high poly (stone, tile, plank) each texel shows.
+Maps, both made with the `position` bake (no extra bake pass)
+  relief   height of the high poly over the low poly's face, in metres along the low face's normal. Projects baked
+           before 0.1.9 get it from position.png. Not the same as the name `height`, which is the vertical position (Z).
+  part     which loose piece of the high poly (stone, tile, plank) each texel shows. Without it, or with a high poly
+           that is one fused mesh, the loose pieces or the flat areas of the low poly are used.
 Generators (kind "mask": the PNG holds only a grey mask, the colour stays a palette role of the layer)
-  std_form, std_part_tone, std_part_gradient, std_rust, std_line, std_detail
+  std_form, std_part_tone, std_part_gradient, std_rust, std_line, std_grain, std_glaze, std_strokes, std_cover,
+  std_cover_tone
+Cracks: auto_cracks() draws the lines of a crack_lines layer that has an `auto` recipe, with the crack brushes.
 """
 from __future__ import annotations
 
@@ -14,6 +16,8 @@ import json
 from pathlib import Path
 
 import numpy as np
+
+from .project import HPError
 
 
 # ------------------------------------------------------------------ low poly under each texel
@@ -88,6 +92,9 @@ def loose_parts(nv, edges):
 
 
 # ------------------------------------------------------------------ generators
+_COVER = {
+    "material": None, "coverage": 0.80, "up": 0.55, "overhang": 0.035, "patch": 0.10, "min_width": 0.30, "narrow": 0.9,
+    "shape_weight": 0.45, "edge_noise": 0.8, "seed": 23, "size_scale": 1.0}
 GENS = {
     "std_form": ("mask", {
         "material": None, "source": "ao", "side": "dark", "levels": [0.12, 0.75], "radius": 0.06, "bands": 0,
@@ -123,6 +130,12 @@ GENS = {
         "material": None, "size": 0.11, "amount": 0.16, "flat": 0.6, "stretch": 1.7, "fine": 0.35, "seed": 23,
         "size_scale": 1.0},
         ["material"], "flat brush dabs with clean rims, two sizes, value only; grey 0.5 = no change, blend soft_light"),
+    "std_cover": ("mask", dict(_COVER),
+        ["material"], "grass or moss lying on faces turned up and hanging over their rim; keeps to wide tops: a face "
+                      "narrower than `min_width` (a stair tread, a ledge) stays bare but for its back corner"),
+    "std_cover_tone": ("color", {**_COVER, "amount": 0.20},
+        ["material"], "light and dark clumps inside the std_cover patch with the same settings; grey 0.5 = no change, "
+                      "blend soft_light"),
 }
 
 
@@ -342,6 +355,19 @@ def gen_rust(c, r):
     return _mask(a, sel), info
 
 
+def _specks(a, ok, length):
+    """Marks shorter than `length` texels: grain of the bake or pits of the sculpt, not lines. Marks that touch an
+    island rim stay, they go on across the seam."""
+    from scipy import ndimage as ndi
+    lab, n = ndi.label(a > 0.04, np.ones((3, 3)))
+    if not n:
+        return np.zeros(a.shape, bool)
+    box = np.array([[s[0].stop - s[0].start, s[1].stop - s[1].start] for s in ndi.find_objects(lab)])
+    small = np.r_[False, np.hypot(box[:, 0], box[:, 1]) < length]
+    small[np.unique(lab[ok & ~ndi.binary_erosion(ok, iterations=2)])] = False
+    return small[lab]
+
+
 def gen_line(c, r):
     F = _fields(c); sel = c.mask(r["material"]); k = r["size_scale"]
     light = r["side"] == "light"
@@ -353,6 +379,8 @@ def gen_line(c, r):
     ridge = v1 - 0.72 * F.blur(b, 1.5 * w)               # the crest of the band, however wide the bake rounded it
     core = _ss(ridge, 0.16 * r["threshold"], 0.62 * r["threshold"])
     glow = _ss(F.blur(b, 1.3 * w), 0.05, 0.42)
+    dots = _specks(core, F.ok, 5 * w / F.px)
+    core, glow = core * ~dots, glow * (1 - F.blur(dots.astype(np.float32), 0.8 * w))
     if r["relief"] > 0:                                  # joints: what lies clearly under its surroundings
         h = F.relief - F.blur(F.relief, 0.05 * k)
         hs = max(float(np.percentile(np.abs(h[sel & F.ok]), 97)), 1e-5)
@@ -468,6 +496,77 @@ def gen_strokes(c, r):
     return img, {"from": how}
 
 
+def open_width(c, up, reach):
+    """0..1 for faces turned up: how well a disc of radius `reach` fits on the same flat top, somewhere over the texel.
+    A wide top reads near 1 up to its rim; a stair tread half as deep as the disc is wide stays under about 0.6."""
+    from scipy.spatial import cKDTree
+    F = _fields(c)
+    P, N, _ = c.surface()
+    top = F.ok & (N[..., 2] > up)
+    out = np.zeros(top.shape, np.float32)
+    if not top.any():
+        return out
+    step = reach / 7
+    X = P[top]
+    key = np.floor(X / step).astype(np.int64)
+    me = c.mesh                                          # metres of surface per texel, triangle by triangle
+    A, B, C = (me["V"][me["tris"][:, k]] for k in range(3))
+    u = me["uv"] * c.H
+    e, f = u[:, 1] - u[:, 0], u[:, 2] - u[:, 0]
+    dens = np.linalg.norm(np.cross(B - A, C - A), axis=1) / np.maximum(np.abs(e[:, 0] * f[:, 1] - e[:, 1] * f[:, 0]), 1e-6)
+    _, i, inv = np.unique(key[:, 0] * 73856093 ^ key[:, 1] * 19349663 ^ key[:, 2] * 83492791, return_index=True,
+                          return_inverse=True)
+    S, SN, area = X[i], N[top][i], np.bincount(inv.ravel(), dens[F.G[top]])   # a point per cell, with the area of its texels
+    T = cKDTree(S)
+    share = np.zeros(len(S), np.float32)
+    flat = []
+    for a, near in enumerate(T.query_ball_point(S, reach, workers=-1)):
+        near = np.asarray(near)
+        d = S[near] - S[a]
+        flat.append(near[np.abs(d @ SN[a]) < 0.10 * np.linalg.norm(d, axis=1) + 0.25 * step])
+        share[a] = area[flat[-1]].sum()
+    share /= np.pi * reach ** 2
+    share = np.array([share[near].max() if len(near) else 0 for near in flat], np.float32)
+    d, j = T.query(X, k=min(4, len(S)), workers=-1)
+    d, j = d.reshape(len(X), -1), j.reshape(len(X), -1)
+    w = 1 / (d + 0.2 * step)
+    out[top] = (share[j] * w).sum(1) / w.sum(1)
+    return np.clip(out, 0, 1)
+
+
+def _cover(c, r):
+    key = json.dumps({k: r[k] for k in _COVER}, sort_keys=True)
+    F = _fields(c)
+    if getattr(F, "_cov", (None,))[0] != key:
+        from .weathering import PRESETS, gen_weathering
+        q = {**PRESETS["moss"], **{k: r[k] for k in ("material", "coverage", "overhang", "patch", "shape_weight", "edge_noise",
+                                                    "seed", "size_scale")},
+             "up_only": r["up"], "bands": 0, "body_var": 0.12, "thin": 0.10, "clusters": 0.8, "cavity": 0.2, "bottom": 0.0,
+             "top": 0.0, "color_noise": 0.0, "color": "#808080", "color_halo": "#5c5c5c", "color_core": "#a6a6a6",
+             "core": 0.35, "halo": 0.35, "softness": 0.06}
+        if r["narrow"] > 0 and r["min_width"] > 0:
+            reach = 0.5 * r["min_width"] * r["size_scale"]
+            w = open_width(c, r["up"], reach)
+            bare = r["narrow"] * (1 - _ss(w, 0.50, 0.78))
+            corner = _ss(1 - F.ao(), 0.25, 0.60)         # the back of a tread keeps a little
+            q["keep_off"] = np.where(w > 0, bare * (1 - 0.7 * corner), 0.0).astype(np.float32)
+        F._cov = (key, *gen_weathering(c, q))
+    return F._cov[1], F._cov[2]
+
+
+def gen_cover(c, r):
+    img, info = _cover(c, r)
+    return _mask(img[..., 3], c.mask(r["material"])), info
+
+
+def gen_cover_tone(c, r):
+    img, info = _cover(c, r)
+    v = (img[..., 0] - 0.5) / 0.15 * r["amount"] * np.clip(img[..., 3] * 1.4, 0, 1)
+    out = _grey(v, v * 0.12)
+    out[~c.mask(r["material"])] = 0.5
+    return out.astype(np.float32), info
+
+
 def _padded(fn):
     """Even out UV seams: rim texels take the mean of their nearest texels in 3D, from both sides of the seam, and
     the padding takes the rim's value."""
@@ -483,28 +582,147 @@ def _padded(fn):
 
 FN = {k: _padded(v) for k, v in {
     "std_form": gen_form, "std_part_tone": gen_part_tone, "std_part_gradient": gen_part_gradient, "std_rust": gen_rust,
-    "std_line": gen_line, "std_grain": gen_grain, "std_glaze": gen_glaze, "std_strokes": gen_strokes}.items()}
+    "std_line": gen_line, "std_grain": gen_grain, "std_glaze": gen_glaze, "std_strokes": gen_strokes,
+    "std_cover": gen_cover, "std_cover_tone": gen_cover_tone}.items()}
+
+
+# ------------------------------------------------------------------ pieces of the high poly
+def _pieces(me):
+    """(triangle centres, piece number per triangle, box of each piece)"""
+    V, T = me["V"], me["tris"]
+    lab = loose_parts(len(V), np.concatenate([T[:, [0, 1]], T[:, [1, 2]]]))
+    _, lab = np.unique(lab[T[:, 0]], return_inverse=True)
+    n = int(lab.max()) + 1
+    lo, hi = np.full((n, 3), np.inf), np.full((n, 3), -np.inf)
+    for k in range(3):
+        np.minimum.at(lo, lab, V[T[:, k]])
+        np.maximum.at(hi, lab, V[T[:, k]])
+    return V[T].mean(1), lab, hi - lo
+
+
+def store_pieces(project, source):
+    """Count the stones, tiles or planks of a high poly when a project is made. They are read from the file as given:
+    the import welds pieces that touch. Kept in mesh/high_parts.npz for write_parts."""
+    from .meshio import read_glb
+    try:
+        c, lab, box = _pieces(read_glb(source if Path(source).suffix.lower() == ".glb" else project.highpoly_path, weld=1e-7))
+    except (HPError, ValueError, KeyError, OSError):
+        return None
+    n = len(box)
+    if not 4 <= n <= 60000:
+        return None
+    np.savez_compressed(project.root / "mesh" / "high_parts.npz", centre=c.astype(np.float32), part=lab.astype(np.uint16))
+    return {"count": n, "width": round(float(np.median(np.sort(box, 1)[:, 1])), 4)}
 
 
 def write_parts(project, set_name="main", high=None):
     """part.png without a bake pass: the point each texel hit (low position + relief) takes the piece number of the
-    nearest high poly face. Pieces are counted in the source file, by exact position, because the importer welds
-    pieces that touch."""
+    nearest high poly face. Returns the number of pieces, or None when the high poly is one mesh."""
     from scipy.spatial import cKDTree
     from .blender_ops import _write_png16
     from .meshio import read_glb
     from .maps import read_png
     d = project.bake_dir(set_name)
+    f = project.root / "mesh" / "high_parts.npz"
+    if high is None and f.is_file():
+        with np.load(f) as z:
+            c, lab = z["centre"].astype(float), z["part"].astype(np.int64)
+    else:
+        c, lab, _ = _pieces(read_glb(high or project.highpoly_path, weld=1e-7))
+    n = int(lab.max()) + 1
+    if not 2 <= n <= 60000:
+        (d / "part.png").unlink(missing_ok=True)
+        return None
     size = read_png(d / "relief.png").shape[0]
     rng = json.loads((d / "relief.json").read_text(encoding="utf-8"))["range_m"]
     P, N, G = low_fields(read_glb(project.mesh_path), size)
     X = P + N * ((read_png(d / "relief.png")[..., :1] - 0.5) * 2 * rng)
-    hi = read_glb(high or project.highpoly_path, weld=1e-7)
-    T = hi["tris"]
-    lab = loose_parts(len(hi["V"]), np.concatenate([T[:, [0, 1]], T[:, [1, 2]]]))[T[:, 0]]
-    c = hi["V"][T].mean(1)
     ok = G >= 0
     p = np.zeros(ok.shape, np.uint16)
     p[ok] = lab[cKDTree(c).query(X[ok], workers=-1)[1]] + 1
     _write_png16(np.repeat(p[..., None], 3, -1), d / "part.png")
-    return int(lab.max()) + 1
+    return n
+
+
+# ------------------------------------------------------------------ cracks
+AUTO_CRACKS = {"material": None, "per_m2": 5.0, "length": 0.20, "brushes": ["nut_toc", "khia_mep", "nut_chinh"], "seed": 11,
+               "size_scale": 1.0}
+
+
+def check_auto(a, materials, project_root=None):
+    from .cracks import brushes
+    if not isinstance(a, dict) or set(a) - set(AUTO_CRACKS):
+        raise HPError("bad_recipe", f"crack_lines auto is an object with {', '.join(AUTO_CRACKS)}")
+    a = {**AUTO_CRACKS, **a}
+    if a["material"] is not None and a["material"] not in materials:
+        raise HPError("unknown_material", f"crack_lines auto names unknown material '{a['material']}'", known=materials)
+    known = brushes(project_root)
+    bad = [b for b in a["brushes"] if b not in known] if isinstance(a["brushes"], list) else [a["brushes"]]
+    if bad or not a["brushes"]:
+        raise HPError("unknown_brush", f"no crack brush {bad}", known=list(known))
+    for k, lo, hi in (("per_m2", 0, 500), ("length", 0.001, 50), ("size_scale", 0.001, 100)):
+        if not lo <= float(a[k]) <= hi:
+            raise HPError("bad_value", f"crack_lines auto {k} must be between {lo} and {hi}")
+    return a
+
+
+def auto_cracks(c, a):
+    """Crack lines for one material: they start on a convex edge, run in over the face, mostly downwards, and stop at
+    the end of the stone. The same lines an artist draws with the crack tool, so each can be removed or redrawn."""
+    from scipy.spatial import cKDTree
+    from .cracks import _walk
+    a = {**AUTO_CRACKS, **a}
+    F = _fields(c)
+    P, N, _ = c.surface()
+    sel = (c.mask(a["material"]) if a["material"] else c.valid) & F.ok
+    k = float(a["size_scale"])
+    rng = np.random.default_rng(int(a["seed"]))
+    area = float(sel.sum()) * F.px ** 2
+    want = min(int(round(area / k ** 2 * float(a["per_m2"]))), 400)
+    b = F.blur(np.maximum(F.bend(), 0), 2 * F.px)
+    if want < 1 or not sel.any():
+        return []
+    mid, high, top = np.percentile(b[sel], [60, 90, 99])
+    level = (b <= max(mid, 0.05 * top)).ravel()           # flat enough to run a crack over
+    edge = sel & (b > max(high, 0.05 * top)) & (F.ao() > 0.45) & (N[..., 2] > -0.5)
+    idx = np.flatnonzero(edge)
+    if not len(idx):
+        return []
+    part = F.parts()[0].ravel()
+    X, NN = P.reshape(-1, 3), N.reshape(-1, 3)
+    si = np.flatnonzero(sel)
+    SP, SN, tree = X[si], NN[si], cKDTree(X[si])
+    L0 = float(a["length"]) * k
+    out, taken = [], []
+    for t in rng.permutation(idx)[: want * 40]:
+        if len(out) >= want:
+            break
+        p = X[t]
+        if taken and np.min(np.linalg.norm(np.array(taken) - p, axis=1)) < 0.9 * L0:
+            continue
+        # step off the rounded edge on to the flatter side next to it, then keep going that way
+        near = si[tree.query_ball_point(p, 0.12 * L0)]
+        flat = near[level[near] & (part[near] == part[t])]
+        if len(flat) < 8:
+            continue
+        q = flat[rng.integers(len(flat))]
+        n = NN[q]
+        d = X[q] - p
+        if abs(n[2]) < 0.8:
+            d = d / max(np.linalg.norm(d), 1e-9) + np.array([0, 0, -0.8])
+        d = d - n * (d @ n)
+        if np.linalg.norm(d) < 1e-6:
+            continue
+        d = d / np.linalg.norm(d)
+        s = np.cross(n, d)
+        d = d + s * rng.normal(0, 0.35)
+        length = L0 * rng.uniform(0.5, 1.4)
+        w = _walk(X[q], d, length, max(length / 9, 1.5 * F.px), tree, SP, SN)
+        same = part[si[tree.query(w)[1]]] == part[t]
+        w = w[: len(w) if same.all() else int(np.argmin(same))]
+        if len(w) < 4 or np.linalg.norm(w[-1] - w[0]) < 0.35 * L0:
+            continue
+        taken.append(p)
+        out.append({"points": np.round(np.vstack([p, w]), 5).tolist(), "brush": a["brushes"][len(out) % len(a["brushes"])],
+                    "strength": round(float(rng.uniform(0.6, 1.0)), 2), "seed": int(rng.integers(1, 9999))})
+    return out

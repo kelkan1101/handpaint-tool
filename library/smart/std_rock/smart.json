@@ -3,11 +3,10 @@
  "kind": "smart_material",
  "name": "std_rock",
  "label": "Chuẩn · bề mặt đá",
- "description": "Đá stylized: mảng cọ phẳng, khối theo AO, viền sáng mảnh. Bản thử.",
+ "description": "Đá stylized: mảng cọ phẳng, khối theo AO, viền sáng mảnh.",
  "source": "builtin",
- "trial": true,
  "saved_from": {
-  "project": "std trial",
+  "project": "standard library",
   "set": "main",
   "mesh_size": null
  },
@@ -301,6 +300,30 @@
     "role": "edge",
     "from_below": 0.45,
     "below_gain": 1.75
+   }
+  },
+  {
+   "name": "09b vết nứt",
+   "type": "crack_lines",
+   "enabled": true,
+   "opacity": 0.85,
+   "blend": "normal",
+   "mask": {
+    "material": "main"
+   },
+   "params": {
+    "lines": [],
+    "width_scale": 0.9,
+    "auto": {
+     "material": "main",
+     "per_m2": 14,
+     "length": 0.24,
+     "brushes": [
+      "nut_toc",
+      "khia_mep",
+      "nut_chinh"
+     ]
+    }
    }
   }
  ],

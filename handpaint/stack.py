@@ -74,9 +74,10 @@ LAYER_TYPES = {
     "material_blend": {"a": None, "b": None, "width_a": 0.20, "width_b": 0.075, "meet": 0.58,
                        "strength": 1.0, "style": "brush", "ragged": 0.6, "scale": 0.28, "steps": 2,
                        "spots": 0.4, "soft_px": 5.0, "size_scale": None, "seed": 5},
-    # cracks as lines on the model, dark core plus thin light lip (handpaint/cracks.py)
+    # cracks as lines on the model, dark core plus thin light lip (handpaint/cracks.py); auto = how a smart material
+    # draws the first lines on a new model (standard.auto_cracks), null = drawn by hand only
     "crack_lines": {"lines": [], "width_scale": 1.0, "dark": 0.62, "tint": None, "lip": 0.45, "lip_side": 1.0,
-                    "wobble": 0.5, "size_scale": None},
+                    "wobble": 0.5, "size_scale": None, "auto": None},
     # hand strokes (agent or artist): list of strokes, see paint.py
     "paint": {"strokes": [], "seed": 41},
     # a coloured light shining on the model, painted into the texture in steps (cel look).
@@ -91,7 +92,7 @@ LAYER_TYPES = {
     # multiplies the layers below by twice its value (a frozen color_light); kind "rgba" uses its alpha
     # recipe: made from the bakes + mesh by a generator (handpaint/generators.py), so `hp smart regen`
     # can make it again on another model; null = a fixed picture for these UVs
-    # kind "mask" (TRIAL): the PNG is a grey mask only; the colour is the palette role `role`, mixed `from_below` (0..1)
+    # kind "mask": the PNG is a grey mask only; the colour is the palette role `role`, mixed `from_below` (0..1)
     # with the colour underneath times `below_gain`, so a new palette recolours it without making the PNG again
     "image": {"file": "", "kind": "color", "recipe": None, "role": "base", "from_below": 0.0, "below_gain": 1.0},
     # light or shadow painted into the colours below from a map, in flat steps (PBR conversion):
@@ -259,6 +260,9 @@ class Stack:
         if layer["type"] == "crack_lines":
             from .cracks import new_ids, validate as validate_cracks
             validate_cracks(layer["params"], self.p.root)
+            if layer["params"].get("auto") is not None:
+                from .standard import check_auto
+                layer["params"]["auto"] = check_auto(layer["params"]["auto"], self.materials(), self.p.root)
             new_ids(layer["params"]["lines"], [])
         if layer["type"] == "gradient_map":
             from .finish import validate_stops

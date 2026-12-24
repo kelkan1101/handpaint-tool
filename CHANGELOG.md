@@ -2,6 +2,34 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.9 (24/12/2026) - standard stylized material library
+
+Added
+- Smart materials `std_rock`, `std_rock_grass`, `std_wall`, `std_roof_tile`, `std_wood`: one slot, one shared order of ten
+  layer groups (approved 24/12): base, position gradient, rust, one tone per piece, dark form, light form, grain of the
+  kind, dark line, light line, cover. Rock and wall also get cracks. Written by `tools/make_std_library.py`.
+- `hp smart apply NAME P --to Roof`: put a smart material on one material and keep the layers of the others, so a house can
+  carry a wall and a roof material. A one-slot smart material goes on several at once: `--to Wall,Tower`. MCP: `to`. Editor:
+  a checkbox, on by default when the set has two materials or more.
+- Bake maps `relief` (how far the high poly stands out of or sinks under the low face) and `part` (which stone, tile or
+  plank), both made with `position`, without an extra bake pass.
+- Image layers of kind `mask`: the picture is only a grey mask and the colour is a palette role, so a new palette recolours
+  rust, form, lines and grass at once (about a second at 1024), nothing is made again.
+- Generators `std_form`, `std_part_tone`, `std_part_gradient`, `std_rust`, `std_line`, `std_grain`, `std_glaze`, `std_strokes`,
+  `std_cover`, `std_cover_tone`. `std_line` reads curvature from the normal and position bakes: thin even lines.
+  `std_cover` leaves faces narrower than `min_width` bare (stair treads), but for their back corner.
+- Layer `crack_lines`: `auto` = a recipe for the first cracks of a new model, drawn with the crack brushes. They are
+  ordinary crack lines: remove or redraw any of them. Smart materials keep the recipe, not the lines.
+- Tests: `tests/test_standard.py`.
+
+Changed
+- `hp new --high`: when the high poly is made of four loose pieces or more, the bake radii follow the width of one piece
+  instead of the whole model. `--bevel`, `--ao-distance`, `--curv-distance` still win. Existing projects keep theirs.
+
+Good to know
+- A fused high poly has no pieces to tell apart: tones then follow the loose pieces or flat areas of the low poly.
+- Projects baked before 0.1.9 work without a new bake; bake again to get `relief` and `part`.
+
 ## 0.1.8 (24/12/2026) - soft material borders, crack brushes, reference picture camera
 
 Added

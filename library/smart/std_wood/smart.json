@@ -3,11 +3,10 @@
  "kind": "smart_material",
  "name": "std_wood",
  "label": "Chuẩn · gỗ giả vân",
- "description": "Vân gỗ vẽ giả theo chiều dài từng tấm ván, vòng qua mắt gỗ. Bản thử.",
+ "description": "Vân gỗ vẽ giả theo chiều dài từng tấm ván, vòng qua mắt gỗ.",
  "source": "builtin",
- "trial": true,
  "saved_from": {
-  "project": "std trial",
+  "project": "standard library",
   "set": "main",
   "mesh_size": null
  },

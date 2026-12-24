@@ -1,7 +1,7 @@
-"""TRIAL: writes the standard smart materials std_*: one layer order, only the values differ per kind."""
+"""Writes the standard smart materials std_*: one layer order, only the values differ per kind."""
 import json, sys
 from pathlib import Path
-OUT = Path(__file__).resolve().parents[2] / "library" / "smart"
+OUT = Path(__file__).resolve().parents[1] / "library" / "smart"
 M = "main"
 
 
@@ -63,23 +63,28 @@ ROOF = {"base": "#a8553a", "light": "#cf7f55", "shadow": "#6a3230", "edge": "#ea
 WOOD = {"base": "#96683d", "light": "#c0915a", "shadow": "#5e3c26", "edge": "#e2bd84", "cavity": "#35200f", "ink": "#2c1b10", "wear": "#ad7f4e"}
 
 
-def grass(coverage=.80, up=.55, overhang=.035, patch=.10):
-    base = dict(gen="moss", material=M, up_only=up, seed=23, shape_weight=.45, bands=0, body_var=.12, thin=.10, clusters=.8, cavity=.2, bottom=0.0, top=0.0,
-                edge_noise=.8, color_noise=.10)
-    a = {**base, "coverage": coverage, "overhang": overhang, "patch": patch, "color": "#718720", "color_halo": "#7c7836", "color_core": "#8fa02a", "core": .35, "halo": .35, "softness": .06}
-    return [L("10 lớp phủ: cỏ", "image", {"file": "", "kind": "rgba", "recipe": a}, .96)]
+def cover(coverage=.80, up=.55, overhang=.035, patch=.10, min_width=.30):
+    r = dict(coverage=coverage, up=up, overhang=overhang, patch=patch, min_width=min_width)
+    return [G("10a lớp phủ: cỏ", "std_cover", "mask", .96, role="wear", **r),
+            G("10b lớp phủ: đậm nhạt trong cỏ", "std_cover_tone", "color", 1.0, "soft_light", **r)]
 
 
+def cracks(per_m2, length, opacity=.85, width_scale=.9, brushes=("nut_toc", "khia_mep", "nut_chinh")):
+    return [L("09b vết nứt", "crack_lines", {"lines": [], "width_scale": width_scale, "auto": {"material": M, "per_m2": per_m2,
+              "length": length, "brushes": list(brushes)}}, opacity, mask={"material": M})]
+
+
+GRASS = {**ROCK, "wear": "#7f9428"}
 KINDS = {
     "std_rock": ("Chuẩn · bề mặt đá", "Đá stylized: mảng cọ phẳng, khối theo AO, viền sáng mảnh.", ROCK, kind(
-        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.13, amount=.10, fine=.35, flat=.30)])),
-    "std_rock_grass": ("Chuẩn · đá và cỏ", "Cùng bộ đá, thêm lớp phủ cỏ trên mặt hướng lên, rủ qua mép.", ROCK, kind(
-        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.13, amount=.10, fine=.35, flat=.30)], cover=grass())),
+        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.13, amount=.10, fine=.35, flat=.30)], cover=cracks(14, .24))),
+    "std_rock_grass": ("Chuẩn · đá và cỏ", "Cùng bộ đá, thêm lớp phủ cỏ trên mặt hướng lên, rủ qua mép.", GRASS, kind(
+        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.13, amount=.10, fine=.35, flat=.30)], cover=cracks(14, .24) + cover())),
     "std_wall": ("Chuẩn · tường đá xây", "Mỗi viên một sắc độ, khối theo map height, mạch vữa chìm.", WALL, kind(
         form={"source": "both", "dark": .85, "dark_levels": [.18, .80], "light": .30, "light_levels": [.35, .85], "radius": .05, "down": .45, "up": .35},
         part={"value": .26, "warm": .05}, part_grad={"amount": .12}, rust=(.22, "shadow", 2.0),
         dark={"relief": .8, "width": .006}, light={"width": .005, "opacity": .80, "threshold": .40},
-        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.075, amount=.13, fine=.45)])),
+        grain=[G("07 vân chất liệu: mảng cọ đá", "std_strokes", "color", 1.0, "soft_light", size=.075, amount=.13, fine=.45)], cover=cracks(6, .13, brushes=("nut_toc", "khia_mep")))),
     "std_roof_tile": ("Chuẩn · mái ngói", "Mỗi viên ngói một sắc độ, tối dưới hàng trên, sáng dần về mũi ngói.", ROOF, kind(
         grad={"foot": .22, "top": .10}, form={"source": "both", "dark": .80, "dark_levels": [.22, .85], "light": .20, "light_levels": [.4, .9], "radius": .04, "down": .4, "up": .25},
         part={"value": .30, "warm": .07}, part_grad={"amount": 0.0}, rust=(.18, "shadow", 1.4),
@@ -95,8 +100,8 @@ KINDS = {
 if __name__ == "__main__":
     for n, (label, desc, pal, k) in KINDS.items():
         d = OUT / n; d.mkdir(parents=True, exist_ok=True)
-        e = {"schema_version": 1, "kind": "smart_material", "name": n, "label": label, "description": desc + " Bản thử.", "source": "builtin", "trial": True,
-             "saved_from": {"project": "std trial", "set": "main", "mesh_size": None}, "slots": [{"name": M, "palette": pal, "pattern": None}],
+        e = {"schema_version": 1, "kind": "smart_material", "name": n, "label": label, "description": desc, "source": "builtin",
+             "saved_from": {"project": "standard library", "set": "main", "mesh_size": None}, "slots": [{"name": M, "palette": pal, "pattern": None}],
              "layers": stack(k), "style": None, "look": None, "dropped": []}
         (d / "smart.json").write_text(json.dumps(e, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
         print(n, len(e["layers"]))

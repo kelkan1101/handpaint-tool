@@ -3,11 +3,10 @@
  "kind": "smart_material",
  "name": "std_roof_tile",
  "label": "Chuẩn · mái ngói",
- "description": "Mỗi viên ngói một sắc độ, tối dưới hàng trên, sáng dần về mũi ngói. Bản thử.",
+ "description": "Mỗi viên ngói một sắc độ, tối dưới hàng trên, sáng dần về mũi ngói.",
  "source": "builtin",
- "trial": true,
  "saved_from": {
-  "project": "std trial",
+  "project": "standard library",
   "set": "main",
   "mesh_size": null
  },

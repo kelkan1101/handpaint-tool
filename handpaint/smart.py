@@ -17,7 +17,7 @@ order (slot 1 -> material 1 ...), or as `--map slot=material,...` says.
 
 What carries over: palettes, joint patterns, the order of the layers, blend, opacity, enabled, masks,
 every parameter, per-material settings, style knobs, soft material borders, and image layers that have a recipe (they are
-made again from the new model's bakes and mesh). What does not: hand strokes (paint layers, carve), crack lines and
+made again from the new model's bakes and mesh). What does not: hand strokes (paint layers, carve), crack lines drawn by hand and
 pictures painted for one UV layout (image layers without a recipe). Those are listed in "dropped";
 `save-from --keep-uv` keeps the pictures for a model with the same UVs.
 """
@@ -124,6 +124,8 @@ def remap_layer(layer: dict, mp: dict, drop_missing=False) -> dict:
         for k in MATERIAL_KEYS.get(rc.get("gen"), []):
             if rc.get(k) is not None:
                 rc[k] = mp.get(rc[k], rc[k])
+    if isinstance(p.get("auto"), dict) and p["auto"].get("material"):
+        p["auto"]["material"] = mp.get(p["auto"]["material"], p["auto"]["material"])
     if l.get("type") == "material_blend":
         for k in ("a", "b"):
             p[k] = mp.get(p.get(k), p.get(k))
@@ -175,6 +177,10 @@ def save_from(project, set_name: str, as_name: str, label=None, description=None
         out = {k: copy.deepcopy(l[k]) for k in ("name", "type", "enabled", "opacity", "blend", "mask", "params")}
         if l.get("material_params"):
             out["material_params"] = copy.deepcopy(l["material_params"])
+        if l["type"] == "crack_lines" and l["params"].get("auto") and not keep_uv:
+            out["params"]["lines"] = []              # drawn again on the target
+            layers.append(out)
+            continue
         if l["type"] in ("paint", "crack_lines") or (l["type"] == "image" and not l["params"].get("recipe")):
             what = "đường nứt (gắn với mesh này)" if l["type"] == "crack_lines" else "nét vẽ tay (gắn với mesh này)" if l["type"] == "paint" else "ảnh vẽ cho UV của mesh này"
             if keep_uv and l["type"] == "image":
@@ -283,8 +289,81 @@ def size_factor(e: dict, project, scale) -> float:
     return v
 
 
-def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_style=False, scale=None) -> dict:
-    """Replace the stack of a set with the smart material (one undo step), then make its generated images."""
+# layers that work on the whole set, over the materials: they stay on top, untouched, when one material is replaced
+WHOLE_SET = ("material_blend", "crack_lines", "lineart")
+
+
+def _is_material_mask(m):
+    return isinstance(m, dict) and "material" in m and not (m.get("invert") or m.get("levels") or m.get("steps"))
+
+
+def limit_layer(layer: dict, keep: list[str], materials: list[str]) -> dict | None:
+    """The layer shown on the materials `keep` only; None when nothing of it is left."""
+    m = layer.get("mask")
+    rest, now_on = [], list(materials)
+    for x in (m["inputs"] if isinstance(m, dict) and m.get("op") == "multiply"
+              and not (m.get("invert") or m.get("levels") or m.get("steps")) else [m] if m is not None else []):
+        if _is_material_mask(x):
+            v = x["material"] if isinstance(x["material"], list) else [x["material"]]
+            now_on = [t for t in now_on if t in v]
+        else:
+            rest.append(x)
+    left = [t for t in now_on if t in keep]
+    if not left:
+        return None
+    if left == now_on:
+        return layer
+    out = copy.deepcopy(layer)
+    only = {"material": left if len(left) > 1 else left[0]}
+    out["mask"] = {"op": "multiply", "inputs": [only, *rest]} if rest else only
+    if out.get("material_params"):
+        out["material_params"] = {k: v for k, v in out["material_params"].items() if k in left}
+        if not out["material_params"]:
+            out.pop("material_params")
+    return out
+
+
+def _apply_maps(e, slots, used, targets, mapping, to):
+    """Which slot goes on which material: one dict, or one per material for a one-slot smart material put on several."""
+    if to:
+        if mapping:
+            raise HPError("bad_args", "--to and --map say the same thing; give one of them")
+        bad = [t for t in to if t not in targets]
+        if bad or len(set(to)) != len(to):
+            raise HPError("bad_map", f"--to names unknown or repeated material(s) {bad or to}", known=targets)
+        need = [s for s in slots if s in used] or slots[:1]
+        if len(need) == 1:
+            return [{need[0]: t} for t in to]
+        if len(need) != len(to):
+            raise HPError("bad_map", f"this smart material has {len(need)} slots ({', '.join(need)}); --to needs one "
+                                     "material for each, in that order", slots=need, known=targets)
+        return [dict(zip(need, to))]
+    try:
+        return [resolve_mapping(slots, targets, mapping)]
+    except HPError:
+        if all(s not in used for s in slots[len(targets):]) and not mapping:
+            return [resolve_mapping(slots[:len(targets)], targets)]
+        raise
+
+
+def _draw_auto_cracks(project, set_name, st):
+    """First lines of the crack layers that carry an `auto` recipe."""
+    from .generators import Ctx
+    from .standard import auto_cracks
+    done, ctx = [], None
+    for l in st.data["layers"]:
+        if l["type"] == "crack_lines" and l["params"].get("auto") and not l["params"]["lines"]:
+            ctx = ctx or Ctx(project, set_name, st.data)
+            l["params"]["lines"] = auto_cracks(ctx, l["params"]["auto"])
+            st._check_layer(l)
+            done.append({"layer": l["id"], "name": l["name"], "lines": len(l["params"]["lines"])})
+    return done
+
+
+def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_style=False, scale=None,
+          to: list[str] | None = None) -> dict:
+    """Replace the stack of a set with the smart material (one undo step), then make its generated images.
+    `to`: put it on these materials only; the layers of the other materials stay, limited to them."""
     from .generators import regen
     from .lineart import PATTERN_TYPES, LineArt
     from .stack import STACK_VERSION, Stack
@@ -305,13 +384,11 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
         rc = (l.get("params") or {}).get("recipe") or {}
         from .generators import MATERIAL_KEYS
         used.update(rc.get(k) for k in MATERIAL_KEYS.get(rc.get("gen"), []) if rc.get(k))
-    try:
-        mp = resolve_mapping(slots, targets, mapping)
-    except HPError:
-        if all(s not in used for s in slots[len(targets):]) and not mapping:
-            mp = resolve_mapping(slots[:len(targets)], targets)
-        else:
-            raise
+        au = (l.get("params") or {}).get("auto") or {}
+        if au.get("material"):
+            used.add(au["material"])
+    maps = _apply_maps(e, slots, used, targets, mapping, to)
+    mp = maps[0]
     k = size_factor(e, project, scale)
     prev = copy.deepcopy(st.data)
     style_before = copy.deepcopy(project.data.get("style"))
@@ -319,17 +396,42 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
         st.data = {"schema_version": STACK_VERSION, "palettes": {}, "layers": [], "next_id": 1}
     from .stack import STARTER_PALETTES, _guess_palette
     pals = {m: dict(st.data["palettes"].get(m) or STARTER_PALETTES[_guess_palette(m)]) for m in targets}
-    for s in e["slots"]:
-        if s["name"] in mp and s.get("palette"):
-            pals[mp[s["name"]]] = dict(s["palette"])
+    for m_ in maps:
+        for s in e["slots"]:
+            if s["name"] in m_ and s.get("palette"):
+                pals[m_[s["name"]]] = dict(s["palette"])
     st.data["palettes"] = pals
-    st.data["layers"] = []
-    st.data["next_id"] = 1
-    st.data["applied_smart"] = {"name": name, "map": mp, "size_scale": k, "time": now()}
-    kept = []
+    below, above, removed = [], [], []
+    if to:
+        others = [t for t in targets if t not in to]
+        for l in st.data["layers"]:
+            if l["type"] in WHOLE_SET and l.get("mask") is None:
+                above.append(l)
+                continue
+            x = limit_layer(l, others, targets)
+            if x is None:
+                removed.append(l["name"])
+            else:
+                (above if above else below).append(x)
+        if not below and others:                     # an empty stack: the others still need a colour
+            below.append({"id": f"L{st.data['next_id']}", "name": "nền", "type": "base_palette", "enabled": True, "opacity": 1.0,
+                          "blend": "normal", "mask": {"material": others}, "params": {"role": "base"}})
+            st.data["next_id"] += 1
+        rec = {t: {"name": name, "map": m_, "size_scale": k, "time": now()} for m_ in maps for t in m_.values()}
+        st.data["applied_smart_to"] = {**(st.data.get("applied_smart_to") or {}), **rec}
+    else:
+        st.data["next_id"] = 1
+        st.data["applied_smart"] = {"name": name, "map": mp, "size_scale": k, "time": now()}
+        st.data.pop("applied_smart_to", None)
+    st.data["layers"] = below
+    kept, made = [], []
     sdir = _path(name)
-    for l in e["layers"]:
-        spec = remap_layer(l, mp, drop_missing=True)
+    for l, mp_ in [(l, m_) for m_ in maps for l in e["layers"]]:
+        spec = remap_layer(l, mp_, drop_missing=True)
+        if to:
+            spec = limit_layer(spec, list(mp_.values()), targets)
+            if spec is None:
+                continue
         lid = f"L{st.data['next_id']}"
         st.data["next_id"] += 1
         layer = {"id": lid, "name": spec["name"], "type": spec["type"], "enabled": spec.get("enabled", True),
@@ -354,6 +456,9 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
             if k != 1.0:
                 rc = layer["params"]["recipe"]
                 rc["size_scale"] = round(float(rc.get("size_scale", 1.0)) * k, 4)
+        if spec["type"] == "crack_lines" and layer["params"].get("auto"):
+            layer["params"]["lines"] = []
+            layer["params"]["auto"]["size_scale"] = round(float(layer["params"]["auto"].get("size_scale", 1.0)) * k, 4)
         if k != 1.0 and spec["type"] == "material_blend":
             layer["params"]["size_scale"] = round(float(layer["params"].get("size_scale", 1.0)) * k, 4)
         if k != 1.0 and e.get("scale_noise"):
@@ -361,7 +466,11 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
                 layer["params"][key] = round(float(layer["params"][key]) * k, 5)
         st._check_layer(layer)
         st.data["layers"].append(layer)
+        made.append(lid)
+    st.data["layers"] += above
+    crack_layers = _draw_auto_cracks(project, set_name, st)
     extra = {}
+    keep_style = keep_style or bool(to)
     if not keep_style and e.get("style"):
         project.data["style"] = copy.deepcopy(e["style"])
         if e.get("look"):
@@ -372,14 +481,14 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
     la = LineArt(project, set_name)
     patterns_before = {}
     notes = []
-    for s in e["slots"]:
-        if s["name"] not in mp or not s.get("pattern"):
+    for s, mp_ in [(s, m_) for m_ in maps for s in e["slots"]]:
+        if s["name"] not in mp_ or not s.get("pattern"):
             continue
         if la.regions is None:
             if s["pattern"].get("type", "none") != "none":
                 notes.append("no line art yet: run hp lineart generate, then apply again for the joints")
             continue
-        t = mp[s["name"]]
+        t = mp_[s["name"]]
         if t in la.regions["patterns"]:
             patterns_before[t] = la.regions["patterns"][t]
         pt = s["pattern"]
@@ -391,9 +500,11 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
             extra["patterns_before"] = patterns_before
     if la.regions is None and any(l["type"] in ("lineart", "region_fill") for l in st.data["layers"]):
         notes.append("the line art and region layers need hp lineart generate on this model")
-    st._save(f"smart apply {name}", prev, extra=extra or None)
-    generated = regen(project, set_name)
-    return {"ok": True, "set": set_name, "smart_material": name, "map": mp, "size_scale": k,
+    st._save(f"smart apply {name}" + (f" to {', '.join(to)}" if to else ""), prev, extra=extra or None)
+    generated = regen(project, set_name, only=made) if to else regen(project, set_name)
+    return {"ok": True, "set": set_name, "smart_material": name, "map": mp if len(maps) == 1 else maps, "size_scale": k,
+            **({"to": to, "kept_layers": len(below) + len(above), "replaced_layers": removed} if to else {}),
+            **({"cracks": crack_layers} if crack_layers else {}),
             "layers": len(st.data["layers"]), "generated": generated, "uv_locked_layers": kept,
             "style": "kept" if keep_style or not e.get("style") else "from smart material",
             "dropped_when_saved": e.get("dropped", []), **({"notes": sorted(set(notes))} if notes else {})}

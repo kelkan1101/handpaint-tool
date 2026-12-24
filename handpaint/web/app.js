@@ -344,6 +344,10 @@ function panelLayers(P) {
         ${l.type === 'paint' ? `<p class="muted small">${(l.params.strokes || []).length} nét cọ. Dùng công cụ Cọ trên khung 3D để tô thêm.</p>` : ''}
         ${(l.carve || []).length ? `<p class="muted small">${l.carve.length} nét khoét trên lớp này (công cụ Cọ, kiểu “Khoét layer”).</p>` : ''}
         ${l.material_params ? `<p class="muted small">Riêng từng material: ${esc(Object.keys(l.material_params).join(', '))}</p>` : ''}
+        ${STD_KNOBS[l.params?.recipe?.gen] ? `<div class="cl">
+          ${STD_KNOBS[l.params.recipe.gen].map(([k, label, min, max, step, unit = '']) => `<div class="slider needs-draft"><span>${label}</span><input type="range" data-rp="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${l.params.recipe[k]}"><span class="v">${l.params.recipe[k]}${unit}</span></div>`).join('')}
+          ${l.params.kind === 'mask' ? pick('role', 'Màu lấy từ', ROLES.map((r) => [r, ROLE_VN[r]])) + slide('from_below', 'Pha màu bên dưới', 0, 1, 0.05) : ''}
+        </div>` : ''}
         ${l.type === 'image' && l.params?.recipe ? `<p class="muted small">Lớp tự sinh (${esc(l.params.recipe.gen)}) từ bake và mesh: sửa recipe rồi Lưu thông số là tính lại; smart material dựng lại lớp này trên model khác.</p>` : ''}
         <div class="row" style="margin-top:8px">
           <button class="primary save needs-draft">Lưu thông số</button>
@@ -387,6 +391,10 @@ function panelLayers(P) {
         const num = typeof l.params[r.dataset.lp] === 'number';
         if (r.type === 'range') r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
         r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ [r.dataset.lp]: num ? parseFloat(r.value) : r.value })]);
+      });
+      body.querySelectorAll('[data-rp]').forEach((r) => {
+        r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
+        r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ recipe: { ...l.params.recipe, [r.dataset.rp]: parseFloat(r.value) } })]);
       });
       body.querySelectorAll('.lv').forEach((b) => { b.onclick = () => edit(['crack', 'level'], [b.dataset.lv, '--set', S.set, '--layer', l.id]); });
       const bk = body.querySelector('.bake');
@@ -746,6 +754,19 @@ async function panelLibrary(P) {
   await panelSmart(P, mats);
 }
 
+// the few numbers worth a slider in the layers of the standard library (std_*); the rest stays in the recipe
+const STD_KNOBS = {
+  std_form: [['radius', 'Độ rộng khối', 0.01, 0.3, 0.005, ' m'], ['breakup', 'Độ loang', 0, 1, 0.05]],
+  std_part_tone: [['value', 'Lệch sáng tối', 0, 0.6, 0.01], ['warm', 'Lệch ấm lạnh', 0, 0.2, 0.005], ['seed', 'Kiểu chia', 1, 99, 1]],
+  std_part_gradient: [['amount', 'Độ đậm', 0, 0.5, 0.01]],
+  std_rust: [['tile', 'Cỡ vết', 0.3, 4, 0.1, ' m'], ['contrast', 'Tương phản', 0.5, 3, 0.1]],
+  std_line: [['width', 'Độ rộng nét', 0.001, 0.03, 0.0005, ' m'], ['threshold', 'Chỉ lấy cạnh gắt', 0.1, 0.9, 0.01], ['break', 'Độ ngắt quãng', 0, 1, 0.05], ['glow', 'Quầng mềm', 0, 1, 0.05]],
+  std_grain: [['period', 'Khoảng cách vân', 0.008, 0.12, 0.002, ' m'], ['amount', 'Độ đậm vân', 0, 0.8, 0.02], ['knots', 'Số mắt gỗ', 0, 5, 0.2]],
+  std_glaze: [['amount', 'Đậm nhạt', 0, 0.5, 0.01], ['streaks', 'Vệt chảy', 0, 0.3, 0.005]],
+  std_strokes: [['size', 'Cỡ mảng cọ', 0.02, 0.5, 0.005, ' m'], ['amount', 'Độ đậm', 0, 0.5, 0.01]],
+  std_cover: [['coverage', 'Độ phủ', 0, 0.95, 0.01], ['min_width', 'Chừa mặt hẹp hơn', 0, 1.5, 0.02, ' m'], ['overhang', 'Rủ qua mép', 0, 0.2, 0.005, ' m']],
+};
+
 // Smart material: the whole layer stack, saved once, put on another model after import + bake
 async function panelSmart(P, mats) {
   P.append(h(`<h4 style="margin-top:14px">Smart material (cả chồng lớp)</h4>
@@ -763,14 +784,17 @@ async function panelSmart(P, mats) {
       <span class="grow"></span><button class="small needs-draft">Áp cả chồng</button></div>
       ${slots.map((sl) => `<div class="row small"><span class="chips">${ROLES.map((r) => `<span class="chip" title="${ROLE_VN[r]}" style="background:${esc(e.palettes?.[sl]?.[r] || 'transparent')}"></span>`).join('')}</span>
         <span class="muted">${esc(sl)} →</span><select data-slot="${esc(sl)}">${mats.map((m) => `<option>${esc(m)}</option>`).join('')}</select></div>`).join('')}
+      ${slots.length === 1 && mats.length > 1 ? '<label class="small needs-draft"><input type="checkbox" class="one" checked> chỉ thay material đã chọn, giữ lớp của material khác</label>' : ''}
       <div class="row small needs-draft"><span>Cỡ chi tiết</span><select class="scale"><option value="auto">theo cỡ model</option><option value="1">giữ như lúc lưu</option></select></div>
       <div class="muted small">${esc(e.description || '')}</div></div>`);
     const sels = [...el.querySelectorAll('select[data-slot]')];
     sels.forEach((sel, i) => { const same = mats.indexOf(slots[i]); sel.value = mats[same >= 0 ? same : Math.min(i, mats.length - 1)]; });
     el.querySelector('button').onclick = async () => {
-      if (!(await askConfirm(`Thay cả chồng lớp của set ${S.set} bằng "${e.label || e.name}"?`))) return;
+      const one = el.querySelector('.one')?.checked;
+      const what = one ? `các lớp của material ${sels[0].value}` : `cả chồng lớp của set ${S.set}`;
+      if (!(await askConfirm(`Thay ${what} bằng "${e.label || e.name}"?`))) return;
       const map = sels.map((sel) => `${sel.dataset.slot}=${sel.value}`).join(',');
-      const r = await edit(['smart', 'apply', e.name], ['--set', S.set, '--map', map, '--scale', el.querySelector('.scale').value]);
+      const r = await edit(['smart', 'apply', e.name], ['--set', S.set, ...(one ? ['--to', sels[0].value] : ['--map', map]), '--scale', el.querySelector('.scale').value]);
       if (r.ok) renderPanel();
     };
     P.append(el);

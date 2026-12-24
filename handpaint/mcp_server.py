@@ -173,6 +173,8 @@ TOOLS = [
      "generated image layers are made from this model's bakes and mesh, then the albedo is evaluated.",
      _obj({"set": S_SET, "name": {"type": "string"},
            "map": {"type": "object", "description": "slot -> material of this set, e.g. {\"M05_Rock\": \"Cliff_Rock\"}"},
+           "to": {"type": "array", "items": {"type": "string"}, "description": "put it on these materials only and keep "
+                  "the layers of the other materials, e.g. [\"Roof\"]; leave map out then"},
            "scale": {"type": "string", "description": "auto (default: by model size), 1 (metres as saved) or a number"},
            "keep_style": {"type": "boolean"}, "preview": S_PREVIEW}, ["name"])),
     ("smart_regen", "Make the generated image layers again from the current bakes and mesh (after a re-bake or "
@@ -564,6 +566,8 @@ class Server:
             A = ["smart", "apply", args["name"], P]; set_opt(); opt("--scale", "scale")
             if args.get("map"):
                 A += ["--map", ",".join(f"{k}={v}" for k, v in args["map"].items())]
+            if args.get("to"):
+                A += ["--to", ",".join(args["to"])]
             if args.get("keep_style"):
                 A.append("--keep-style")
         elif name == "smart_regen":

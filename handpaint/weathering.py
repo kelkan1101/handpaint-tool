@@ -246,19 +246,32 @@ def gen_weathering(c, r):
     if r["edge_noise"] > 0:
         fine = field(patch * 0.12, 3, seed + 9)
         F = F + r["edge_noise"] * 0.35 * (fine - 0.5)
-    ledge = None
+    ledge = count = None
     if r["up_only"] > 0:
         # `coverage` is then the share of the ledges, not of the whole material
         ledge = _ledges(c, r, sel, k, seed)
         F = F - 0.5 * (1 - ledge)
+        if r.get("keep_off") is not None:            # std_cover: narrow tops stay bare, and what hangs from them
+            off = r["keep_off"]
+            hang = (ledge > 0.1) & (off <= 0) & (c.N[..., 2] <= float(r["up_only"])) & V
+            on = off > 0
+            if hang.any() and on.any():
+                from scipy.spatial import cKDTree
+                d, j = cKDTree(c.P[on]).query(c.P[hang], distance_upper_bound=2.0 * float(r["overhang"]) * k + 1e-6, workers=-1)
+                off = off.copy()
+                off[hang] = np.where(np.isfinite(d), off[on][np.minimum(j, on.sum() - 1)], 0.0)
+            F = F - 1.4 * off
+            count = sel & (off < 0.4)                # coverage is the share of the wide tops
         sel = sel & (ledge > 0.1)
         if sel.sum() < 16:
             return np.zeros(V.shape + (4,), np.float32), {"coverage": 0.0, "coverage_any": 0.0,
                                                           "note": "no face turned up enough for up_only"}
     F[~sel] = -9.0
+    if count is not None:
+        count &= sel
 
     cov = float(np.clip(r["coverage"], 0.0, 0.95))
-    vals = F[sel]
+    vals = F[count] if count is not None and count.sum() > 15 else F[sel]
     t = float(np.quantile(vals, 1 - cov)) if cov > 0 else float(vals.max() + 1)
     top_v = float(np.quantile(vals, 0.998))
     soft = max(float(r["softness"]), 1e-3) * max(top_v - t, 1e-3)

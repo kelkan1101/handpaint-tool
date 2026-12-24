@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.8"
+VERSION = "0.1.9"
 
 
 def log(*a):
@@ -79,15 +79,25 @@ def cmd_new(a):
             bl.reset_scene()
             hobj = bl.import_as_single_mesh(high, bl.HIGHPOLY)
             bl.export_glb(hobj, p.highpoly_path)
+            from .standard import store_pieces
+            pieces = store_pieces(p, high)
         # radii from the largest object, so props laid out apart in one file bake like each one alone;
         # --bevel / --ao-distance / --curv-distance set them in metres
         diag = info.get("largest_part_diagonal") or math.dist(info["bbox_min"], info["bbox_max"])
         b = p.data["bake"]
-        b["bevel_radius"] = round(a.bevel if a.bevel is not None else 0.012 * diag, 4)
-        b["ao_distance"] = round(a.ao_distance if a.ao_distance is not None else 0.3 * diag, 4)
-        b["curv_distance"] = round(a.curv_distance if a.curv_distance is not None else 0.03 * diag, 4)
-        b["radius_from"] = "arguments" if None not in (a.bevel, a.ao_distance, a.curv_distance) else \
-            ("largest object diagonal" if info.get("largest_part_diagonal") else "mesh diagonal")
+        auto = {"bevel_radius": 0.012 * diag, "ao_distance": 0.3 * diag, "curv_distance": 0.03 * diag}
+        radius_from = "largest object diagonal" if info.get("largest_part_diagonal") else "mesh diagonal"
+        if high and pieces:
+            # a wall of stones or a tiled roof: radii that suit one stone, or every joint fills up
+            info["high_pieces"] = pieces
+            w = pieces["width"]
+            auto = {"bevel_radius": min(auto["bevel_radius"], 0.025 * w), "ao_distance": min(auto["ao_distance"], 1.2 * w),
+                    "curv_distance": min(auto["curv_distance"], 0.08 * w)}
+            radius_from = f"highpoly pieces ({pieces['count']}, about {w:.2f} m wide)"
+        b["bevel_radius"] = round(a.bevel if a.bevel is not None else auto["bevel_radius"], 4)
+        b["ao_distance"] = round(a.ao_distance if a.ao_distance is not None else auto["ao_distance"], 4)
+        b["curv_distance"] = round(a.curv_distance if a.curv_distance is not None else auto["curv_distance"], 4)
+        b["radius_from"] = "arguments" if None not in (a.bevel, a.ao_distance, a.curv_distance) else radius_from
         if high:
             b["maps"].append("normal_ts")
         p.data["mesh"].update(info)
@@ -219,8 +229,18 @@ def cmd_bake(a):
     if bad:
         raise HPError("unknown_map", f"unknown map(s): {', '.join(bad)}", known=list(BAKE_MAPS))
     size = a.size or p.data["texture_size"]
+    # relief and part come from the position bake, so asking for them means baking position
+    extra = {"relief", "part"} & set(maps)
+    maps = [m for m in maps if m not in extra]
+    if extra and "position" not in maps:
+        maps.append("position")
     done = _bl().bake_maps(p.mesh_path, p.bake_dir(set_name), size, s, maps,
                            high_path=p.highpoly_path, log=log)
+    if "relief" in done:
+        from .standard import write_parts
+        n = write_parts(p, set_name)
+        if n:
+            done["part"] = {"file": str(p.bake_path(set_name, "part")), "bits": 16, "from_highpoly": True, "pieces": n}
     used = {k: s.get(k) for k in ("bevel_radius", "ao_distance", "curv_distance", "samples")}
     p.data.setdefault("bakes", {})[set_name] = {"size": size, "maps": done, "settings_used": used}
     p.save()
@@ -565,7 +585,8 @@ def cmd_smart(a):
         return smart.save_from(p, set_name, a.as_name, label=a.label, description=a.description,
                                keep_uv=a.keep_uv, force=a.force)
     if c == "apply":
-        out = smart.apply(p, set_name, a.name, mapping=_map_arg(a.map), keep_style=a.keep_style, scale=a.scale)
+        out = smart.apply(p, set_name, a.name, mapping=_map_arg(a.map), keep_style=a.keep_style, scale=a.scale,
+                          to=[x.strip() for x in (a.to or "").split(",") if x.strip()] or None)
         if not a.no_evaluate:
             from .stack import Stack
             p = Project.open(a.project)
@@ -2091,6 +2112,8 @@ def build_parser():
     x = ss.add_parser("apply", help="replace a set's stack with a smart material and make its generated layers")
     x.add_argument("name"); x.add_argument("project"); x.add_argument("--set")
     x.add_argument("--map", help="slot=material,... (default: by name, else in order)")
+    x.add_argument("--to", help="put it on these materials only and keep the layers of the others "
+                                "(a one-slot smart material can go on several: --to Wall,Tower)")
     x.add_argument("--keep-style", action="store_true", help="keep this project's style knobs")
     x.add_argument("--scale", default="auto",
                    help="scale the generated layers' sizes in metres (cracks, patches, rims): auto (default) = by "

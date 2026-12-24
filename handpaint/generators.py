@@ -72,7 +72,7 @@ from .weathering import ABOUT as _W_ABOUT, PRESETS as _W_PRESETS  # noqa: E402
 
 for _g, _p in _W_PRESETS.items():
     GENERATORS[_g] = ("rgba", _p, ["material"], _W_ABOUT[_g])
-from .standard import FN as _STD_FN, GENS as _STD  # noqa: E402  (TRIAL: standard library)
+from .standard import FN as _STD_FN, GENS as _STD  # noqa: E402
 
 GENERATORS.update(_STD)
 MATERIAL_KEYS = {g: v[2] for g, v in GENERATORS.items()}
