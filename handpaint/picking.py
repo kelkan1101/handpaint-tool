@@ -14,12 +14,17 @@ import numpy as np
 from .project import HPError
 
 
+def _names(project):
+    from .refcam import load_all
+    return list(load_all(project))
+
+
 def camera_info(project, cameras, res: int, log=None) -> dict:
     """Matrices per camera, from the cache or from Blender once."""
     from .refcam import load as _saved
     own = {c: _saved(project, c) for c in cameras}
     own = {c: v for c, v in own.items() if v}
-    if own:  # TRIAL: cameras solved from a reference picture; another res scales the pixels
+    if own:  # cameras solved from a reference picture; another res scales the pixels
         rest = [c for c in cameras if c not in own]
         return {**{c: dict(v, res=res) for c, v in own.items()}, **(camera_info(project, rest, res, log) if rest else {})}
     f = project.root / "cache" / f"cameras_{res}.json"
@@ -30,7 +35,7 @@ def camera_info(project, cameras, res: int, log=None) -> dict:
         try:
             have.update(blender_ops.camera_matrices(project.mesh_path, missing, res))
         except ValueError as e:
-            raise HPError("unknown_camera", str(e), known=list(blender_ops.CAMERAS)) from None
+            raise HPError("unknown_camera", str(e), known=list(blender_ops.CAMERAS) + _names(project)) from None
         f.parent.mkdir(parents=True, exist_ok=True)
         f.write_text(json.dumps(have, indent=1), encoding="utf-8")
     return {c: have[c] for c in cameras}

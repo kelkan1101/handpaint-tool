@@ -464,27 +464,15 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
             return finish.stylize(p, bakes, below, H, W)
         return finish.final_pass(p, bakes, below, role, ctx, H, W, _noise_ctx)
 
-    if t == "material_blend":
-        from .border import Border, MaskBorder, blend_layer
+    if t in ("material_blend", "crack_lines"):
+        from . import border, cracks
+        from .project import Project
 
-        g = _gen_ctx(ctx)
-        key = ("border", p["a"], p["b"], p.get("b_layer"), p["width_a"], p["width_b"], p["size_scale"])
-        if p.get("b_layer"):
-            ctx[key] = MaskBorder(g, p["a"], ctx["covers"][p["b_layer"]])
-        elif key not in ctx:
-            # distances depend on the mesh and bakes only, never on colour: kept between evaluates
-            ctx[key] = _kept((g.p.root, g.p.mesh_path.stat().st_mtime_ns, _bake_stamp(g), key), lambda: Border(g, p["a"], p["b"], 4 * max(p["width_a"], p["width_b"]) * p["size_scale"]))
-        return blend_layer(p, ctx[key], below)
-
-    if t == "crack_lines":
-        from .cracks import crack_layer
-
-        import json
-        g = _gen_ctx(ctx)
-        geo = json.dumps({k: p[k] for k in ("lines", "width_scale", "wobble", "lip_side")}, sort_keys=True)
-        from .cracks import crack_fields
-        f = _kept((g.p.root, g.p.mesh_path.stat().st_mtime_ns, _bake_stamp(g), geo), lambda: crack_fields(p, g))
-        return crack_layer(p, f, below)
+        sd = Path(ctx["set_dir"])
+        project = Project.open(str(sd.parents[1]))
+        if t == "material_blend":
+            return border.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, materials, below)
+        return cracks.layer(p, lambda: _gen_ctx(ctx), project, sd.name, bakes, below)
 
     if t == "paint":
         from .paint import paint_layer
@@ -494,21 +482,6 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         return paint_layer(p, ctx["P_m"], nf.valid, H, role, noise, _normals(bakes, ctx), _proj_root(ctx))
 
     raise HPError("unknown_layer_type", f"cannot evaluate layer type '{t}'")
-
-
-_KEPT: dict = {}
-
-
-def _kept(key, make):
-    if key not in _KEPT:
-        if len(_KEPT) > 6:
-            _KEPT.clear()
-        _KEPT[key] = make()
-    return _KEPT[key]
-
-
-def _bake_stamp(g):
-    return tuple((g.B.dir / f"{n}.png").stat().st_mtime_ns for n in ("position", "normal_os", "id"))
 
 
 def _gen_ctx(ctx):
@@ -717,7 +690,6 @@ def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, c
         cv = layer_carve(layer, bakes, ctx)
         if cv is not None:
             a = a * cv
-        ctx.setdefault("covers", {})[layer["name"]] = np.broadcast_to(a, (H, W)) * float(layer.get("opacity", 1.0))
         a = (a * float(layer.get("opacity", 1.0)))[..., None]
         delta = (blend(out, rgb, layer.get("blend", "normal")) - out) * a
         if near is not None and not _brings_colour(layer):

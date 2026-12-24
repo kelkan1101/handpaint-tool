@@ -1,8 +1,14 @@
-"""TRIAL (not on main): the camera of a reference picture, solved from point pairs, saved in the project as
-cameras/<name>.json in the same form as the built-in preview cameras, so screen strokes can name it."""
+"""The camera of a reference picture, solved from point pairs (a pixel on the picture, the same spot on the model).
+
+Kept in the project as cameras/<name>.json next to a copy of the picture. It works like a built-in preview camera:
+screen strokes, cracks, inspect and preview can name it, with pixels measured on the picture itself.
+"""
 from __future__ import annotations
 
 import json
+import re
+import shutil
+from pathlib import Path
 
 import numpy as np
 
@@ -28,9 +34,13 @@ def solve(pairs, size):
     """pairs: [[px, py, x, y, z], ...] (at least 6). size: picture width = height in pixels (padded square)."""
     from scipy.optimize import least_squares
     A = np.asarray(pairs, float)
+    if A.ndim != 2 or A.shape[1] != 5 or not np.isfinite(A).all():
+        raise HPError("bad_pairs", "each pair is [px, py, x, y, z]: a pixel on the picture and a point in metres")
     if len(A) < 6:
         raise HPError("few_points", "a reference camera needs at least 6 point pairs (8 or more is better)")
     uv, X = A[:, :2], A[:, 2:]
+    if np.linalg.svd(X - X.mean(0), compute_uv=False)[2] < 1e-3 * np.ptp(X, axis=0).max():
+        raise HPError("flat_points", "all points lie on one flat face; add some at another depth")
     mid, rad = X.mean(0), np.linalg.norm(X - X.mean(0), axis=1).max()
     span = np.linalg.norm(uv - uv.mean(0), axis=1).max()
     best = None
@@ -46,7 +56,7 @@ def solve(pairs, size):
     q = best[1]
     S, R, f, eye = _project(q, X)
     err = np.linalg.norm(S - uv, axis=1)
-    return {"matrix": matrix(R, f, eye, q[4], q[5], size).tolist(), "res": int(size), "eye": eye.tolist(),
+    return {"matrix": matrix(R, f, eye, q[4], q[5], size).tolist(), "res": int(size), "eye": eye.tolist(), "rot": R.tolist(), "f": float(f), "centre": [float(q[4]), float(q[5])],
             "error_px": err.round(2).tolist(), "mean_error_px": round(float(err.mean()), 2)}
 
 
@@ -64,13 +74,46 @@ def matrix(R, f, eye, cx, cy, size):
     return M @ V
 
 
-def save(project, name, cam):
-    f = project.root / "cameras" / f"{name}.json"
-    f.parent.mkdir(exist_ok=True)
+def _dir(project):
+    return project.root / "cameras"
+
+
+def check_name(name, builtin=()):
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", name or ""):
+        raise HPError("bad_name", "camera names use a-z, 0-9 and _ (up to 40)")
+    if name in builtin:
+        raise HPError("bad_name", f"'{name}' is a built-in camera; pick another name")
+
+
+def save(project, name, cam, image: Path | None = None):
+    d = _dir(project)
+    d.mkdir(exist_ok=True)
+    if image is not None:
+        dst = d / f"{name}{image.suffix.lower()}"
+        if image.resolve() != dst.resolve():
+            for old in d.glob(f"{name}.*"):
+                if old.suffix != ".json":
+                    old.unlink()
+            shutil.copyfile(image, dst)
+        cam["image"] = f"cameras/{dst.name}"
+    f = d / f"{name}.json"
     f.write_text(json.dumps(cam, indent=1), encoding="utf-8")
     return f
 
 
 def load(project, name):
-    f = project.root / "cameras" / f"{name}.json"
-    return json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    f = _dir(project) / f"{name}.json"
+    if not re.fullmatch(r"[a-z0-9_]{1,40}", name or "") or not f.is_file():
+        return None
+    return json.loads(f.read_text(encoding="utf-8"))
+
+
+def load_all(project) -> dict:
+    return {f.stem: json.loads(f.read_text(encoding="utf-8")) for f in sorted(_dir(project).glob("*.json"))}
+
+
+def remove(project, name):
+    if load(project, name) is None:
+        raise HPError("unknown_camera", f"no saved camera '{name}'", known=list(load_all(project)))
+    for f in _dir(project).glob(f"{name}.*"):
+        f.unlink()

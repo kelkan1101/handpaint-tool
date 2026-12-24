@@ -1,28 +1,103 @@
-"""TRIAL (not on main): cracks kept as lines on the model, drawn with a crack brush.
+"""The `crack_lines` layer: cracks kept as lines on the model, drawn with crack brushes.
 
-A line: {"points": [[x,y,z],...] metres, first point = where the crack opens, "brush": name, "width": metres
-(null = brush's), "strength": 0..1, "seed": n}. A brush says how width and darkness run along the line, how the
-line kinks, and which branches grow from it. Colour comes from the layers below (darker core, lighter lip), so one
-brush fits every stone colour, and width_scale / layer opacity thin or fade all cracks at once.
+A line: {"id": "c1", "points": [[x,y,z], ...] metres, first point = where the crack opens, "brush": name,
+"width": metres (left out = the brush's), "strength": 0..1, "seed": n}. The brush (brushes/cracks.json, plus the
+project's own brushes/cracks.json) says how width and darkness run along the line, how the line kinks and which
+branches grow from it. The colour comes from the layers below, a darker core and a thin lighter lip, so one brush
+fits every stone colour, and width_scale / layer opacity thin or fade all cracks at once.
 """
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import numpy as np
 
-# width profile: list of [position 0..1, share of width]; fade = darkness left at the end; kink = sideways jitter as
-# a share of the segment; branches = [count, length share, width share]
-BRUSHES = {
-    "nut_chinh": {"label": "Nứt chính", "width": 0.022, "profile": [[0, 0.25], [0.05, 1.0], [0.2, 0.68], [0.5, 0.45], [1, 0.12]],
-                  "fade": 0.55, "kink": 0.16, "step": 0.10, "branches": [1, 0.22, 0.5]},
-    "nut_toc": {"label": "Nứt tóc", "width": 0.012, "profile": [[0, 0.7], [0.3, 1.0], [1, 0.3]],
-                "fade": 0.4, "kink": 0.20, "step": 0.07, "branches": [0, 0, 0]},
-    "khia_mep": {"label": "Khía mép", "width": 0.030, "profile": [[0, 0.3], [0.14, 1.0], [0.45, 0.6], [1, 0.05]],
-                 "fade": 0.85, "kink": 0.06, "step": 0.08, "branches": [0, 0, 0]},
-    "nut_y": {"label": "Nứt chữ Y", "width": 0.022, "profile": [[0, 0.25], [0.06, 1.0], [0.5, 0.6], [1, 0.12]],
-              "fade": 0.6, "kink": 0.16, "step": 0.09, "branches": [2, 0.45, 0.7]},
-    "nut_giua": {"label": "Nứt giữa mặt", "width": 0.020, "profile": [[0, 0.05], [0.4, 1.0], [1, 0.05]],
-                 "fade": 0.8, "kink": 0.14, "step": 0.08, "branches": [0, 0, 0]},
-}
+from .project import HPError
+
+LINE_FIELDS = {"id", "points", "brush", "width", "strength", "seed"}
+BRUSH_FIELDS = {"label", "width", "profile", "fade", "kink", "step", "branches"}
+MAX_POINTS = 2000
+# how strongly all cracks show: layer opacity and width_scale ("nhat" is what the user picked for 27 terrain blocks)
+LEVELS = {"vua": {"opacity": 1.0, "width_scale": 1.0}, "nhat": {"opacity": 0.7, "width_scale": 0.5}}
+
+
+def brushes(project_root=None) -> dict:
+    out = {}
+    files = [Path(__file__).resolve().parent.parent / "brushes" / "cracks.json"]
+    if project_root:
+        files.append(Path(project_root) / "brushes" / "cracks.json")
+    for f in files:
+        if not f.is_file():
+            continue
+        try:
+            found = json.loads(f.read_text(encoding="utf-8")).get("brushes", {})
+        except json.JSONDecodeError as e:
+            raise HPError("bad_json", f"{f.name}: {e}") from None
+        for name, b in found.items():
+            b = {**{"label": name, "width": 0.02, "profile": [[0, 0.3], [0.1, 1], [1, 0.1]], "fade": 0.6, "kink": 0.15,
+                    "step": 0.09, "branches": [0, 0, 0]}, **out.get(name, {}), **b}
+            try:
+                x = [float(p[0]) for p in b["profile"]]
+                ok = (set(b) <= BRUSH_FIELDS and len(x) >= 2 and x == sorted(x) and x[0] == 0 and x[-1] == 1
+                      and all(float(p[1]) >= 0 for p in b["profile"]) and 0 < float(b["width"]) <= 1
+                      and 0.001 <= float(b["step"]) <= 10 and 0 <= float(b["fade"]) <= 1 and 0 <= float(b["kink"]) <= 1
+                      and len(b["branches"]) == 3 and 0 <= int(b["branches"][0]) <= 6)
+            except (TypeError, ValueError, IndexError, KeyError):
+                ok = False
+            if not ok:
+                raise HPError("bad_brush", f"crack brush '{name}' in {f} is not valid", fields=sorted(BRUSH_FIELDS))
+            out[name] = b
+    return out
+
+
+def validate(p, project_root=None):
+    known = brushes(project_root)
+    if not isinstance(p.get("lines"), list):
+        raise HPError("bad_line", "crack_lines lines must be a list")
+    ids = set()
+    for i, l in enumerate(p["lines"]):
+        if not isinstance(l, dict) or set(l) - LINE_FIELDS:
+            raise HPError("bad_line", f"crack line {i} must be an object with fields {sorted(LINE_FIELDS)}")
+        if l.get("brush", "nut_chinh") not in known:
+            raise HPError("unknown_brush", f"no crack brush '{l.get('brush')}'", known=list(known))
+        try:
+            q = np.asarray(l.get("points"), float)
+            ok = q.ndim == 2 and q.shape[1] == 3 and 2 <= len(q) <= MAX_POINTS and np.isfinite(q).all() and _len(q) > 1e-4
+        except (TypeError, ValueError):
+            ok = False
+        if not ok:
+            raise HPError("bad_line", f"crack line {i}: points must be 2 to {MAX_POINTS} [x, y, z] in metres")
+        try:
+            if l.get("width") is not None and not 0.0005 <= float(l["width"]) <= 1:
+                raise ValueError
+            if not 0 <= float(l.get("strength", 1)) <= 1:
+                raise ValueError
+            int(l.get("seed", 1))
+        except (TypeError, ValueError):
+            raise HPError("bad_line", f"crack line {i}: width is 0.0005 to 1 m, strength 0 to 1, seed a whole number") from None
+        if l.get("id") in ids and l.get("id"):
+            raise HPError("bad_line", f"two crack lines have the id '{l['id']}'")
+        ids.add(l.get("id"))
+    for k, lo, hi in (("width_scale", 0.05, 20), ("dark", 0, 1), ("lip", 0, 1), ("lip_side", -1, 1), ("wobble", 0, 2)):
+        if not lo <= float(p[k]) <= hi:
+            raise HPError("bad_value", f"crack_lines {k} must be between {lo} and {hi}")
+    if p.get("tint"):
+        from .stack import parse_hex
+        parse_hex(p["tint"])
+
+
+def new_ids(lines, have):
+    """Give each new line an id that no line of the layer has."""
+    used = {l.get("id") for l in have}
+    n = 1
+    for l in lines:
+        if not l.get("id") or l["id"] in used:
+            while f"c{n}" in used:
+                n += 1
+            l["id"] = f"c{n}"
+        used.add(l["id"])
+    return lines
 
 
 def _resample(pts, step):
@@ -33,9 +108,8 @@ def _resample(pts, step):
     return np.stack([np.interp(t, ln, pts[:, k]) for k in range(3)], 1), ln[-1]
 
 
-def build(line, tree, SP, SN, wobble=1.0):
+def build(line, b, tree, SP, SN, wobble=1.0):
     """One stored line -> [(points, width per point, darkness per point)], branches included."""
-    b = BRUSHES[line.get("brush", "nut_chinh")]
     rng = np.random.default_rng(int(line.get("seed", 1)))
     w0 = float(line.get("width") or b["width"])
     pts, L = _resample(line["points"], min(b["step"], 0.25 * max(_len(line["points"]), 1e-3)))
@@ -91,11 +165,12 @@ def _len(p):
     return float(np.linalg.norm(np.diff(np.asarray(p, float), axis=0), axis=1).sum())
 
 
-def crack_fields(p, g):
-    """(core, lip) coverage 0..1."""
+def fields(p, g):
+    """Where the cracks are: core and lip coverage 0..1 at the pixels they touch."""
     from scipy.spatial import cKDTree
     from .noise import fbm3
     from .generators import _texel
+    known = brushes(g.p.root)
     P, N, _ = g.surface()
     v = g.valid
     SP, SN = P[v], N[v]
@@ -104,7 +179,7 @@ def crack_fields(p, g):
     core, lip = np.zeros(len(SP), np.float32), np.zeros(len(SP), np.float32)
     ws = float(p["width_scale"])
     for line in p["lines"]:
-        for pts, w, dk in build(line, tree, SP, SN, float(p["wobble"]) * 2):
+        for pts, w, dk in build(line, known[line.get("brush", "nut_chinh")], tree, SP, SN, float(p["wobble"]) * 2):
             r = float(w.max()) * ws * 2.5 + 4 * px
             idx = np.unique(np.concatenate([np.asarray(i, int) for i in tree.query_ball_point(pts, r)]))
             Q = SP[idx]
@@ -128,19 +203,30 @@ def crack_fields(p, g):
             wl = np.maximum(half * 0.9, 0.7 * px)
             band = np.clip((wl - np.abs(d - half - wl)) / (1.5 * px) + 0.5, 0, 1) * np.clip(off / (0.6 * px), 0, 1) * dk[j] * ok
             lip[idx] = np.maximum(lip[idx], band * thin)
-    C, K = np.zeros(v.shape, np.float32), np.zeros(v.shape, np.float32)
-    C[v], K[v] = core, np.clip(lip - core, 0, 1)
-    return C, K
+    lip = np.clip(lip - core, 0, 1)
+    on = (core > 0) | (lip > 0)
+    return {"where": np.flatnonzero(v.ravel())[on].astype(np.int32), "core": core[on], "lip": lip[on]}
 
 
-def crack_layer(p, fields, below):
+def layer(p, get_gctx, project, set_name, bakes, below):
+    """(rgb, alpha) of a crack_lines layer."""
+    from .border import kept
     from .stack import parse_hex
-    C, K = fields
-    dark = below * (1 - float(p["dark"]))
-    if p.get("tint"):
-        t = np.array(parse_hex(p["tint"]), np.float32)
-        dark = 0.6 * dark + 0.4 * t * (1 - float(p["dark"]) * 0.5)
-    light = np.clip(below * (1 + 0.55 * float(p["lip"])) + 0.03 * float(p["lip"]), 0, 1)
-    rgb = below * (1 - K[..., None]) + light * K[..., None]
-    rgb = rgb * (1 - C[..., None]) + dark * C[..., None]
-    return rgb.astype(np.float32), np.ones(C.shape, np.float32)
+    validate(p, project.root)
+    H, W = below.shape[:2]
+    out, al = below.copy().reshape(-1, 3), np.zeros(H * W, np.float32)
+    if p["lines"]:
+        known = brushes(project.root)
+        key = [{k: p[k] for k in ("lines", "width_scale", "wobble", "lip_side")},
+               {b: known[b] for b in sorted({l.get("brush", "nut_chinh") for l in p["lines"]})}]
+        F = kept(project, set_name, bakes.dir, "crack", key, lambda: fields(p, get_gctx()))
+        i, C, K = F["where"], F["core"][:, None], F["lip"][:, None]
+        c = out[i]
+        dark = c * (1 - float(p["dark"]))
+        if p.get("tint"):
+            dark = 0.6 * dark + 0.4 * np.array(parse_hex(p["tint"]), np.float32) * (1 - float(p["dark"]) * 0.5)
+        light = np.clip(c * (1 + 0.55 * float(p["lip"])) + 0.03 * float(p["lip"]), 0, 1)
+        c = c * (1 - K) + light * K
+        out[i] = c * (1 - C) + dark * C
+        al[i] = 1.0
+    return out.reshape(H, W, 3).astype(np.float32), al.reshape(H, W)
