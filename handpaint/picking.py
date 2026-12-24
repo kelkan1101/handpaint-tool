@@ -16,6 +16,12 @@ from .project import HPError
 
 def camera_info(project, cameras, res: int, log=None) -> dict:
     """Matrices per camera, from the cache or from Blender once."""
+    from .refcam import load as _saved
+    own = {c: _saved(project, c) for c in cameras}
+    own = {c: v for c, v in own.items() if v}
+    if own:  # TRIAL: cameras solved from a reference picture; another res scales the pixels
+        rest = [c for c in cameras if c not in own]
+        return {**{c: dict(v, res=res) for c, v in own.items()}, **(camera_info(project, rest, res, log) if rest else {})}
     f = project.root / "cache" / f"cameras_{res}.json"
     have = json.loads(f.read_text(encoding="utf-8")) if f.exists() else {}
     missing = [c for c in cameras if c not in have]

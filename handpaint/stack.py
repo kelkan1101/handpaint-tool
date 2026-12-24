@@ -70,6 +70,13 @@ LAYER_TYPES = {
     "lineart": {"role": "ink", "sources": ["hard_edge", "material_border", "open_edge", "pattern"],
                 "edges": "all", "width_px": 4.5, "pattern_width_px": 3.0, "taper_px": 6.0,
                 "wobble": 0.35, "breakup": 0.25, "seed": 7},
+    # TRIAL: soft border between two materials, from the colours below on both sides (handpaint/border.py)
+    "material_blend": {"a": None, "b": None, "b_layer": None, "width_a": 0.20, "width_b": 0.075, "meet": 0.58,
+                       "strength": 1.0, "style": "brush", "ragged": 0.6, "scale": 0.28, "steps": 2,
+                       "spots": 0.4, "soft_px": 5.0, "size_scale": 1.0, "seed": 5},
+    # TRIAL: cracks as lines on the model, dark core plus thin light lip (handpaint/cracks.py)
+    "crack_lines": {"lines": [], "width_scale": 1.0, "dark": 0.62, "tint": None, "lip": 0.45, "lip_side": 1.0,
+                    "wobble": 0.5, "seed": 3},
     # hand strokes (agent or artist): list of strokes, see paint.py
     "paint": {"strokes": [], "seed": 41},
     # a coloured light shining on the model, painted into the texture in steps (cel look).

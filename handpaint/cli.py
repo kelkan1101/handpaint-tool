@@ -1503,6 +1503,46 @@ def cmd_paint(a):
             "strokes_total": len(layer["params"]["strokes"]), "added": stored, "notes": notes}
 
 
+def cmd_camera_solve(a):
+    """TRIAL: camera of a reference picture from point pairs; saved in the project, usable as a stroke camera."""
+    from PIL import Image
+    from . import refcam
+
+    p = Project.open(a.project)
+    size = max(Image.open(a.image).size)
+    cam = refcam.solve(_read_json_or_file(a.pairs, "pairs"), size)
+    cam["image"] = Path(a.image).name
+    f = refcam.save(p, a.name, cam)
+    return {"ok": True, "camera": a.name, "file": str(f), "res": cam["res"], "mean_error_px": cam["mean_error_px"],
+            "error_px": cam["error_px"]}
+
+
+def cmd_crack(a):
+    """TRIAL: add crack lines (pos points, or pixels on a picture seen from --camera) to a crack_lines layer."""
+    from .cracks import BRUSHES
+
+    p, st = _stack(a)
+    lines = _read_json_or_file(a.lines, "lines")
+    out = []
+    for i, l in enumerate(lines if isinstance(lines, list) else [lines]):
+        l = dict(l)
+        if l.setdefault("brush", a.brush) not in BRUSHES:
+            raise HPError("unknown_brush", f"no crack brush '{l['brush']}'", known=list(BRUSHES))
+        if a.camera:
+            s, _ = _screen_to_pos(p, st, {"space": "screen", "camera": a.camera, "res": a.res, "radius": 3,
+                                          "color": "#000000", "points": l["points"]})
+            l["points"] = s["points"]
+        l.setdefault("seed", i + 1)
+        out.append(l)
+    have = [x for x in st.data["layers"] if x["type"] == "crack_lines"]
+    if have and not a.new:
+        layer = st.update(have[-1]["id"], params={"lines": have[-1]["params"]["lines"] + out})
+    else:
+        layer = st.add("crack_lines", name="Vết nứt", params={"lines": out},
+                       mask={"material": a.material} if a.material else None)
+    return {"ok": True, "layer": layer["id"], "lines_added": len(out), "lines_total": len(layer["params"]["lines"])}
+
+
 def cmd_brush_list(a):
     from .paint import presets, tip_names
 
@@ -2132,6 +2172,16 @@ def build_parser():
     s.add_argument("--carve", metavar="LAYER", help="cut (or with restore: true, put back) the alpha of any layer")
     s.add_argument("--brush", help="brush preset for strokes that name none (hp brush list)")
     s.set_defaults(fn=cmd_paint)
+
+    s = sub.add_parser("camera", help="TRIAL: camera of a reference picture from point pairs")
+    s.add_argument("project"); s.add_argument("--image", required=True)
+    s.add_argument("--pairs", required=True, help="[[px, py, x, y, z], ...] or @file"); s.add_argument("--name", default="anh_mau")
+    s.set_defaults(fn=cmd_camera_solve)
+    s = sub.add_parser("crack", help="TRIAL: crack lines with a crack brush")
+    s.add_argument("project"); s.add_argument("--set"); s.add_argument("--lines", required=True)
+    s.add_argument("--brush", default="nut_chinh"); s.add_argument("--camera"); s.add_argument("--res", type=int, default=1024)
+    s.add_argument("--material"); s.add_argument("--new", action="store_true")
+    s.set_defaults(fn=cmd_crack)
 
     s = sub.add_parser("brush", help="brush presets and alpha tips")
     bs = s.add_subparsers(dest="brush_cmd", required=True)
