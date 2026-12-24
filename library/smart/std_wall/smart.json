@@ -1,0 +1,309 @@
+{
+ "schema_version": 1,
+ "kind": "smart_material",
+ "name": "std_wall",
+ "label": "Chuẩn · tường đá xây",
+ "description": "Mỗi viên một sắc độ, khối theo map height, mạch vữa chìm. Bản thử.",
+ "source": "builtin",
+ "trial": true,
+ "saved_from": {
+  "project": "std trial",
+  "set": "main",
+  "mesh_size": null
+ },
+ "slots": [
+  {
+   "name": "main",
+   "palette": {
+    "base": "#8d8470",
+    "light": "#b5aa90",
+    "shadow": "#5a5247",
+    "edge": "#ddd0b0",
+    "cavity": "#3a332a",
+    "ink": "#2e2820",
+    "wear": "#a3977c"
+   },
+   "pattern": null
+  }
+ ],
+ "layers": [
+  {
+   "name": "01 nền",
+   "type": "base_palette",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "role": "base"
+   }
+  },
+  {
+   "name": "02a gradient vị trí, chân đậm",
+   "type": "tone",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "source": {
+     "bake": "height",
+     "invert": true,
+     "levels": [
+      0,
+      1
+     ]
+    },
+    "levels": [
+     0.35,
+     1
+    ],
+    "amount": -0.34,
+    "tint_role": "shadow",
+    "tint": 0.25
+   }
+  },
+  {
+   "name": "02b gradient vị trí, đỉnh sáng",
+   "type": "tone",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "source": "height",
+    "levels": [
+     0.42,
+     1
+    ],
+    "amount": 0.13,
+    "tint_role": "light",
+    "tint": 0.45
+   }
+  },
+  {
+   "name": "03 rust, biến thiên tông",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.22,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_rust",
+     "material": "main",
+     "tile": 2.0
+    },
+    "role": "shadow",
+    "from_below": 0.0,
+    "below_gain": 1.0
+   }
+  },
+  {
+   "name": "04a sắc độ từng mảnh",
+   "type": "image",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "soft_light",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "color",
+    "recipe": {
+     "gen": "std_part_tone",
+     "material": "main",
+     "value": 0.26,
+     "warm": 0.05
+    }
+   }
+  },
+  {
+   "name": "04b gradient trong từng mảnh",
+   "type": "image",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "soft_light",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "color",
+    "recipe": {
+     "gen": "std_part_gradient",
+     "material": "main",
+     "amount": 0.12
+    }
+   }
+  },
+  {
+   "name": "05 khối tối",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.85,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_form",
+     "material": "main",
+     "side": "dark",
+     "source": "both",
+     "levels": [
+      0.18,
+      0.8
+     ],
+     "radius": 0.05
+    },
+    "role": "shadow",
+    "from_below": 0.0,
+    "below_gain": 1.0
+   }
+  },
+  {
+   "name": "06a khối sáng",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.3,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_form",
+     "material": "main",
+     "side": "light",
+     "source": "both",
+     "levels": [
+      0.35,
+      0.85
+     ],
+     "radius": 0.05,
+     "breakup": 0.4
+    },
+    "role": "light",
+    "from_below": 0.0,
+    "below_gain": 1.0
+   }
+  },
+  {
+   "name": "06b sáng mặt hướng lên",
+   "type": "form_light",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "light_dir": [
+     0,
+     0,
+     1
+    ],
+    "wrap": 0.75,
+    "shadow_amount": 0.45,
+    "light_amount": 0.35,
+    "height_dark": 0.0
+   }
+  },
+  {
+   "name": "07 vân chất liệu: mảng cọ đá",
+   "type": "image",
+   "enabled": true,
+   "opacity": 1.0,
+   "blend": "soft_light",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "color",
+    "recipe": {
+     "gen": "std_strokes",
+     "material": "main",
+     "size": 0.075,
+     "amount": 0.13,
+     "fine": 0.45
+    }
+   }
+  },
+  {
+   "name": "08a viền tối, quầng",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.45,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_line",
+     "material": "main",
+     "side": "dark",
+     "width": 0.015600000000000001,
+     "glow": 0.8,
+     "threshold": 0.3,
+     "break": 0.1,
+     "relief": 0.8
+    },
+    "role": "shadow",
+    "from_below": 0.0,
+    "below_gain": 1.0
+   }
+  },
+  {
+   "name": "08b viền tối, nét",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.8,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_line",
+     "material": "main",
+     "side": "dark",
+     "width": 0.006,
+     "glow": 0.0,
+     "threshold": 0.45,
+     "break": 0.3,
+     "relief": 0.8
+    },
+    "role": "cavity",
+    "from_below": 0.0,
+    "below_gain": 1.0
+   }
+  },
+  {
+   "name": "09 viền sáng",
+   "type": "image",
+   "enabled": true,
+   "opacity": 0.8,
+   "blend": "normal",
+   "mask": null,
+   "params": {
+    "file": "",
+    "kind": "mask",
+    "recipe": {
+     "gen": "std_line",
+     "material": "main",
+     "side": "light",
+     "width": 0.005,
+     "glow": 0.18,
+     "threshold": 0.4,
+     "break": 0.35,
+     "up_bias": 0.35
+    },
+    "role": "edge",
+    "from_below": 0.45,
+    "below_gain": 1.75
+   }
+  }
+ ],
+ "style": null,
+ "look": null,
+ "dropped": []
+}

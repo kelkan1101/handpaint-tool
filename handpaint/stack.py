@@ -84,7 +84,9 @@ LAYER_TYPES = {
     # multiplies the layers below by twice its value (a frozen color_light); kind "rgba" uses its alpha
     # recipe: made from the bakes + mesh by a generator (handpaint/generators.py), so `hp smart regen`
     # can make it again on another model; null = a fixed picture for these UVs
-    "image": {"file": "", "kind": "color", "recipe": None},
+    # kind "mask" (TRIAL): the PNG is a grey mask only; the colour is the palette role `role`, mixed `from_below` (0..1)
+    # with the colour underneath times `below_gain`, so a new palette recolours it without making the PNG again
+    "image": {"file": "", "kind": "color", "recipe": None, "role": "base", "from_below": 0.0, "below_gain": 1.0},
     # light or shadow painted into the colours below from a map, in flat steps (PBR conversion):
     # source is a map name (pbr_occlusion, pbr_lit, pbr_ridge, ao, curvature...) or a mask spec;
     # amount > 0 lightens, < 0 darkens; tint pulls toward the palette role tint_role
@@ -259,8 +261,8 @@ class Stack:
         if layer["type"] == "image" and layer["params"].get("recipe") is not None:
             from .generators import validate as validate_recipe
             validate_recipe(layer["params"]["recipe"], self.materials())
-            if layer["params"].get("kind") not in ("color", "light", "rgba"):
-                raise HPError("bad_value", "image kind must be color, light or rgba")
+            if layer["params"].get("kind") not in ("color", "light", "rgba", "mask"):
+                raise HPError("bad_value", "image kind must be color, light, rgba or mask")
         if layer["mask"] is not None:
             from .evaluate import validate_mask
             validate_mask(layer["mask"], self.materials())

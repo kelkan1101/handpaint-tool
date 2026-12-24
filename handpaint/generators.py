@@ -72,6 +72,9 @@ from .weathering import ABOUT as _W_ABOUT, PRESETS as _W_PRESETS  # noqa: E402
 
 for _g, _p in _W_PRESETS.items():
     GENERATORS[_g] = ("rgba", _p, ["material"], _W_ABOUT[_g])
+from .standard import FN as _STD_FN, GENS as _STD  # noqa: E402  (TRIAL: standard library)
+
+GENERATORS.update(_STD)
 MATERIAL_KEYS = {g: v[2] for g, v in GENERATORS.items()}
 
 
@@ -698,6 +701,7 @@ _FN = {"rust_variation": gen_rust_variation, "face_patches": gen_face_patches,
        "grass_patches": gen_grass_patches, "grass_overhang": gen_grass_overhang, "cracks": gen_cracks,
        "edge_highlight_mesh": gen_edge_highlight_mesh, "edge_line": gen_edge_line,
        "brush_patches": gen_brush_patches, "hand_line": gen_hand_line}
+_FN.update(_STD_FN)
 for _g in _W_PRESETS:
     from .weathering import gen_weathering as _gw  # noqa: E402
     _FN[_g] = _gw

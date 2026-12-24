@@ -447,6 +447,10 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         if kind == "light":
             # frozen color_light: the PNG holds ratio / 2, so 0.5 grey leaves the paint as it is
             return np.clip(below * img[..., :3] * 2.0, 0, 1).astype(np.float32), np.ones((H, W), np.float32)
+        if kind == "mask":
+            c, fb = role(p.get("role", "base")), float(p.get("from_below", 0.0))
+            c = c * (1 - fb) + np.clip(below * float(p.get("below_gain", 1.0)), 0, 1) * fb
+            return c.astype(np.float32), img[..., 0].astype(np.float32)
         a = img[..., 3] if kind == "rgba" else np.ones((H, W), np.float32)
         return img[..., :3].copy(), a.astype(np.float32)
 
@@ -644,7 +648,7 @@ def _brings_colour(layer):
     so it shades like the live layer it came from."""
     if layer["type"] not in SOURCE_TYPES:
         return False
-    return not (layer["type"] == "image" and layer.get("params", {}).get("kind") == "light")
+    return not (layer["type"] == "image" and layer.get("params", {}).get("kind") in ("light", "mask"))
 
 
 def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, ctx=None):

@@ -370,6 +370,21 @@ def _store_hp_id(obj):
     attr.data.foreach_set("value", [float(p.material_index) for p in me.polygons])
 
 
+def _store_hp_part(obj):
+    """Number the loose pieces of a mesh (stone, tile, plank): (index + 1) / 65535 per face."""
+    from .standard import loose_parts
+    me = obj.data
+    ed = np.empty(len(me.edges) * 2, np.int32)
+    me.edges.foreach_get("vertices", ed)
+    lab = loose_parts(len(me.vertices), ed)
+    first = np.empty(len(me.polygons), np.int32)
+    me.polygons.foreach_get("loop_start", first)
+    lv = np.empty(len(me.loops), np.int32)
+    me.loops.foreach_get("vertex_index", lv)
+    attr = me.attributes.new("hp_part", "FLOAT", "FACE")
+    attr.data.foreach_set("value", ((lab[lv[first]] + 1) / 65535.0).astype(np.float32))
+
+
 def _bake_material(kind: str, s: dict, bbox_min, bbox_size):
     """Emission material whose colour is the map `kind`."""
     m = bpy.data.materials.new(f"HP_Bake_{kind}")
@@ -443,6 +458,11 @@ def _bake_material(kind: str, s: dict, bbox_min, bbox_size):
         L(sub.outputs[0], div.inputs[0])
         div.inputs[1].default_value = [max(x, 1e-6) for x in bbox_size]
         L(div.outputs[0], em.inputs["Color"])
+    elif kind == "part":
+        at = N("ShaderNodeAttribute")
+        at.attribute_type = "GEOMETRY"
+        at.attribute_name = "hp_part"
+        L(at.outputs["Fac"], em.inputs["Color"])
     elif kind == "id":
         at = N("ShaderNodeAttribute")
         at.attribute_type = "GEOMETRY"
@@ -471,6 +491,8 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
     low = import_as_single_mesh(low_path, LOWPOLY)
     _store_hp_id(low)
     high = import_as_single_mesh(high_path, HIGHPOLY) if high_path else None
+    if "part" in maps:
+        _store_hp_part(high or low)
     info = mesh_info(low)
     bbox_min, bbox_size = info["bbox_min"], [max(x, 1e-6) for x in info["size"]]
     sc = bpy.context.scene
@@ -480,9 +502,9 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
     done = {}
     for kind in maps:
         t0 = time.time()
-        bits = 16 if kind in ("curvature", "normal_os", "position", "normal_ts") else 8
+        bits = 16 if kind in ("curvature", "normal_os", "position", "normal_ts", "part") else 8
         noisy = kind in ("ao", "curvature", "thickness", "normal_os")
-        _setup_cycles(settings["samples"] if noisy else 4)
+        _setup_cycles(settings["samples"] if noisy else (1 if kind == "part" else 4))
         img = bpy.data.images.new(f"HP_{kind}", size, size, alpha=False, float_buffer=True)
         img.colorspace_settings.name = "Non-Color"
         use_high = high is not None and kind not in ("id",)
@@ -518,6 +540,16 @@ def bake_maps(low_path: Path, out_dir: Path, size: int, settings: dict, maps: li
         path = out_dir / f"{kind}.png"
         _save_png(img, path, bits, smooth=settings.get("smooth_px", 1.2) if noisy else 0.0,
                   mask=_uv_mask(low, size) if noisy else None)
+        if kind == "position" and use_high:
+            # height of the high poly over the low one: from the same float image, before it is cut to 0..1
+            from .meshio import read_glb
+            from .standard import write_relief
+            px = np.empty(size * size * 4, np.float32)
+            img.pixels.foreach_get(px)
+            ph = px.reshape(size, size, 4)[::-1, :, :3] * np.array(bbox_size, np.float32) + np.array(bbox_min, np.float32)
+            rng = write_relief(ph, read_glb(low_path), out_dir / "relief.png")
+            done["relief"] = {"file": str(out_dir / "relief.png"), "bits": 16, "seconds": 0.0, "from_highpoly": True,
+                              "range_m": round(rng, 5)}
         done[kind] = {"file": str(path), "bits": bits, "seconds": round(time.time() - t0, 1),
                       "from_highpoly": bool(use_high)}
         log(f"baked {kind} in {done[kind]['seconds']} s")
