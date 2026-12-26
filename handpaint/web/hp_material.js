@@ -28,6 +28,13 @@ export const DEFAULTS = {
   light_mode: 'baked', cel_bands: null, cel_softness: null, cel_wrap: null, cel_shadow_mix: 0.0,
 };
 
+// The light the game asset stands in, as in the Unity shader (LIGHT RESPONSE there). These defaults leave the
+// picture as painted: a white main light of intensity 1 and the ambient colour in AMBIENT_REFERENCE.
+// light_color and ambient_color are '#rrggbb' as in Unity's colour picker; ambient_color null = the reference.
+// Extra lights (point, spot) are not simulated here; the Unity shader does take them.
+export const AMBIENT_REFERENCE = [0.5, 0.5, 0.55];
+export const NEUTRAL_LIGHT = { light_color: '#ffffff', light_intensity: 1.0, ambient_color: null, light_response: 1.0, ambient_response: 1.0 };
+
 // cel data for a material when none was given: a plain grey palette
 const CEL_FALLBACK = { base: [0.66, 0.66, 0.66], shadow: [0.42, 0.42, 0.42], light: [0.85, 0.85, 0.85],
   shadow_amount: 0.85, light_amount: 0.7, wrap: 0.35, bands: 3, softness: 0.12 };
@@ -60,6 +67,23 @@ function setCelUniforms(u, raw, settings) {
   u.uCelShadowAmount.value = c.shadow_amount; u.uCelLightAmount.value = c.light_amount;
 }
 
+function setLightUniforms(THREE, u, light) {
+  const l = { ...NEUTRAL_LIGHT, ...light };
+  u.uSun.value.set(l.light_color).multiplyScalar(Number(l.light_intensity));
+  if (l.ambient_color) u.uAmbient.value.set(l.ambient_color); else u.uAmbient.value.copy(u.uAmbientReference.value);
+  u.uLightResponse.value = Number(l.light_response); u.uAmbientResponse.value = Number(l.ambient_response);
+}
+
+/** Show everything `applyHandpaint` set up under this light, e.g. the one of your Unity scene:
+ *  setGameLight(THREE, root, { light_color: '#ff9a4d', light_intensity: 1.2, ambient_color: '#404a70' }).
+ *  The three.js light still gives the direction and the shadows; its own colour and intensity are not read. */
+export function setGameLight(THREE, root, light = {}) {
+  root.traverse((o) => {
+    const u = o.material && o.material.userData && o.material.userData.hpUniforms;
+    if (u && u.uSun) setLightUniforms(THREE, u, light);
+  });
+}
+
 /** Painted material. baked: albedo × (cast shadow tint). cel: flat albedo × palette light steps from
  *  the first directional light, with cast shadows in the shadow step. `cel` is this material's raw cel
  *  data (from `hp shader get` → cel[materialName]); only used in cel mode. */
@@ -74,8 +98,12 @@ export function createPaintedMaterial(THREE, map, settings = {}, cel = null) {
     uCelOn: { value: 0 }, uCelBands: { value: 3 }, uCelSoft: { value: 0.1 }, uCelWrap: { value: 0.3 },
     uCelShadowRatio: { value: new THREE.Vector3(0.6, 0.6, 0.6) }, uCelLightRatio: { value: new THREE.Vector3(1.2, 1.2, 1.2) },
     uCelShadowAmount: { value: 0.85 }, uCelLightAmount: { value: 0.7 },
+    uSun: { value: new THREE.Color(1, 1, 1) }, uAmbient: { value: new THREE.Color() },
+    uAmbientReference: { value: new THREE.Color().setRGB(...AMBIENT_REFERENCE, THREE.SRGBColorSpace) },
+    uLightResponse: { value: 1 }, uAmbientResponse: { value: 1 },
   };
   setCelUniforms(u, cel, s);
+  setLightUniforms(THREE, u, NEUTRAL_LIGHT);
   mat.userData.hpUniforms = u;
   mat.userData.hpCel = cel;
   mat.onBeforeCompile = (shader) => {
@@ -95,6 +123,11 @@ uniform vec3 uCelShadowRatio;
 uniform vec3 uCelLightRatio;
 uniform float uCelShadowAmount;
 uniform float uCelLightAmount;
+uniform vec3 uSun;
+uniform vec3 uAmbient;
+uniform vec3 uAmbientReference;
+uniform float uLightResponse;
+uniform float uAmbientResponse;
 // same steps and palette ratios as the form light layer (handpaint/evaluate.py), in sRGB, then to linear
 vec3 hpCelRatio(float lam, float shadowMask) {
   float s = clamp((lam + uCelWrap) / (1.0 + uCelWrap), 0.0, 1.0);
@@ -107,29 +140,35 @@ vec3 hpCelRatio(float lam, float shadowMask) {
   vec3 dark = uCelShadowRatio + (1.0 - uCelShadowRatio) * (1.0 - uCelShadowAmount * (1.0 - darkT));
   vec3 lit = 1.0 + (uCelLightRatio - 1.0) * litT * uCelLightAmount;
   return pow(max(s < 0.5 ? dark : lit, vec3(0.0)), vec3(2.2));
+}
+// hpRatio, hpDark and hpLight: same maths as HpRatio, HpDark and HpLight in HandPaintPainted.shader
+vec3 hpRatio(float ndl, float shadowMask) {
+  // faces turned away from the light are already painted dark: no cast shadow on top of that
+  float lit = mix(1.0, shadowMask, smoothstep(0.0, 0.2, ndl));
+  vec3 ratio = mix(vec3(1.0), uShadowTint, (1.0 - lit) * uShadowStrength);
+  if (uCelOn > 0.5) ratio = hpCelRatio(ndl, shadowMask);
+  return ratio;
+}
+vec3 hpDark() {
+  return uCelOn > 0.5 ? hpCelRatio(-1.0, 0.0) : mix(vec3(1.0), uShadowTint, uShadowStrength);
+}
+vec3 hpLight(vec3 ratio, vec3 dark, vec3 ambient, vec3 sun) {
+  return min(ratio, dark) * ambient + max(ratio - dark, vec3(0.0)) * sun;
 }`)
       .replace('#include <opaque_fragment>', `{
-  vec3 hpCol = diffuseColor.rgb * uExposure * uAmbientTint;
-  if (uCelOn > 0.5) {
-    float hpLam = 1.0, hpMask = 1.0;
-    #if NUM_DIR_LIGHTS > 0
-      hpLam = dot(normal, directionalLights[0].direction);
-      hpMask = getShadowMask();
-    #endif
-    outgoingLight = min(hpCol * hpCelRatio(hpLam, hpMask), vec3(1.0));
-  } else {
-    float hpLit = 1.0;
-    #if NUM_DIR_LIGHTS > 0
-      // faces turned away from the light are already painted dark: no cast shadow on top of that
-      float hpFacing = smoothstep(0.0, 0.2, dot(normal, directionalLights[0].direction));
-      hpLit = mix(1.0, getShadowMask(), hpFacing);
-    #endif
-    outgoingLight = hpCol * mix(vec3(1.0), uShadowTint, (1.0 - hpLit) * uShadowStrength);
-  }
+  float hpNdl = 1.0, hpMask = 1.0;
+  #if NUM_DIR_LIGHTS > 0
+    hpNdl = dot(normal, directionalLights[0].direction);
+    hpMask = getShadowMask();
+  #endif
+  vec3 hpAmbient = mix(vec3(1.0), uAmbient / max(uAmbientReference, vec3(0.001)), uAmbientResponse);
+  vec3 hpSun = mix(vec3(1.0), uSun, uLightResponse);
+  outgoingLight = diffuseColor.rgb * uExposure * uAmbientTint * hpLight(hpRatio(hpNdl, hpMask), hpDark(), hpAmbient, hpSun);
+  if (uCelOn > 0.5) outgoingLight = min(outgoingLight, vec3(1.0));
 }
 #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'hp-painted-2';
+  mat.customProgramCacheKey = () => 'hp-painted-3';
   return mat;
 }
 

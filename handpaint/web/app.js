@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from './vendor/jsm/controls/OrbitControls.js';
 import { GLTFLoader } from './vendor/jsm/loaders/GLTFLoader.js';
 import { createCrackTool } from './crack.js';
-import { createPaintedMaterial, createOutline, updateHandpaint, setupShadowLight, DEFAULTS as SHADER_DEFAULTS } from './hp_material.js';
+import { createPaintedMaterial, createOutline, updateHandpaint, setupShadowLight, setGameLight, NEUTRAL_LIGHT, DEFAULTS as SHADER_DEFAULTS } from './hp_material.js';
 
 const HP = window.HP || {};
 const $ = (s, el = document) => el.querySelector(s);
@@ -659,6 +659,27 @@ function tweakShader() {
   ground.material.opacity = Math.min(1, sh.shadow_strength * 0.8);
 }
 
+// try the asset under the light of the game scene; only the picture changes, nothing is saved in the project
+let sceneLight = { ...NEUTRAL_LIGHT };
+function tweakSceneLight() { if (S.light === 'game' && meshRoot) setGameLight(THREE, meshRoot, sceneLight); }
+function sceneLightBox(P) {
+  P.append(h('<p class="muted small"><b>Thử đèn như trong Unity</b><br>Nhập màu, cường độ Directional Light và màu môi trường của scene. Chỉ để xem, không lưu vào asset. Chưa mô phỏng đèn phụ.</p>'));
+  const color = (label, value, set) => {
+    const el = h(`<div class="row"><span>${label}</span><input type="color" value="${value}"></div>`);
+    el.querySelector('input').oninput = (e) => { set(e.target.value); tweakSceneLight(); };
+    P.append(el);
+  };
+  color('Màu đèn chính', sceneLight.light_color, (v) => { sceneLight.light_color = v; });
+  const el = h(`<div class="slider"><span>Cường độ đèn chính</span><input type="range" min="0" max="3" step="0.05" value="${sceneLight.light_intensity}"><span class="v">${sceneLight.light_intensity.toFixed(2)}</span></div>`);
+  const r = el.querySelector('input');
+  r.oninput = () => { sceneLight.light_intensity = Number(r.value); el.querySelector('.v').textContent = sceneLight.light_intensity.toFixed(2); tweakSceneLight(); };
+  P.append(el);
+  color('Màu môi trường', sceneLight.ambient_color || '#80808c', (v) => { sceneLight.ambient_color = v; });
+  const back = h('<p class="small"><button class="ghost">Về đèn chuẩn</button></p>');
+  back.querySelector('button').onclick = () => { sceneLight = { ...NEUTRAL_LIGHT }; tweakSceneLight(); renderPanelSoon(); };
+  P.append(back);
+}
+
 function panelShader(P) {
   const sh = { ...SHADER_DEFAULTS, ...(S.shader || {}) };
   P.append(h(`<p class="muted small">Đây là shader game dùng chung cho web và Unity. Bật "Ánh sáng game" để xem.</p>`));
@@ -699,7 +720,7 @@ function panelShader(P) {
     const b = h('<p><button>Bật ánh sáng game</button></p>');
     b.querySelector('button').onclick = () => document.querySelector('#lightSeg button[data-light=game]')?.click();
     P.append(b);
-  }
+  } else sceneLightBox(P);
   for (const k of Object.keys(SHADER_VN)) {
     const v = sh[k];
     const tip = esc(S.shaderHelp?.[k] || '');
@@ -992,7 +1013,7 @@ function applyMaterials() {
     m.castShadow = m.receiveShadow = game;
     if (!m.userData.hull) m.userData.hull = createOutline(THREE, m, sh);
   }
-  if (meshRoot) updateHandpaint(THREE, meshRoot, sh);
+  if (meshRoot) { updateHandpaint(THREE, meshRoot, sh); setGameLight(THREE, meshRoot, sceneLight); }
   for (const m of meshes) if (m.userData.hull) m.userData.hull.visible = game && sh.outline_opacity > 0 && sh.outline_width_px > 0;
   setupShadowLight(THREE, renderer, sun, sh);
   ground.material.color.set(sh.shadow_tint);

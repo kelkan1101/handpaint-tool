@@ -7,6 +7,9 @@ Two light modes:
   so on stay painted), and the shader splits it into 2 or 3 light steps from the real light direction,
   using each material's palette shadow and light colours. Cast shadows fall into the shadow step.
 
+The game light is neutral unless the game says otherwise (LIGHT RESPONSE in the Unity shader, setGameLight in
+hp_material.js); review pictures from Blender are always under neutral light, where the painted colour is exact.
+
 The same settings drive the three.js material (web/hp_material.js), the Unity URP shader
 (export unity) and the Blender stand-in used for review pictures.
 """

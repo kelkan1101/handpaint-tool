@@ -241,6 +241,8 @@ scene.add(asset.scene);
 setupShadowLight(sun, asset.scene);   // renderer.shadowMap.enabled = true
 ```
 
+To show it under the light of a Unity scene: `setGameLight(THREE, asset.scene, { light_color: '#ff9a4d', light_intensity: 1.2, ambient_color: '#404a70' })`. The three.js light gives the direction and the shadows only. Without this call the light is neutral and the picture is the paint. In the editor: "Shader game" tab, "Thử đèn như trong Unity" (for looking only, not saved).
+
 ### Unity (URP 17, Unity 6)
 
 **Export straight into a Unity project, again and again (recommended).**
@@ -262,6 +264,8 @@ setupShadowLight(sun, asset.scene);   // renderer.shadowMap.enabled = true
 **Old way (a folder and a zip):** `hp export unity P --out DIR` and unzip `<name>_unity.zip` into the Unity project root. Menu `Tools/HandPaint/Set Up All Assets` redoes the set-up for every asset.
 
 Note: projects exported before this version used material names per light mode; start in a Unity project without that old export.
+
+**Scene light:** a white main light of intensity 1 with ambient colour 0.5, 0.5, 0.55 shows the exact paint. Away from that the dark step follows the ambient colour, the part above it follows the main light's colour and intensity, and extra lights add to it. `Light response` and `Ambient response` at 0 on a material turn that off; `Cull` = Off draws thin sheets from both sides. These four values are set in Unity, the export does not write them.
 
 Shadow softness and distance come from the URP asset, not from the material. The Unity shader and script were not compiled here (no Unity in this environment); the export side was tested against a fake Unity project folder (`tests/test_unity_export.py`).
 

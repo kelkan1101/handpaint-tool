@@ -2,6 +2,32 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.11 (26/12/2026) - the Unity shader that follows the scene light
+
+Changed
+- `handpaint/unity/HandPaintPainted.shader` is now F's version, the one used in the Unity project: it follows the colour and
+  intensity of the main light, the ambient colour and extra lights, and has `_Cull` per material (0 = two-sided). New
+  properties: `_LightResponse`, `_AmbientResponse`, `_AmbientReference`, `_Cull`. Every old property keeps its name and
+  default. Until now each `hp export unity` copied the old shader over it.
+- Web preview and `hp_material.js` use the same light formula. Under a white light of intensity 1 and ambient 0.5 0.5 0.55
+  the picture is the same as in 0.1.10.
+
+Added
+- Editor, "Shader game" tab, with the game light on: "Thử đèn như trong Unity" sets the main light's colour and intensity and
+  the ambient colour. For looking only: nothing is saved in the project or exported.
+- `hp_material.js`: `setGameLight(THREE, root, {light_color, light_intensity, ambient_color, light_response, ambient_response})`.
+
+Fixed
+- Violet shadows on green or orange paint (the three anime looks, or `cel_shadow_mix` above 0): the new shader showed the
+  colour up to 26 levels of 255 off under neutral light, in the channel where the shadow colour is stronger than the paint.
+  `HpLight` keeps it exact. Palettes without that are not affected.
+
+Good to know
+- The web preview does not simulate extra lights. The outline does not follow the light, in Unity either.
+- Not compiled in Unity yet. `hp export unity` still sets textures to Clamp.
+
+Tests: `tests/test_shader_sync.py` (7 tests) reads the formulas out of both shaders and compares them as numbers.
+
 ## 0.1.10 (24/12/2026) - fixes from the 0.1.7 review
 
 Fixed

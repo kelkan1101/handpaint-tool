@@ -8,6 +8,10 @@
 // Cel mode (_CelOn = 1): the albedo is the flat paint (no form light) and this shader splits the main
 // light into 2 or 3 steps itself, using the palette's shadow and light colours as ratios to the base
 // colour. Cast shadows fall into the dark step. Same maths as hpCelRatio in hp_material.js.
+// Light response (added): the colours above are exact under a white main light of intensity 1 and the
+// ambient colour in _AmbientReference. Away from that, the dark step follows the ambient light, and the
+// part above the dark step follows the main light's colour x intensity. Extra lights add the same steps.
+// _LightResponse = 0 and _AmbientResponse = 0 give the old result back. Search "LIGHT RESPONSE" for the changes.
 Shader "HandPaint/Painted"
 {
     Properties
@@ -30,6 +34,11 @@ Shader "HandPaint/Painted"
         _CelLightRatio ("Cel light / base colour", Vector) = (1.2, 1.2, 1.2, 0)
         _CelShadowAmount ("Cel shadow amount", Range(0, 1)) = 1
         _CelLightAmount ("Cel light amount", Range(0, 1)) = 1
+        // LIGHT RESPONSE
+        _LightResponse ("Light response (colour, intensity, extra lights)", Range(0, 1)) = 1
+        _AmbientResponse ("Ambient response", Range(0, 1)) = 1
+        _AmbientReference ("Ambient that leaves the paint unchanged", Color) = (0.5, 0.5, 0.55, 1)
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull (Off = two-sided)", Float) = 2
     }
 
     SubShader
@@ -59,6 +68,10 @@ Shader "HandPaint/Painted"
         half4 _CelLightRatio;
         half _CelShadowAmount;
         half _CelLightAmount;
+        half _LightResponse;
+        half _AmbientResponse;
+        half4 _AmbientReference;
+        float _Cull;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
@@ -103,7 +116,7 @@ Shader "HandPaint/Painted"
         {
             Name "ForwardLit"
             Tags { "LightMode" = "UniversalForward" }
-            Cull Back
+            Cull [_Cull]
             ZWrite On
 
             HLSLPROGRAM
@@ -112,9 +125,43 @@ Shader "HandPaint/Painted"
             #pragma fragment Frag
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT _SHADOWS_SOFT_LOW _SHADOWS_SOFT_MEDIUM _SHADOWS_SOFT_HIGH
+            // LIGHT RESPONSE: extra lights, in Forward and Forward+
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _ADDITIONAL_LIGHT_SHADOWS
+            #pragma multi_compile_fragment _ _CLUSTER_LIGHT_LOOP
             #pragma multi_compile_fog
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            // LIGHT RESPONSE: brightness ratio to the paint for one light, in cel or baked mode
+            half3 HpRatio(half ndl, half shadowMask)
+            {
+                // faces turned away from the light are already painted dark: no cast shadow on top
+                half lit = lerp(1.0, shadowMask, smoothstep(0.0, 0.2, ndl));
+                half3 ratio = lerp(half3(1.0, 1.0, 1.0), _ShadowTint.rgb, (1.0 - lit) * _ShadowStrength);
+                if (_CelOn > 0.5) ratio = HpCelRatio(ndl, shadowMask);
+                return ratio;
+            }
+            // the darkest the ratio gets
+            half3 HpDark()
+            {
+                return _CelOn > 0.5 ? HpCelRatio(-1.0, 0.0) : lerp(half3(1.0, 1.0, 1.0), _ShadowTint.rgb, _ShadowStrength);
+            }
+            // the dark step follows the ambient light, what is above it follows the main light. A palette can have a
+            // shadow colour stronger than the paint in one channel (violet shadow on green): there the ratio is below
+            // the dark step and stays as it is, so neutral light still shows the exact paint. Same maths as hpLight.
+            half3 HpLight(half3 ratio, half3 dark, half3 ambient, half3 sun)
+            {
+                return min(ratio, dark) * ambient + max(ratio - dark, 0.0) * sun;
+            }
+            half3 HpExtraLight(Light l, float3 n, half3 dark)
+            {
+                half ndl = dot(n, l.direction);
+                half3 above = max(HpRatio(ndl, l.shadowAttenuation) - dark, 0.0);
+                // baked paint has no steps of its own for an extra light: use one soft step by direction
+                if (_CelOn <= 0.5) above = (1.0 - dark) * smoothstep(0.0, 0.2, ndl) * l.shadowAttenuation;
+                return above * l.color * l.distanceAttenuation;
+            }
 
             struct Attributes
             {
@@ -151,7 +198,7 @@ Shader "HandPaint/Painted"
                 return o;
             }
 
-            half4 Frag(Varyings input) : SV_Target
+            half4 Frag(Varyings input, bool front : SV_IsFrontFace) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
@@ -165,18 +212,32 @@ Shader "HandPaint/Painted"
                 float4 shadowCoord = TransformWorldToShadowCoord(input.positionWS);
             #endif
                 Light mainLight = GetMainLight(shadowCoord);
-                if (_CelOn > 0.5)
-                {
-                    half lam = dot(normalize(input.normalWS), mainLight.direction);
-                    half3 cel = min(albedo * _Exposure * _AmbientTint.rgb * HpCelRatio(lam, mainLight.shadowAttenuation), 1.0);
-                    return half4(MixFog(cel, input.fogFactor), 1.0);
-                }
-                // faces turned away from the light are already painted dark: no cast shadow on top
-                half facing = smoothstep(0.0, 0.2, dot(normalize(input.normalWS), mainLight.direction));
-                half lit = lerp(1.0, mainLight.shadowAttenuation, facing);
+                // LIGHT RESPONSE (replaces the two separate cel / baked blocks)
+                float3 n = normalize(input.normalWS) * (front ? 1.0 : -1.0);
+                half3 dark = HpDark();
+                half3 ratio = HpRatio(dot(n, mainLight.direction), mainLight.shadowAttenuation);
+                // one ambient colour for the whole object, so it never repaints single faces
+                half3 ambient = lerp(half3(1.0, 1.0, 1.0), max(SampleSH(half3(0.0, 0.0, 0.0)), 0.0) / max(_AmbientReference.rgb, 0.001), _AmbientResponse);
+                half3 sun = lerp(half3(1.0, 1.0, 1.0), mainLight.color * mainLight.distanceAttenuation, _LightResponse);
+                half3 light = HpLight(ratio, dark, ambient, sun);
+            #if defined(_ADDITIONAL_LIGHTS)
+                InputData inputData = (InputData)0;
+                inputData.positionWS = input.positionWS;
+                inputData.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(input.positionCS);
+                half3 extra = 0.0;
+                uint pixelLightCount = GetAdditionalLightsCount();
+                #if USE_CLUSTER_LIGHT_LOOP
+                [loop] for (uint di = 0; di < min(URP_FP_DIRECTIONAL_LIGHTS_COUNT, MAX_VISIBLE_LIGHTS); di++)
+                    extra += HpExtraLight(GetAdditionalLight(di, input.positionWS, half4(1, 1, 1, 1)), n, dark);
+                #endif
+                LIGHT_LOOP_BEGIN(pixelLightCount)
+                    extra += HpExtraLight(GetAdditionalLight(lightIndex, input.positionWS, half4(1, 1, 1, 1)), n, dark);
+                LIGHT_LOOP_END
+                light += extra * _LightResponse;
+            #endif
 
-                half3 color = albedo * _Exposure * _AmbientTint.rgb
-                    * lerp(half3(1.0, 1.0, 1.0), _ShadowTint.rgb, (1.0 - lit) * _ShadowStrength);
+                half3 color = albedo * _Exposure * _AmbientTint.rgb * light;
+                if (_CelOn > 0.5) color = min(color, 1.0);
                 color = MixFog(color, input.fogFactor);
                 return half4(color, 1.0);
             }
@@ -252,7 +313,7 @@ Shader "HandPaint/Painted"
             ZWrite On
             ZTest LEqual
             ColorMask 0
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -314,7 +375,7 @@ Shader "HandPaint/Painted"
             Tags { "LightMode" = "DepthOnly" }
             ZWrite On
             ColorMask R
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.0
@@ -358,7 +419,7 @@ Shader "HandPaint/Painted"
             Name "DepthNormals"
             Tags { "LightMode" = "DepthNormals" }
             ZWrite On
-            Cull Back
+            Cull [_Cull]
 
             HLSLPROGRAM
             #pragma target 3.0
