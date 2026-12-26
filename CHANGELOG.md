@@ -2,6 +2,28 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.12 (26/12/2026) - wrap mode of exported textures
+
+Fixed
+- Unity: every import set the texture to Clamp, so wood grain, plaster and roof strips that repeat sideways were smeared,
+  and Repeat set by hand in the Inspector went back to Clamp on the same import. `HandPaintPostprocessor.cs` now leaves
+  the wrap mode alone on import and keeps the one you set by hand.
+
+Added
+- `hp export unity` works out the wrap mode per texture and axis and writes it in `<id>.handpaint.json` (`wrap_u`, `wrap_v`).
+  Repeat when the UVs go outside 0..1 by more than 1%, or when faces reach both borders and the picture goes on across the
+  border on at least 60% of those rows (a sheet of strips). Clamp otherwise.
+- `Tools > HandPaint > Reset Selected Materials To Export` also puts the wrap mode of their texture back.
+
+Good to know
+- Assets exported before need one new export. The materials, the prefab, all file names and the shader stay as they are.
+- It can be wrong for a strip sheet with less than 60% seamless strips, or one whose faces stop before the border: it gets
+  Clamp. Set Repeat by hand once, it stays.
+- Files put under Assets/HandPaint by hand, not by the export, keep their own wrap mode.
+- The script was not compiled in Unity here.
+
+Tests: `tests/test_wrap.py`.
+
 ## 0.1.11 (26/12/2026) - the Unity shader that follows the scene light
 
 Changed

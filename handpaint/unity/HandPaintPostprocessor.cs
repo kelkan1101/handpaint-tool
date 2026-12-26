@@ -1,7 +1,8 @@
 // HandPaint import for Unity (written for Unity 6, URP 17). Put this file in any Editor folder.
 //
 // Everything under Assets/HandPaint/ that `hp export unity` wrote is set up on import:
-//  - textures: sRGB, no alpha, mipmaps, clamp;
+//  - textures: sRGB, no alpha, mipmaps; the wrap mode comes from the export (Repeat for a texture that tiles),
+//    and a wrap mode you set by hand is kept;
 //  - models: scale 1, no cameras or lights, and smoothed normals in UV channel 3 for the outline;
 //  - <name>.handpaint.json: makes one material per texture set (per source material in cel mode)
 //    with the HandPaint/Painted shader,
@@ -36,7 +37,9 @@ namespace HandPaint.EditorTools
             ti.sRGBTexture = true;
             ti.alphaSource = TextureImporterAlphaSource.None;
             ti.mipmapEnabled = true;
-            ti.wrapMode = TextureWrapMode.Clamp;
+            // only a first value, for a new export: HandPaintWrap sets the exported one. Setting it on every import would
+            // undo a wrap mode chosen in the Inspector.
+            if (ti.importSettingsMissing && assetPath.EndsWith("_albedo.png")) ti.wrapMode = TextureWrapMode.Clamp;
             ti.filterMode = FilterMode.Bilinear;
             ti.anisoLevel = 4;
             ti.textureCompression = TextureImporterCompression.CompressedHQ;
@@ -175,11 +178,50 @@ namespace HandPaint.EditorTools
         }
     }
 
+    /// <summary>Wrap mode of an exported albedo, per axis. What HandPaint last wrote is kept in the texture's .meta
+    /// (importer userData), so a wrap mode changed by hand afterwards is noticed and kept.</summary>
+    public static class HandPaintWrap
+    {
+        const string Mark = "HandPaint.wrap=";
+        // versions before 0.1.12 set Clamp on every import, so with no record Clamp is theirs and anything else is yours
+        const string Before = "Clamp,Clamp";
+
+        static string Step(string current, string last, string wanted, bool reset)
+        {
+            if (current == wanted) return "same";
+            if (current != last && !reset) return "kept";
+            return "write";
+        }
+
+        /// <summary>Returns true when a wrap mode set by hand was kept.</summary>
+        public static bool Apply(string path, string u, string v, bool reset)
+        {
+            if (string.IsNullOrEmpty(u) || string.IsNullOrEmpty(v)) return false;   // exported before 0.1.12
+            var ti = AssetImporter.GetAtPath(path) as TextureImporter;
+            if (ti == null) return false;
+            var modeU = u == "repeat" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            var modeV = v == "repeat" ? TextureWrapMode.Repeat : TextureWrapMode.Clamp;
+            string data = ti.userData ?? "";
+            bool marked = data.StartsWith(Mark);
+            string wanted = $"{modeU},{modeV}";
+            string step = Step($"{ti.wrapModeU},{ti.wrapModeV}", marked ? data.Substring(Mark.Length) : Before, wanted, reset);
+            if (step == "kept") return true;
+            if (step == "same" && (data == Mark + wanted || (data != "" && !marked))) return false;
+            ti.wrapModeU = modeU;
+            ti.wrapModeV = modeV;
+            if (marked || data == "") ti.userData = Mark + wanted;   // never over another tool's note
+            ti.SaveAndReimport();
+            return false;
+        }
+    }
+
     [System.Serializable]
     public class HandPaintSet
     {
         public string name;
         public string albedo;
+        public string wrap_u;   // "repeat" or "clamp"; empty in exports before 0.1.12
+        public string wrap_v;
         public string[] materials;
     }
 
@@ -337,6 +379,8 @@ namespace HandPaint.EditorTools
             }
         }
 
+        static readonly HashSet<string> resetWrap = new HashSet<string>();   // textures whose wrap mode goes back to the export
+
         [MenuItem("Tools/HandPaint/Reset Selected Materials To Export")]
         public static void ResetSelected()
         {
@@ -347,10 +391,13 @@ namespace HandPaint.EditorTools
                 var path = AssetDatabase.GetAssetPath(o);
                 if (!path.StartsWith(HandPaintPostprocessor.Root)) continue;
                 SaveWritten(path, new Written());   // forget the record: the next set-up writes every value again
+                var m = (Material)o;
+                var tex = m.HasProperty("_BaseMap") ? m.GetTexture("_BaseMap") : null;
+                if (tex != null) resetWrap.Add(AssetDatabase.GetAssetPath(tex));
                 n++;
             }
             if (n == 0) { Debug.LogWarning("HandPaint: select one or more HandPaint materials first"); return; }
-            SetUpAll();
+            try { SetUpAll(); } finally { resetWrap.Clear(); }
             Debug.Log($"HandPaint: {n} material(s) set back to the exported values");
         }
 
@@ -373,7 +420,10 @@ namespace HandPaint.EditorTools
             int made = 0, updated = 0;
             foreach (var set in info.sets)
             {
-                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>($"{dir}/{set.albedo}");
+                string texPath = $"{dir}/{set.albedo}";
+                if (HandPaintWrap.Apply(texPath, set.wrap_u, set.wrap_v, resetWrap.Contains(texPath)))
+                    Debug.Log($"HandPaint: kept the wrap mode you set on {set.albedo}; the export asks for U {set.wrap_u}, V {set.wrap_v}");
+                var tex = AssetDatabase.LoadAssetAtPath<Texture2D>(texPath);
                 if (tex == null) Debug.LogWarning($"HandPaint: albedo {dir}/{set.albedo} not found; the material keeps its old texture");
                 // one material per source material in every light mode, so switching modes never makes new ones
                 var groups = new List<(string path, string[] sources, HandPaintCel celData)>();

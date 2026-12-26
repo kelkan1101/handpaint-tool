@@ -257,7 +257,8 @@ To show it under the light of a Unity scene: `setGameLight(THREE, asset.scene, {
 - one material per source material, `<id>_<source>.mat`, whatever the light mode, so nothing is duplicated;
 - a value you changed by hand on that material in Unity is kept (the script remembers what it last wrote and only rewrites values you have not touched; the Console lists what it kept). `Tools/HandPaint/Reset Selected Materials To Export` hands them back to the export;
 - the prefab `<id>.prefab` is made once and never rebuilt, so scene objects and overrides stay;
-- a missing texture never blanks a material.
+- a missing texture never blanks a material;
+- the texture's wrap mode comes from the export, per axis: Repeat when the UVs of the set go outside 0..1, or when the texture is a sheet of strips that runs from border to border and goes on across it (wood, plaster, roof strips); Clamp otherwise. `hp export unity` prints it under `wrap`. A wrap mode you set by hand in the Inspector is kept.
 
 **Colour check:** `Tools/HandPaint/View/Unlit (colour check)` shows every HandPaint material as the bare albedo (no light, shadow or outline), to tell texture import problems from shader problems. `Tools/HandPaint/View/Shaded (cel + outline)` turns the shader back on. `Tools/HandPaint/Check Colour Setup` reports colour space, sRGB, max size and compression of the albedo textures.
 

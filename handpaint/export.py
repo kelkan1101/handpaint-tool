@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from . import shader as shader_mod
+from . import wrap as wrap_mod
 from .project import HPError, Project
 
 HERE = Path(__file__).resolve().parent
@@ -266,6 +267,9 @@ def export_unity(p: Project, out_dir: Path | None = None, make_zip: bool = True,
             sets[name] = (fname, mats)
 
         man = _manifest(p, sets, state, lock_n, fbx_rel.name, "handpaint-unity")
+        wraps = wrap_mod.of_project(p, albedos)
+        for s in man["sets"]:
+            s["wrap_u"], s["wrap_v"] = wraps[s["name"]]
         man["name"] = asset_id
         man["id"] = asset_id
         man["source"] = {"project": str(p.root.resolve()), "name": p.name}
@@ -311,6 +315,7 @@ def export_unity(p: Project, out_dir: Path | None = None, make_zip: bool = True,
            "project": str(p.root), "unity": str(base) if unity is not None else None, "dir": str(base),
            "id": asset_id, "asset_dir": str(base / rel_asset), "fbx": fbx_info,
            "added": added, "updated": updated, "unchanged": unchanged, "removed": removed,
+           "wrap": {n: {"u": u, "v": v} for n, (u, v) in wraps.items()},
            "how": "Unity picks the changes up when its window gets focus. Materials, prefab and scene objects "
                   "keep their links; material values you changed by hand in Unity are kept.",
            "note": None if state == "locked" else "project is not locked: this is the current draft"}
