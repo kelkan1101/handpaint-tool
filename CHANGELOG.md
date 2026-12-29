@@ -2,6 +2,43 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.13 (29/12/2026) - six known bugs
+
+Fixed
+- `hp new` and `hp bake` stalled on some high polys, like a wall of horizontal planks. Blender's vertex weld takes time by
+  the square of the vertex count when the vertices come sorted, as the glTF importer leaves them. Meshes above 100 000
+  vertices are now shuffled first. The plank wall of the wood kit (850 000 vertices): `hp new` 322 s -> 27 s. Same mesh.
+- `std_grain` turned the grain sideways on short pieces when several shared one texture. A few rays of the position bake slip
+  past a piece and read another one metres away, and 2% of such texels turned a table leg of the wood kit by 25 degrees.
+  They now take their place on the low poly.
+- `std_grain` drew the same strip of grain on every side of a round piece, so knots came in mirrored pairs. Logs, turned legs
+  and pegs now get one sheet of grain rolled round them, closed without a seam. Square legs whose knots showed on all four
+  sides have them on two.
+- Cracks moved when the texture size changed, for the `cracks` generator and the `auto` cracks of `std_rock`, `std_rock_grass`
+  and `std_wall`: their places were drawn by lot among the texels. They are now placed on a 1024 bake at every size, so
+  512, 2K and 4K get exactly the cracks of 1K.
+- Pieces of a high poly keep their number when a larger texture shows more of them, so their tone and grain stay.
+- Unity shader: no vertex colour and no normal map. `HandPaint/Painted` has a switch for each, off by default. See README,
+  "Vertex colour and normal map". `hp_material.js` has the same.
+- Unity script: a normal map placed under Assets/HandPaint was imported as a colour picture. It is left alone now.
+
+What changes in finished work
+- Unity materials: nothing until a switch is turned on.
+- Cracks at 1K: the same as before. Lines already drawn by `auto`, and `cracks` pictures of older versions, stay where they are
+  on a new bake at any size. Applying a smart material again at a size other than 1K moves them once, to the 1K places.
+- Wood (`std_wood`, or a layer with `std_grain`): round pieces, and pieces whose grain was turned, look different after a new
+  bake, `hp smart regen` or `hp smart apply`. Other planks keep their picture, but for single texels the bake had misread.
+- Nothing is repainted by itself. To keep a finished texture, do not bake or regenerate that project.
+
+Good to know
+- At a size other than 1024 the first cracks need a second small bake: half a minute to a minute and a half, once per bake.
+- Maps imported from another program cannot be baked again at 1024: there the cracks still depend on the size.
+- The brush dabs of `std_strokes` are still placed by texel and shift between sizes.
+- The shader and the script were not compiled in Unity here. All five passes went through the Slang HLSL compiler with
+  stand-ins for the URP library.
+
+Tests: `tests/test_six_fixes.py`, three more in `tests/test_shader_sync.py`.
+
 ## 0.1.12 (26/12/2026) - wrap mode of exported textures
 
 Fixed

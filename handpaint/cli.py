@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.12"
+VERSION = "0.1.13"
 
 
 def log(*a):
@@ -235,6 +235,11 @@ def cmd_bake(a):
     if extra and "position" not in maps:
         maps.append("position")
     _check_bake_size(p, set_name, size, maps)
+    try:   # cracks drawn by 0.1.12 or before stay where they are on the new bake
+        from .generators import keep_crack_paths
+        keep_crack_paths(p, set_name)
+    except (HPError, OSError, KeyError) as e:
+        log(f"crack paths not kept: {e}")
     done = _bl().bake_maps(p.mesh_path, p.bake_dir(set_name), size, s, maps,
                            high_path=p.highpoly_path, log=log)
     if "relief" in done:
@@ -459,7 +464,7 @@ def cmd_layer(a):
         out = {"ok": True, "layer": _layer_view(l)}
         if l["type"] == "image" and l["params"].get("recipe"):
             from .generators import regen
-            out["generated"] = regen(p, st.set, only=[l["id"]])
+            out["generated"] = regen(p, st.set, only=[l["id"]], new=[l["id"]])
             from .stack import Stack
             out["layer"] = _layer_view(Stack(p, st.set).find(l["id"])[1])
         return out

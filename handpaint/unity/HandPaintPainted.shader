@@ -12,6 +12,12 @@
 // ambient colour in _AmbientReference. Away from that, the dark step follows the ambient light, and the
 // part above the dark step follows the main light's colour x intensity. Extra lights add the same steps.
 // _LightResponse = 0 and _AmbientResponse = 0 give the old result back. Search "LIGHT RESPONSE" for the changes.
+// Mesh data (added): two switches per material, both off by default, so finished materials look the same.
+//  - _VertexColor multiplies the albedo by the mesh's vertex colour. Leave it off when the vertex colours hold
+//    masks (wind, blending) instead of paint.
+//  - _NormalMapOn reads a tangent space normal map (OpenGL, Y up). Cel mode: the light steps follow it. Baked mode:
+//    the paint gets darker or lighter where the map leans away from or towards the main light, never darker than
+//    the shadow step. Where the map is flat the paint stays exact. Search "MESH DATA" for the changes.
 Shader "HandPaint/Painted"
 {
     Properties
@@ -38,6 +44,11 @@ Shader "HandPaint/Painted"
         _LightResponse ("Light response (colour, intensity, extra lights)", Range(0, 1)) = 1
         _AmbientResponse ("Ambient response", Range(0, 1)) = 1
         _AmbientReference ("Ambient that leaves the paint unchanged", Color) = (0.5, 0.5, 0.55, 1)
+        // MESH DATA
+        [Enum(Off, 0, On, 1, OnLinearValues, 2)] _VertexColor ("Multiply vertex colour (off for mask data)", Float) = 0
+        [Toggle] _NormalMapOn ("Use normal map", Float) = 0
+        [Normal][NoScaleOffset] _BumpMap ("Normal map", 2D) = "bump" {}
+        _BumpScale ("Normal map strength", Range(0, 2)) = 1
         [Enum(UnityEngine.Rendering.CullMode)] _Cull ("Cull (Off = two-sided)", Float) = 2
     }
 
@@ -71,11 +82,16 @@ Shader "HandPaint/Painted"
         half _LightResponse;
         half _AmbientResponse;
         half4 _AmbientReference;
+        half _VertexColor;
+        half _NormalMapOn;
+        half _BumpScale;
         float _Cull;
         CBUFFER_END
 
         TEXTURE2D(_BaseMap);
         SAMPLER(sampler_BaseMap);
+        TEXTURE2D(_BumpMap);
+        SAMPLER(sampler_BumpMap);
         // colour check (Tools > HandPaint > View): 0 = normal shading and outline, 1 = the albedo as it is,
         // no light, no shadow, no fog, no outline. A global, so one switch covers every HandPaint material.
         float _HandPaintView;
@@ -154,6 +170,22 @@ Shader "HandPaint/Painted"
             {
                 return min(ratio, dark) * ambient + max(ratio - dark, 0.0) * sun;
             }
+            // MESH DATA: vertex colours come out of an FBX as sRGB values, like a hex colour; OnLinearValues takes them as they are
+            half3 HpVertexColor(half3 c)
+            {
+                if (_VertexColor < 0.5) return half3(1.0, 1.0, 1.0);
+            #ifndef UNITY_COLORSPACE_GAMMA
+                if (_VertexColor < 1.5) c = lerp(pow((c + 0.055) / 1.055, 2.4), c / 12.92, step(c, 0.04045));
+            #endif
+                return c;
+            }
+            // MESH DATA, baked mode: how much more or less light the normal map's direction gets than the face itself.
+            // 1 where the map is flat, in a cast shadow and on faces turned away. Same maths as hpRelief.
+            half3 HpRelief(half3 ratio, half3 dark, half ndlMap, half ndlFace, half shadowMask)
+            {
+                half more = (saturate(ndlMap) - saturate(ndlFace)) * shadowMask;
+                return max(ratio * (1.0 + more), min(ratio, dark));
+            }
             half3 HpExtraLight(Light l, float3 n, half3 dark)
             {
                 half ndl = dot(n, l.direction);
@@ -168,6 +200,8 @@ Shader "HandPaint/Painted"
                 float4 positionOS : POSITION;
                 float3 normalOS   : NORMAL;
                 float2 uv         : TEXCOORD0;
+                float4 tangentOS  : TANGENT;
+                half4  color      : COLOR;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -179,6 +213,8 @@ Shader "HandPaint/Painted"
                 float2 uv         : TEXCOORD2;
                 float  fogFactor  : TEXCOORD3;
                 float4 screenPos  : TEXCOORD4; // for screen-space shadows (URP "screen space shadows" feature)
+                half3  color      : TEXCOORD5; // MESH DATA: vertex colour, white when switched off
+                float4 tangentWS  : TEXCOORD6; // MESH DATA: xyz tangent, w which way the bitangent points
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -194,6 +230,8 @@ Shader "HandPaint/Painted"
                 o.screenPos = ComputeScreenPos(o.positionCS);
                 o.normalWS = TransformObjectToWorldNormal(input.normalOS);
                 o.uv = TRANSFORM_TEX(input.uv, _BaseMap);
+                o.color = HpVertexColor(input.color.rgb);
+                o.tangentWS = float4(TransformObjectToWorldDir(input.tangentOS.xyz), input.tangentOS.w * GetOddNegativeScale());
                 o.fogFactor = ComputeFogFactor(o.positionCS.z);
                 return o;
             }
@@ -202,7 +240,7 @@ Shader "HandPaint/Painted"
             {
                 UNITY_SETUP_INSTANCE_ID(input);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(input);
-                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb;
+                half3 albedo = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, input.uv).rgb * input.color;
                 if (_HandPaintView > 0.5) return half4(albedo, 1.0);
 
             #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
@@ -214,8 +252,17 @@ Shader "HandPaint/Painted"
                 Light mainLight = GetMainLight(shadowCoord);
                 // LIGHT RESPONSE (replaces the two separate cel / baked blocks)
                 float3 n = normalize(input.normalWS) * (front ? 1.0 : -1.0);
+                float3 face = n;
+                if (_NormalMapOn > 0.5)
+                {
+                    float3 t = UnpackNormalScale(SAMPLE_TEXTURE2D(_BumpMap, sampler_BumpMap, input.uv), _BumpScale);
+                    float3 side = input.tangentWS.w * cross(normalize(input.normalWS), input.tangentWS.xyz);
+                    n = normalize(t.x * input.tangentWS.xyz + t.y * side + t.z * face);
+                }
                 half3 dark = HpDark();
-                half3 ratio = HpRatio(dot(n, mainLight.direction), mainLight.shadowAttenuation);
+                half ndlFace = dot(face, mainLight.direction);
+                half3 ratio = HpRatio(_CelOn > 0.5 ? dot(n, mainLight.direction) : ndlFace, mainLight.shadowAttenuation);
+                if (_NormalMapOn > 0.5 && _CelOn <= 0.5) ratio = HpRelief(ratio, dark, dot(n, mainLight.direction), ndlFace, mainLight.shadowAttenuation);
                 // one ambient colour for the whole object, so it never repaints single faces
                 half3 ambient = lerp(half3(1.0, 1.0, 1.0), max(SampleSH(half3(0.0, 0.0, 0.0)), 0.0) / max(_AmbientReference.rgb, 0.001), _AmbientResponse);
                 half3 sun = lerp(half3(1.0, 1.0, 1.0), mainLight.color * mainLight.distanceAttenuation, _LightResponse);

@@ -233,29 +233,107 @@ class Fields:
             src = self.ok & ~bad
             iy, ix = distance_transform_edt(~src, return_distances=False, return_indices=True)
             p = p[iy, ix]
-            _, p = np.unique(p, return_inverse=True)
+            order = part_order(c.B.dir) if how == "part" else None
+            if order is None:
+                _, p = np.unique(p, return_inverse=True)
+            else:
+                p = order[p]
             self._pt = (p.reshape(self.ok.shape), how)
         return self._pt
+
+    def on_part(self):
+        """Positions with bake misses put right. A ray that slips past the edge of its piece reads whatever stands
+        behind it, metres away when several pieces share one texture; such a texel takes its place on the low poly."""
+        if getattr(self, "_on", None) is None:
+            p, _ = self.parts()
+            pv, L = p[self.ok], self.LP[self.ok]
+            size = np.zeros(p.max() + 1, np.float32)
+            o = np.argsort(pv, kind="stable")
+            for idx in np.split(o, np.flatnonzero(np.diff(pv[o])) + 1):
+                q = L[idx]
+                size[pv[idx[0]]] = np.median(np.linalg.norm(q - np.median(q, 0), axis=1))
+            miss = self.ok & (np.linalg.norm(self.P - self.LP, axis=-1) > 0.5 * np.maximum(size[p], 1e-6))
+            self._on = np.where(miss[..., None], self.LP, self.P) if miss.any() else self.P
+        return self._on
 
     def part_frames(self):
         """Per part: centre, long / mid / short axes (columns), half lengths."""
         if getattr(self, "_fr", None) is None:
-            p, _ = self.parts()
-            out = {}
-            pv, X = p[self.ok], self.P[self.ok]
-            o = np.argsort(pv, kind="stable")
-            cut = np.flatnonzero(np.diff(pv[o])) + 1
-            for idx in np.split(o, cut):
-                q = X[idx[:: max(len(idx) // 4000, 1)]]
+            def frame(q):
                 m = q.mean(0)
                 w, A = np.linalg.eigh(np.cov((q - m).T) + 1e-9 * np.eye(3)) if len(q) > 3 else (None, np.eye(3))
                 A = A[:, ::-1]
                 if A[2, 0] < 0:
                     A[:, 0] *= -1
                 h = np.percentile(np.abs((q - m) @ A), 98, axis=0) if len(q) else np.ones(3)
-                out[int(pv[idx[0]])] = (m, A, np.maximum(h, 1e-3))
+                return m, A, np.maximum(h, 1e-3)
+
+            p, _ = self.parts()
+            out = {}
+            pv, raw, X, N = p[self.ok], self.P[self.ok], self.on_part()[self.ok], self.LN[self.ok]
+            o = np.argsort(pv, kind="stable")
+            cut = np.flatnonzero(np.diff(pv[o])) + 1
+            for idx in np.split(o, cut):
+                idx = idx[:: max(len(idx) // 4000, 1)]
+                f = frame(raw[idx])
+                # less than 2 and 15 degrees off is not seen: there the finished picture stays as it was
+                square = f[2][1] < 1.15 * f[2][2]
+                if (raw[idx] != X[idx]).any():           # a few far texels are enough to turn the long axis sideways
+                    g = frame(X[idx])
+                    turn = np.degrees(np.arccos(np.clip(np.abs((f[1] * g[1]).sum(0)), 0, 1)))
+                    if turn[0] > 2 or turn[1] > 15 and not square:
+                        f, square = g, g[2][1] < 1.15 * g[2][2]
+                if square:                               # the points alone do not say where the sides of a square leg are
+                    e = _turns(N[idx], f[1])
+                    if abs(e) >= 0.5 and abs(np.angle(e)) > np.radians(4 * 15):
+                        t, A = np.angle(e) / 4, f[1].copy()
+                        A[:, 1], A[:, 2] = (f[1][:, 1] * np.cos(t) + f[1][:, 2] * np.sin(t),
+                                            f[1][:, 2] * np.cos(t) - f[1][:, 1] * np.sin(t))
+                        f = (f[0], A, np.maximum(np.percentile(np.abs((X[idx] - f[0]) @ A), 98, axis=0), 1e-3))
+                out[int(pv[idx[0]])] = f
             self._fr = out
         return self._fr
+
+
+def part_order(d):
+    """Number of each piece of the high poly in the random draws (tone, grain), or None for a bake older than 0.1.13.
+    Those count only the pieces big enough to see, so one more visible piece at a larger size renumbered all after it."""
+    f = Path(d) / "part_order.json"
+    if not f.is_file():
+        return None
+    o = json.loads(f.read_text(encoding="utf-8"))
+    first = [x for x in o["first"] if 0 <= x < o["pieces"]]
+    out = np.empty(o["pieces"], np.int64)
+    out[first + sorted(set(range(o["pieces"])) - set(first))] = np.arange(o["pieces"])
+    return out
+
+
+def _keep_order(d, n, p, ok, ok_at):
+    """Written with part.png, whose pieces are p: the pieces big enough to see in a 1K texture get the first numbers, at
+    every size. A project baked before 0.1.13 keeps the numbers its finished picture was made with."""
+    from .maps import read_png
+    f, old = d / "part_order.json", d / "part.png"
+    if f.is_file() and json.loads(f.read_text(encoding="utf-8"))["pieces"] == n:
+        return
+    least = 40 * (p.shape[0] / 1024) ** 2
+    if old.is_file() and not f.is_file():
+        p, least = np.round(read_png(old)[..., 0] * 65535).astype(np.int64), 40
+        ok = ok if ok.shape == p.shape else ok_at(p.shape[0])
+    u, cnt = np.unique(p[ok], return_counts=True)
+    f.write_text(json.dumps({"pieces": n, "first": [int(x) - 1 for x in u[(cnt > least) & (u > 0)]]}) + "\n", encoding="utf-8")
+
+
+def _turns(n, A):
+    """Which ways the sides of a piece face round its long axis: length 1 when they keep to four directions a quarter turn
+    apart (its angle / 4 = how far those are off the piece's axes), near 0 when they face every way."""
+    u, v = n @ A[:, 1], n @ A[:, 2]
+    side = np.hypot(u, v) > 0.6
+    return np.exp(4j * np.arctan2(v[side], u[side])).mean() if side.sum() > 40 else 1.0
+
+
+def _round(n, A):
+    """A log, a turned leg or a peg, and not a plank or a squared beam, whichever way that one is turned."""
+    return abs(_turns(n, A)) < 0.5
 
 
 def _face_groups(me, deg):
@@ -317,8 +395,9 @@ def gen_part_tone(c, r):
     w = _rand(n, r["seed"], 2) * 2 - 1
     if how == "part":                                    # a piece that lies well under the rest is mortar or backing: dark, plain
         from scipy.ndimage import median
-        med = np.atleast_1d(median(F.relief[F.ok], p[F.ok], np.arange(n)))
-        mid = np.median(med); sunk = med < mid - max(4 * np.median(np.abs(med - mid)), 0.006)
+        there = np.unique(p[F.ok])
+        med = np.atleast_1d(median(F.relief[F.ok], p[F.ok], there))
+        mid = np.median(med); sunk = there[med < mid - max(4 * np.median(np.abs(med - mid)), 0.006)]
         v[sunk], w[sunk] = -1.0, 0.0
     d = v[p] * r["value"]
     d = d - d[sel].mean()
@@ -404,31 +483,51 @@ def gen_grain(c, r):
     F = _fields(c); sel = c.mask(r["material"]); k = r["size_scale"]
     p, how = F.parts(); seed = int(r["seed"])
     out = np.zeros(sel.shape, np.float32)
-    per = r["period"] * k
     ks = r["knot_size"] * k
+    P = F.on_part()
+    rounds = 0
     for i, (m, A, h) in F.part_frames().items():
         q = (p == i) & sel & F.ok
         if not q.any():
             continue
-        X = F.P[q] - m
+        per = r["period"] * k
+        X = P[q] - m
         n = F.LN[q]
         a = A[:, 0]
         S = X @ a
         rng = np.random.default_rng([seed, i])
         end = np.abs(n @ a) > 0.8
-        b = np.cross(n, a); b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 1e-6)
-        big = np.abs(b).argmax(1); b *= np.sign(b[np.arange(len(b)), big])[:, None]
-        T = (X * b).sum(1)
-        side = (np.abs(n @ A[:, 2]) < 0.6)
-        key = rng.uniform(0, 50) + side * 7.3 + (n @ A[:, 2] > 0) * 3.1
+        turned = _round(n, A)
+        if turned:                                       # one sheet of grain rolled round the piece
+            rounds += 1
+            u, v = X @ A[:, 1], X @ A[:, 2]
+            rad = max(float(np.median(np.hypot(u, v)[~end])), 1e-4)
+            lines = max(int(round(2 * np.pi * rad / per)), 3)
+            per = 2 * np.pi * rad / lines                # a whole number of lines, so the sheet closes without a seam
+            ang = np.arctan2(v, u)
+            T = ang * rad
+            side = np.zeros(len(S), bool)
+            key = np.full(len(S), rng.uniform(0, 50))
+            roll = lambda w: (key + np.cos(ang) * rad / w, np.sin(ang) * rad / w)      # noqa: E731 - position round the piece
+            Q = np.stack([S / (r["stretch"] * per), *roll(3.2 * per)], -1).astype(np.float32)
+        else:
+            b = np.cross(n, a); b /= np.maximum(np.linalg.norm(b, axis=1, keepdims=True), 1e-6)
+            big = np.abs(b).argmax(1); b *= np.sign(b[np.arange(len(b)), big])[:, None]
+            T = (X * b).sum(1)
+            side = (np.abs(n @ A[:, 2]) < 0.6)
+            key = rng.uniform(0, 50) + side * 7.3 + (n @ A[:, 2] > 0) * 3.1
+            Q = np.stack([S / (r["stretch"] * per), T / (3.2 * per), key], -1).astype(np.float32)
         # slow sway of the whole grain along the plank
-        Q = np.stack([S / (r["stretch"] * per), T / (3.2 * per), key], -1).astype(np.float32)
         t = T + (fbm3(Q, 1.0, 2, seed) - 0.5) * 2 * r["warp"] * 1.6 * per
         near = np.zeros(len(T), np.float32)
-        nk = rng.poisson(r["knots"] * min(h[0] / 0.5, 1.5)) if h[1] > 1.2 * ks else 0
+        # a plank shows its knots on both faces; a round piece has them once, spread over twice the surface
+        nk = rng.poisson((2 if turned else 1) * r["knots"] * min(h[0] / 0.5, 1.5)) if h[1] > 1.2 * ks else 0
         for _ in range(nk):
             s0, t0 = rng.uniform(-.75, .75) * h[0], rng.uniform(-.45, .45) * h[1]
             z = ks * rng.uniform(.7, 1.15)
+            if turned:                                   # anywhere round the piece, the shorter way round to it
+                t0 = rng.uniform(-np.pi, np.pi) * rad
+                t0 = t0 + 2 * np.pi * rad * np.round((T - t0) / (2 * np.pi * rad))
             ds, dt = (S - s0) / 2.1, T - t0
             rho = np.sqrt(ds ** 2 + dt ** 2)
             w = np.exp(-(rho / (1.7 * z)) ** 2) * ~side
@@ -440,17 +539,19 @@ def gen_grain(c, r):
         g = t / per + rng.uniform(0, 9)
         lid = np.floor(g)
         # every line its own thickness; it thins out and stops along the plank
-        L = np.stack([S / (r["stretch"] * 1.5 * per), lid * 1.77 + key, np.full(len(S), 0.5)], -1).astype(np.float32)
+        name = lid % lines if turned else lid
+        L = np.stack([S / (r["stretch"] * 1.5 * per), name * 1.77 + key, np.full(len(S), 0.5)], -1).astype(np.float32)
         th = fbm3(L, 1.0, 2, seed + 5)
-        idr = (np.sin(lid * 12.9898 + key * 3.1) * 43758.5453) % 1.0
+        idr = (np.sin(name * 12.9898 + key * 3.1) * 43758.5453) % 1.0
         width = r["line"] * _ss(th, 0.36, 0.72) * (0.45 + 0.75 * idr)
         f = np.abs(g - lid - 0.5)
         line = _ss(width * 0.5 - f, -0.05, 0.05) * (width > 0.03)
         lip = _ss(width * 0.5 - np.abs(g - lid - 0.5 - (width * .5 + .09)), -0.05, 0.08) * (width > 0.05) * 0.4
-        band = np.round((fbm3(np.stack([S / (r["stretch"] * 2 * per), g * .42, key * np.ones(len(S))], -1).astype(np.float32), 1.0, 2, seed + 9)) * 3) / 3 - .5
+        B = [S / (r["stretch"] * 2 * per), *(roll(per / .42) if turned else (g * .42, key * np.ones(len(S))))]
+        band = np.round((fbm3(np.stack(B, -1).astype(np.float32), 1.0, 2, seed + 9)) * 3) / 3 - .5
         out[q] = r["bands"] * 2 * band * (1 - near) + (-line + lip) * r["amount"] * (1 - near) - near * r["amount"] * .75
     img = _grey(out, -out * 0.12); img[~sel] = 0.5
-    return img, {"parts": int(p.max() + 1), "from": how}
+    return img, {"parts": len(F.part_frames()), "round_parts": rounds, "from": how}
 
 
 def gen_glaze(c, r):
@@ -615,14 +716,14 @@ def store_pieces(project, source):
     return {"count": n, "width": round(float(np.median(np.sort(box, 1)[:, 1])), 4)}
 
 
-def write_parts(project, set_name="main", high=None):
+def write_parts(project, set_name="main", high=None, d=None):
     """part.png without a bake pass: the point each texel hit (low position + relief) takes the piece number of the
     nearest high poly face. Returns the number of pieces, or None when the high poly is one mesh."""
     from scipy.spatial import cKDTree
     from .blender_ops import _write_png16
     from .meshio import read_glb
     from .maps import read_png
-    d = project.bake_dir(set_name)
+    d = d or project.bake_dir(set_name)
     f = project.root / "mesh" / "high_parts.npz"
     if high is None and f.is_file():
         with np.load(f) as z:
@@ -632,14 +733,17 @@ def write_parts(project, set_name="main", high=None):
     n = int(lab.max()) + 1
     if not 2 <= n <= 60000:
         (d / "part.png").unlink(missing_ok=True)
+        (d / "part_order.json").unlink(missing_ok=True)
         return None
     size = read_png(d / "relief.png").shape[0]
     rng = json.loads((d / "relief.json").read_text(encoding="utf-8"))["range_m"]
-    P, N, G = low_fields(read_glb(project.mesh_path), size)
+    me = read_glb(project.mesh_path)
+    P, N, G = low_fields(me, size)
     X = P + N * ((read_png(d / "relief.png")[..., :1] - 0.5) * 2 * rng)
     ok = G >= 0
     p = np.zeros(ok.shape, np.uint16)
     p[ok] = lab[cKDTree(c).query(X[ok], workers=-1)[1]] + 1
+    _keep_order(d, n, p, ok, lambda s: low_fields(me, s)[2] >= 0)
     _write_png16(np.repeat(p[..., None], 3, -1), d / "part.png")
     return n
 
@@ -668,10 +772,13 @@ def check_auto(a, materials, project_root=None):
 
 def auto_cracks(c, a):
     """Crack lines for one material: they start on a convex edge, run in over the face, mostly downwards, and stop at
-    the end of the stone. The same lines an artist draws with the crack tool, so each can be removed or redrawn."""
+    the end of the stone. The same lines an artist draws with the crack tool, so each can be removed or redrawn.
+    The same cracks at every texture size (placing.py)."""
     from scipy.spatial import cKDTree
     from .cracks import _walk
+    from .placing import layout
     a = {**AUTO_CRACKS, **a}
+    c = layout(c)
     F = _fields(c)
     P, N, _ = c.surface()
     sel = (c.mask(a["material"]) if a["material"] else c.valid) & F.ok

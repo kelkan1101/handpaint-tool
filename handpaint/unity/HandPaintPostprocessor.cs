@@ -3,6 +3,7 @@
 // Everything under Assets/HandPaint/ that `hp export unity` wrote is set up on import:
 //  - textures: sRGB, no alpha, mipmaps; the wrap mode comes from the export (Repeat for a texture that tiles),
 //    and a wrap mode you set by hand is kept;
+//  - normal maps you add there (named ..._normal, or with Texture Type set to Normal map) stay normal maps;
 //  - models: scale 1, no cameras or lights, and smoothed normals in UV channel 3 for the outline;
 //  - <name>.handpaint.json: makes one material per texture set (per source material in cel mode)
 //    with the HandPaint/Painted shader,
@@ -33,6 +34,8 @@ namespace HandPaint.EditorTools
             if (!InRoot) return;
             var ti = assetImporter as TextureImporter;
             if (ti == null) return;
+            // a normal map you put next to an asset for the material's "Use normal map" switch: not a colour picture
+            if (HandPaintNormalMap.Is(assetPath, ti)) { ti.textureType = TextureImporterType.NormalMap; return; }
             ti.textureType = TextureImporterType.Default;
             ti.sRGBTexture = true;
             ti.alphaSource = TextureImporterAlphaSource.None;
@@ -125,7 +128,7 @@ namespace HandPaint.EditorTools
             {
                 var path = AssetDatabase.GUIDToAssetPath(guid);
                 var ti = AssetImporter.GetAtPath(path) as TextureImporter;
-                if (ti == null) continue;
+                if (ti == null || HandPaintNormalMap.Is(path, ti)) continue;
                 ti.GetSourceTextureWidthAndHeight(out int w, out int h);
                 if (!ti.sRGBTexture) { problems++; Debug.LogWarning($"HandPaint: {path} has sRGB off; colours will be too light"); }
                 if (Mathf.Max(w, h) > ti.maxTextureSize) { problems++; Debug.LogWarning($"HandPaint: {path} is {w}x{h} but Max Size is {ti.maxTextureSize}; it is scaled down"); }
@@ -133,6 +136,20 @@ namespace HandPaint.EditorTools
                     Debug.Log($"HandPaint: {path} is compressed ({ti.textureCompression}); for an exact colour check set Compression to None for a moment");
             }
             Debug.Log(problems == 0 ? "HandPaint: colour setup looks right" : $"HandPaint: {problems} colour setup problem(s), see above");
+        }
+    }
+
+    /// <summary>Which textures under Assets/HandPaint are normal maps: the ones whose Texture Type you set to Normal map,
+    /// and the ones named like it (rock_normal.png, rock_NormalGL.png, rock_nrm.png, rock_N.png).</summary>
+    public static class HandPaintNormalMap
+    {
+        public static bool Is(string path, TextureImporter ti)
+        {
+            if (path.EndsWith("_albedo.png")) return false;     // written by the export
+            if (ti.textureType == TextureImporterType.NormalMap) return true;
+            string n = Path.GetFileNameWithoutExtension(path);
+            return n.EndsWith("_N") || System.Text.RegularExpressions.Regex.IsMatch(n, "_(normal|normalgl|nrm|nor)$",
+                System.Text.RegularExpressions.RegexOptions.IgnoreCase);
         }
     }
 

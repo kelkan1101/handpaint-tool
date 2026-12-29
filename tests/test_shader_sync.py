@@ -64,7 +64,8 @@ def _function(src: str, name: str) -> str:
 NAMES = {"_CelWrap": "uCelWrap", "_CelBands": "uCelBands", "_CelSoftness": "uCelSoft", "_CelShadowRatio": "uCelShadowRatio",
          "_CelLightRatio": "uCelLightRatio", "_CelShadowAmount": "uCelShadowAmount", "_CelLightAmount": "uCelLightAmount",
          "_CelOn": "uCelOn", "_ShadowTint": "uShadowTint", "_ShadowStrength": "uShadowStrength",
-         "_LightResponse": "uLightResponse", "_AmbientResponse": "uAmbientResponse", "_AmbientReference": "uAmbientReference"}
+         "_LightResponse": "uLightResponse", "_AmbientResponse": "uAmbientResponse", "_AmbientReference": "uAmbientReference",
+         "_VertexColor": "uVertexColor"}
 
 
 def _line(src, start):
@@ -73,7 +74,7 @@ def _line(src, start):
 
 def _program(web: bool):
     src = WEB if web else UNITY
-    n = [x[0].lower() + x[1:] if web else x for x in ("HpCelRatio", "HpRatio", "HpDark", "HpLight")]
+    n = [x[0].lower() + x[1:] if web else x for x in ("HpCelRatio", "HpRatio", "HpDark", "HpLight", "HpRelief")]
     code = "\n".join(_function(src, x) for x in n)
     if web:
         amb, sun = _line(src, "vec3 hpAmbient = "), _line(src, "vec3 hpSun = ")
@@ -203,6 +204,40 @@ class ShaderSync(unittest.TestCase):
         night = {**u, "uAmbient": REF * 0.2}
         np.testing.assert_allclose(self.both(night, -1.0, 0.0)[0], dark0 * 0.2)
 
+    def test_mesh_data_is_off_by_default(self):
+        """Finished materials have none of these properties saved: the defaults must leave them as they were."""
+        head = UNITY[:UNITY.index("SubShader")]
+        for p in ("_VertexColor", "_NormalMapOn"):
+            self.assertRegex(head, rf'\{p} \("[^"]*", Float\) = 0\n')
+        frag = UNITY[UNITY.index("half4 Frag("):]
+        self.assertIn("float3 face = n;\n                if (_NormalMapOn > 0.5)", frag)
+        self.assertIn("if (_VertexColor < 0.5) return half3(1.0, 1.0, 1.0);", UNITY)
+
+    def test_vertex_colour_is_read_as_srgb(self):
+        lines = {"unity": _line(UNITY, "if (_VertexColor < 1.5) c = "), "web": _line(WEB, "if (uVertexSrgb > 0.5) c = ")}
+        env = {**MATHS, "step": lambda e, x: (x >= e) * 1.0}
+        for k, e in lines.items():
+            for c in ([0, 0.02, 0.04], [0.5, 0.41, 0.3], [1, 0.9, 0.05]):
+                np.testing.assert_allclose(eval(e, {**env, "c": np.array(c, float)}), lin(c), atol=1e-12, err_msg=k)  # noqa: S307
+
+    def test_normal_map_in_baked_mode(self):
+        u = {**self.cases[0][0], "uCelOn": 0}
+        for env in (self.unity, self.web):
+            env.update(u)
+            dark = env["HpDark"]()
+            for ndl, mask in FACES:
+                ratio = env["HpRatio"](ndl, mask)
+                np.testing.assert_allclose(env["HpRelief"](ratio, dark, ndl, ndl, mask), ratio)         # flat map: the paint
+                for m in np.linspace(-1, 1, 5):
+                    got = env["HpRelief"](ratio, dark, m, ndl, mask)
+                    self.assertTrue((got >= dark - 1e-12).all())                                       # never black
+                    np.testing.assert_allclose(got, self.web["HpRelief"](ratio, dark, m, ndl, mask))
+            one = V3(1)
+            self.assertLess(env["HpRelief"](one, dark, 0.4, 0.7, 1.0)[0], 1)
+            self.assertGreater(env["HpRelief"](one, dark, 0.9, 0.7, 1.0)[0], 1)
+            np.testing.assert_allclose(env["HpRelief"](one, dark, 0.9, 0.7, 0.0), one)                  # in a cast shadow
+            np.testing.assert_allclose(env["HpRelief"](one, dark, -0.2, -0.6, 1.0), one)                # turned away
+
     def test_properties_match_the_constant_buffer(self):
         props = set(re.findall(r'^\s*(?:\[[^\]]*\]\s*)*(_\w+) \("[^"]*", (?!2D)', UNITY[:UNITY.index("SubShader")], re.M))
         buf = re.search(r"CBUFFER_START\(UnityPerMaterial\)(.*?)CBUFFER_END", UNITY, re.S)[1]
@@ -217,6 +252,7 @@ class ShaderSync(unittest.TestCase):
         js = """
 import * as THREE from '%s'; import * as hp from '%s';
 const m = hp.createPaintedMaterial(THREE, null, { light_mode: 'cel' }, null);
+const md = hp.createPaintedMaterial(THREE, null, {}, null, { vertex_color: 'on', normal_map: new THREE.Texture(), normal_scale: 0.5 });
 const s = { uniforms: {}, fragmentShader: THREE.ShaderLib.lambert.fragmentShader };
 m.onBeforeCompile(s);
 const u = m.userData.hpUniforms, root = new THREE.Group(); root.add(new THREE.Mesh(new THREE.BufferGeometry(), m));
@@ -226,7 +262,9 @@ hp.setGameLight(THREE, root, { light_color: '#ff8000', light_intensity: 2, ambie
 hp.updateHandpaint(THREE, root, {}); const kept = show();
 hp.setGameLight(THREE, root); const back = show();
 const f = s.fragmentShader, names = [...f.matchAll(/uniform \\w+ (u[A-Z]\\w+);/g)].map((x) => x[1]);
-console.log(JSON.stringify({ neutral, lit, kept, back, calls: f.split('hpLight(hpRatio(').length - 1,
+console.log(JSON.stringify({ neutral, lit, kept, back, calls: f.split('hpLight(hpR, hpDark()').length - 1,
+  colour: f.split('uVertexSrgb > 0.5').length - 1, face: THREE.ShaderChunk.normal_fragment_begin.includes('vec3 nonPerturbedNormal'),
+  off: [m.vertexColors, m.normalMap], on: [md.vertexColors, !!md.normalMap, md.normalScale.x, md.userData.hpUniforms.uVertexSrgb.value],
   missing: names.filter((n) => !(n in s.uniforms)), n: names.length }));
 """ % ((ROOT / "handpaint/web/vendor/three.module.min.js").as_uri(), "./hp_material.mjs")
         with tempfile.TemporaryDirectory(prefix="hp_sync_") as d:
@@ -237,6 +275,7 @@ console.log(JSON.stringify({ neutral, lit, kept, back, calls: f.split('hpLight(h
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
         o = json.loads(r.stdout)
         self.assertEqual((o["calls"], o["missing"]), (1, []))
+        self.assertEqual((o["colour"], o["face"], o["off"], o["on"]), (1, True, [False, None], [True, True, 0.5, 1]))
         self.assertEqual(o["neutral"], o["back"])
         self.assertEqual(o["lit"], o["kept"])
         self.assertEqual(o["neutral"]["ambient"], o["neutral"]["ref"])

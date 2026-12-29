@@ -84,12 +84,19 @@ export function setGameLight(THREE, root, light = {}) {
   });
 }
 
+// What the material reads from the mesh besides the paint, as the MESH DATA switches of the Unity shader. All off by
+// default. vertex_color: 'off', 'on' (sRGB values, as in an FBX from Blender) or 'linear'; keep it off when the vertex
+// colours hold masks. normal_map: a tangent space normal map texture (OpenGL, Y up), normal_scale its strength.
+export const MESH_DATA = { vertex_color: 'off', normal_map: null, normal_scale: 1.0 };
+
 /** Painted material. baked: albedo × (cast shadow tint). cel: flat albedo × palette light steps from
  *  the first directional light, with cast shadows in the shadow step. `cel` is this material's raw cel
- *  data (from `hp shader get` → cel[materialName]); only used in cel mode. */
-export function createPaintedMaterial(THREE, map, settings = {}, cel = null) {
+ *  data (from `hp shader get` → cel[materialName]); only used in cel mode. `mesh`: see MESH_DATA. */
+export function createPaintedMaterial(THREE, map, settings = {}, cel = null, mesh = {}) {
   const s = { ...DEFAULTS, ...settings };
-  const mat = new THREE.MeshLambertMaterial({ map });
+  const d = { ...MESH_DATA, ...mesh };
+  const mat = new THREE.MeshLambertMaterial({ map, vertexColors: d.vertex_color !== 'off' });
+  if (d.normal_map) { mat.normalMap = d.normal_map; mat.normalScale.set(d.normal_scale, d.normal_scale); }
   const u = {
     uShadowTint: { value: new THREE.Color(s.shadow_tint) },
     uShadowStrength: { value: s.shadow_strength },
@@ -101,6 +108,7 @@ export function createPaintedMaterial(THREE, map, settings = {}, cel = null) {
     uSun: { value: new THREE.Color(1, 1, 1) }, uAmbient: { value: new THREE.Color() },
     uAmbientReference: { value: new THREE.Color().setRGB(...AMBIENT_REFERENCE, THREE.SRGBColorSpace) },
     uLightResponse: { value: 1 }, uAmbientResponse: { value: 1 },
+    uVertexSrgb: { value: d.vertex_color === 'on' ? 1 : 0 },
   };
   setCelUniforms(u, cel, s);
   setLightUniforms(THREE, u, NEUTRAL_LIGHT);
@@ -128,6 +136,7 @@ uniform vec3 uAmbient;
 uniform vec3 uAmbientReference;
 uniform float uLightResponse;
 uniform float uAmbientResponse;
+uniform float uVertexSrgb;
 // same steps and palette ratios as the form light layer (handpaint/evaluate.py), in sRGB, then to linear
 vec3 hpCelRatio(float lam, float shadowMask) {
   float s = clamp((lam + uCelWrap) / (1.0 + uCelWrap), 0.0, 1.0);
@@ -154,21 +163,36 @@ vec3 hpDark() {
 }
 vec3 hpLight(vec3 ratio, vec3 dark, vec3 ambient, vec3 sun) {
   return min(ratio, dark) * ambient + max(ratio - dark, vec3(0.0)) * sun;
+}
+// normal map in baked mode: same maths as HpRelief in HandPaintPainted.shader
+vec3 hpRelief(vec3 ratio, vec3 dark, float ndlMap, float ndlFace, float shadowMask) {
+  float more = (clamp(ndlMap, 0.0, 1.0) - clamp(ndlFace, 0.0, 1.0)) * shadowMask;
+  return max(ratio * (1.0 + more), min(ratio, dark));
 }`)
+      .replace('#include <color_fragment>', `#ifdef USE_COLOR
+  { vec3 c = vColor.rgb;
+  if (uVertexSrgb > 0.5) c = mix(pow((c + 0.055) / 1.055, vec3(2.4)), c / 12.92, step(c, vec3(0.04045)));
+  diffuseColor.rgb *= c; }
+#endif`)
       .replace('#include <opaque_fragment>', `{
-  float hpNdl = 1.0, hpMask = 1.0;
+  float hpNdl = 1.0, hpFace = 1.0, hpMask = 1.0;
   #if NUM_DIR_LIGHTS > 0
     hpNdl = dot(normal, directionalLights[0].direction);
+    hpFace = dot(nonPerturbedNormal, directionalLights[0].direction);
     hpMask = getShadowMask();
   #endif
   vec3 hpAmbient = mix(vec3(1.0), uAmbient / max(uAmbientReference, vec3(0.001)), uAmbientResponse);
   vec3 hpSun = mix(vec3(1.0), uSun, uLightResponse);
-  outgoingLight = diffuseColor.rgb * uExposure * uAmbientTint * hpLight(hpRatio(hpNdl, hpMask), hpDark(), hpAmbient, hpSun);
+  vec3 hpR = hpRatio(uCelOn > 0.5 ? hpNdl : hpFace, hpMask);
+  #ifdef USE_NORMALMAP
+    if (uCelOn <= 0.5) hpR = hpRelief(hpR, hpDark(), hpNdl, hpFace, hpMask);
+  #endif
+  outgoingLight = diffuseColor.rgb * uExposure * uAmbientTint * hpLight(hpR, hpDark(), hpAmbient, hpSun);
   if (uCelOn > 0.5) outgoingLight = min(outgoingLight, vec3(1.0));
 }
 #include <opaque_fragment>`);
   };
-  mat.customProgramCacheKey = () => 'hp-painted-3';
+  mat.customProgramCacheKey = () => 'hp-painted-4';
   return mat;
 }
 
@@ -323,8 +347,9 @@ void main() {
 
 /** Put the painted material and the outline on every mesh under `root`.
  *  `albedo` is one texture, or an object { materialName: texture } when the asset has several texture sets.
- *  `cel` is { materialName: raw cel data }, needed for light_mode "cel". */
-export function applyHandpaint(THREE, root, albedo, settings = {}, cel = {}) {
+ *  `cel` is { materialName: raw cel data }, needed for light_mode "cel".
+ *  `meshData` is { materialName: { vertex_color, normal_map, normal_scale } }, see MESH_DATA. */
+export function applyHandpaint(THREE, root, albedo, settings = {}, cel = {}, meshData = {}) {
   const meshes = [];
   root.traverse((o) => { if (o.isMesh && o.name !== 'hp_outline') meshes.push(o); });
   const pick = (m) => {
@@ -337,7 +362,9 @@ export function applyHandpaint(THREE, root, albedo, settings = {}, cel = {}) {
     return (cel || {})[name] || Object.values(cel || {})[0] || null;
   };
   for (const m of meshes) {
-    m.material = createPaintedMaterial(THREE, pick(m), settings, celOf(m));
+    const extra = { ...meshData[(Array.isArray(m.material) ? m.material[0] : m.material)?.name] };
+    if (!m.geometry.attributes.color) extra.vertex_color = 'off';   // no colours: three.js would draw it black
+    m.material = createPaintedMaterial(THREE, pick(m), settings, celOf(m), extra);
     m.castShadow = true;
     m.receiveShadow = true;
     createOutline(THREE, m, settings);

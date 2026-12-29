@@ -124,15 +124,25 @@ def import_as_single_mesh(path: Path, name: str, require_uv: bool = False):
     return obj
 
 
+WELD_SHUFFLE_ABOVE = 100000     # vertices; a sorted mesh of this size still welds in about 2 s
+
+
 def _weld(obj):
     """Exporters split vertices along hard edges; weld them back so the mesh is
     connected (bevel, curvature and the region map need neighbours) and turn the
-    split into sharp edges so shading does not change."""
+    split into sharp edges so shading does not change.
+
+    Merge by Distance builds a tree over the vertices, and that takes time by the square of their number when they
+    come already sorted, as the glTF importer leaves them (850 000 vertices of a plank wall: minutes instead of half
+    a second). So the vertices of a large mesh are shuffled first. Smaller ones, every game-ready low poly among
+    them, keep their order, because line art names its strokes by edge number."""
     bpy.context.view_layer.objects.active = obj
     for o in bpy.context.view_layer.objects:
         o.select_set(o == obj)
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
+    if len(obj.data.vertices) > WELD_SHUFFLE_ABOVE:
+        bpy.ops.mesh.sort_elements(type="RANDOMIZE", elements={"VERT"}, seed=1)
     bpy.ops.mesh.remove_doubles(threshold=1e-5, use_sharp_edge_from_normals=True)
     bpy.ops.object.mode_set(mode="OBJECT")
 
