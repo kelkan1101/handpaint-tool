@@ -4,7 +4,7 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 
 ## 0.1.18 (01/01/2027) - F's rock sheets
 
-Not on main yet, waits for F's yes.
+On main since 01/01/2027.
 
 Added
 - Twenty-one alphas `van_da_*`: the seven rock sheets F gave, each as `_khe` (dark gaps), `_sang` (light lines) and `_xam` (the whole sheet
