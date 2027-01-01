@@ -10,7 +10,7 @@ from make_std_library import G, L, OUT  # noqa: E402
 
 from handpaint.chisel import GENS  # noqa: E402
 
-PALETTE = {"base": "#ba9671", "light": "#dabc92", "shadow": "#7d624b", "cavity": "#665040", "ink": "#473424", "edge": "#e6cda6",
+PALETTE = {"base": "#bd9973", "light": "#dabc92", "shadow": "#7d624b", "cavity": "#735b48", "ink": "#473424", "edge": "#e6cda6",
            "wear": "#7e6f67"}
 SIDES = {"light": "mixed"}
 

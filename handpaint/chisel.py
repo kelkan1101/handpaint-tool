@@ -46,7 +46,7 @@ GENS = {
         ["material"], "one large shaded picture (a gash, broken rock) on each of the `count` biggest faces; picture = a name in the "
                       "library with two alphas, <name>_shape and <name>_shade; its light is painted in, so it is hardly turned"),
     "chisel_grooves": ("mask", {
-        "material": None, "part": "ink", **_LIGHT, "width": 0.0065, "shadow": 0.030, "bevel": 0.012, "crease": 22.0,
+        "material": None, "part": "ink", **_LIGHT, "width": 0.0052, "shadow": 0.030, "bevel": 0.012, "crease": 22.0,
         "baked": True, "seed": 41, **_PLANES, "size_scale": 1.0},
         ["material"], "groove in three parts: ink (a line thick and thin), shadow (soft, both sides), lip (light on the rim "
                       "that faces the light); found on creases of the mesh, where pieces meet, and in the baked creases"),

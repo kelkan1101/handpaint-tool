@@ -187,13 +187,10 @@ def source(m, bakes, ctx):
         s, o, seed = float(m.get("scale", 0.1)), int(m.get("octaves", 3)), int(m.get("seed", 1))
         st = tuple(float(x) for x in m.get("stretch", [1, 1, 1]))
         kind = m["noise"]
-        if kind == "cells":
-            out[nf.valid] = _cells(nf.P / np.array(st, np.float32), s, seed)
+        if kind in ("cells", "spots"):
+            out[nf.valid] = _cells(nf.P / np.array(st, np.float32), s, seed, kind == "spots")
         elif kind == "streaks":
             out[:] = nf.get(s, o, seed, (st[0], st[1], st[2] * 9))
-        elif kind == "spots":
-            v = nf.get(s, 1, seed, st)
-            out[:] = np.clip((v - 0.62) / 0.14, 0, 1)
         else:
             out[:] = nf.get(s, o, seed, st)
     out.setflags(write=False)
@@ -201,8 +198,8 @@ def source(m, bakes, ctx):
     return out
 
 
-def _cells(P, size, seed):
-    """One flat value per cell of a random mosaic."""
+def _cells(P, size, seed, spots=False):
+    """One flat value per cell of a random mosaic; or soft dots of mixed size in about a third of the cells."""
     from scipy.spatial import cKDTree
     from .noise import _lattice
     lo, hi = np.floor(P.min(0) / size).astype(int) - 1, np.floor(P.max(0) / size).astype(int) + 2
@@ -210,6 +207,11 @@ def _cells(P, size, seed):
         raise HPError("bad_mask", "noise cells are too small for this model; raise scale")
     g = np.stack(np.meshgrid(*[np.arange(a, b) for a, b in zip(lo, hi)], indexing="ij"), -1).reshape(-1, 3)
     jit = np.stack([_lattice(g[:, 0], g[:, 1], g[:, 2], seed + i) for i in (1, 2, 3)], -1)
+    if spots:
+        on = _lattice(g[:, 0], g[:, 1], g[:, 2], seed + 7) < 0.35
+        r = (0.10 + 0.25 * _lattice(g[:, 0], g[:, 1], g[:, 2], seed + 8)[on] ** 2) * size
+        d, j = cKDTree(((g + jit) * size)[on]).query(P, workers=-1)
+        return np.clip(1.5 * (1 - d / r[j]), 0, 1).astype(np.float32)
     j = cKDTree((g + jit) * size).query(P, workers=-1)[1]
     return _lattice(g[:, 0], g[:, 1], g[:, 2], seed + 9)[j]
 
