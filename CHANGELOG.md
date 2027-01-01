@@ -7,18 +7,22 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 On a branch; not on main until F says so.
 
 Added
-- Generator `chisel_patches` and layer 10a in `chisel_rock` ("mảng sáng lớn ở góc đá"), off by default, after the projected picture
+- Generator `chisel_patches` and layer 10a in `chisel_rock` ("mảng sáng lớn ở góc đá"), on by default, after the projected picture
   F showed. A patch of light on the top of a stone, widest at a corner toward the light, running out along the two edges, with
   a narrow strip down the upright edge. Lower edges, notches and corners turned from the light have none. It lies under the thin edge
-  light, which stays as it is. It multiplies the stone's own colour (`lift` lighter, `warm` toward peach), so it fits any palette.
-- Layer "10a nền đá dịu quanh mảng sáng", off, goes with it: tops and lit sides 11% darker round the patch, faces in shade as they
-  were. Measured on the projected picture, a patch is 1.26 times as light as its top; with both layers on it is 1.23 (1.14 before).
-- F's wishes: a little crisp, not cut out like cel shading, soft at the border, not too strong; then 15% stronger, then to stand out
-  more by colour. `crisp` 0.70, `amount` 0.86, `lift` 0.14, `warm` 0.035; each has a slider in the web editor.
-- Guide in Vietnamese `docs/huong_dan_da_deo.md` has the new layer.
+  light, which stays as it is.
+- F's wishes: a little crisp, not cut out like cel shading, soft at the border, not too strong. `crisp` 0.70 and `amount` 0.86
+  are the look F picked ("bản A") from five; each has a slider in the web editor.
+- A second look, off ("bản D"): layers 10a2 and 10a3, both on with 10a off. 10a2 (`chisel_patches_warm`) paints the patch as the
+  stone's own colour, lighter (`lift` 0.14) and toward peach (`warm` 0.035); 10a3 takes tops and lit sides 11% down round it. Measured on
+  the projected picture, a patch is 1.26 times as light as its top; 10a gives 1.14, 10a2 with 10a3 gives 1.23. Stronger: `lift` 0.20
+  and `amount` -0.17 in 10a3.
+- Guide in Vietnamese `docs/huong_dan_da_deo.md` has the new layers.
 
 What changes in finished work
-- Nothing. No existing generator was touched. `chisel_rock` has 22 layers, six of them off; with them off the picture is the one of 0.1.14, texel for texel.
+- Projects already painted with `chisel_rock` stay as they are. Applying it again, or to a new block, now brings the patches; switch
+  layer 10a off for the picture of 0.1.14, texel for texel.
+- Nothing else. No other generator or smart material was touched. `chisel_rock` has 23 layers, six of them off.
 
 Not tried: Unity, a real browser.
 

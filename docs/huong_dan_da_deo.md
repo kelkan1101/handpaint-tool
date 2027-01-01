@@ -1,6 +1,6 @@
-# Hướng dẫn HandPaint 0.1.14: đá đẽo vẽ tay
+# Hướng dẫn HandPaint 0.1.15: đá đẽo vẽ tay
 
-Bản 0.1.14 thêm material `chisel_rock` ("Đá đẽo vẽ tay"): mỗi mặt đá một tông màu, nét cọ chạy dọc mặt, khe có nét mực, bóng và mép sáng. Áp một lần là có đủ 20 lớp, rồi chỉnh từng lớp.
+Bản 0.1.14 thêm material `chisel_rock` ("Đá đẽo vẽ tay"): mỗi mặt đá một tông màu, nét cọ chạy dọc mặt, khe có nét mực, bóng và mép sáng. Bản 0.1.15 thêm mảng sáng lớn ở góc đá. Áp một lần là có đủ 23 lớp, rồi chỉnh từng lớp.
 
 ![Khối trụ tô bằng chisel_rock: mặt trước, nhìn chéo, mặt sau](images/da_deo_khoi_tru.jpg)
 
@@ -10,9 +10,9 @@ Bản 0.1.14 thêm material `chisel_rock` ("Đá đẽo vẽ tay"): mỗi mặt 
 
 1. Trên trang GitHub của HandPaint, bấm **Code**, chọn **Download ZIP** rồi giải nén ra thư mục mới. Nếu đã cài bằng git thì chạy `git pull`.
 2. Chạy `setup.cmd`. Blender đã tải từ bản trước được dùng lại.
-3. Chạy `hp.cmd --version`, phải thấy `0.1.14`.
+3. Chạy `hp.cmd --version`, phải thấy `0.1.15`.
 
-Dự án cũ mở lên vẫn ra màu như trước.
+Dự án cũ mở lên vẫn ra màu như trước. Áp lại `chisel_rock` thì có thêm mảng sáng.
 
 ## Khối đá cần có gì
 
@@ -51,6 +51,7 @@ Trong tab **Lớp**, mở lớp ra, kéo thanh trượt rồi bấm **Lưu thôn
 | Vết nứt ít hay nhiều | 07 | Vết nứt thẳng từ mép, Vết nứt từ alpha, Tỉ lệ cạnh thành nứt |
 | Nét cọ rõ hay êm | 05 | Lệch màu, Độ dày nét, Cỡ nét cọ, Mép nét rõ |
 | Khe mảnh hay dày | 09a, 09b, 09c | Độ rộng nét mực (09c), Độ rộng bóng (09a), Độ rộng mép sáng (09b) |
+| Mảng sáng lớn ở góc đá (từ 0.1.15) | 10a, bật sẵn | Độ đậm, Độ sắc của mép, Bề rộng ở góc, Chạy dọc cạnh. Không thích thì tắt lớp |
 | Viền sáng | 10b | Thanh Độ đậm của lớp, kéo xuống để viền dịu hơn |
 | Màu đá | tab **Màu** | nền là mặt hướng sáng, sáng là mặt trên, tối là mặt nghiêng, khe là mặt khuất, mòn là ánh tím, mực là nét khe, cạnh là viền |
 
@@ -61,7 +62,7 @@ Bấm dấu ○ ở đầu lớp để bật, bấm ● để tắt.
 | Lớp | Cho ra gì | Lưu ý |
 | --- | --- | --- |
 | 07b | Một vết nứt lớn | Khá nổi, hợp với khối đứng riêng |
-| 10a, hai lớp (từ 0.1.15) | Mảng sáng lớn ở góc đá, và nền đá dịu lại quanh mảng | Bật cả hai. Chỉnh bằng Độ đậm, Sáng hơn đá, Ngả cam, Độ sắc của mép |
+| 10a2 và 10a3 (từ 0.1.15) | Mảng sáng ngả cam, nổi hơn, và nền đá dịu lại quanh mảng | Bật cả hai rồi tắt 10a. Chỉnh bằng Sáng hơn đá và Ngả cam ở 10a2 |
 | 07c | Mảng nứt phóng lớn trên ba mặt lớn nhất | Để nhẹ. Nhẹ quá thì trông như vệt nước |
 | 10 | Cạnh sáng rộng hẹp, mẻ góc | Khi bật thì tắt 10b |
 | 10c | Dải cạnh mẻ | Có bốn mức: nhẹ, vừa, nhiều, tương phản mạnh |
@@ -110,7 +111,7 @@ bash hp export unity da.hpp --out xuat_unity
 
 ## Chưa thử
 
-- Chưa chạy 0.1.13 và 0.1.14 trong Unity.
+- Chưa chạy 0.1.13, 0.1.14 và 0.1.15 trong Unity.
 - Chưa bấm thử các thanh trượt mới trên trình duyệt thật. Các lệnh trong bài này đều đã chạy.
 
 Chi tiết kỹ thuật nằm ở mục "Chiselled rock" trong README, danh sách thay đổi nằm trong CHANGELOG.

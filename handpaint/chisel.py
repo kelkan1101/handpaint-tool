@@ -12,7 +12,8 @@ Generators (the PNG of a "mask" kind holds only grey, the colour stays a palette
   chisel_grooves  mask   part ink | shadow | lip
   chisel_strip    light  a painted strip of chipped edge along the edges
   chisel_edges    mask   bevel light of uneven width with chips, brighter toward the light
-  chisel_patches  light  wide patches of light that open at the lit corners of a stone and run out along its edges (0.1.15)
+  chisel_patches  mask   wide patches of light that open at the lit corners of a stone and run out along its edges (0.1.15);
+                         chisel_patches_warm (light) lays them as a lighter, warmer stone colour
 """
 from __future__ import annotations
 
@@ -57,13 +58,18 @@ GENS = {
         "chip_tips": "chip_corner", "turn": 14.0, "seed": 31, **_PLANES, "size_scale": 1.0},
         ["material"], "bevel light on the convex edges between faces: uneven width in straight steps, wider at corners, "
                       "chips, brighter where the edge faces the light; never broken"),
-    "chisel_patches": ("light", {
-        "material": None, **_LIGHT, "size": 0.10, "length": 0.50, "crisp": 0.70, "amount": 0.86, "lift": 0.14, "warm": 0.035, "side": 0.35, "count": 2, "share": 0.85,
+    "chisel_patches": ("mask", {
+        "material": None, **_LIGHT, "size": 0.10, "length": 0.50, "crisp": 0.70, "amount": 0.86, "side": 0.35, "count": 2, "share": 0.85,
         "turn": 24.0, "seed": 37, **_PLANES, "size_scale": 1.0},
         ["material"], "wide patches of light on the top of a stone: widest at a corner that faces the light, running out along its edges, with a "
                       "narrow strip down the upright edge; size = width at the corner, length = how far it runs, crisp 0 = melts into the "
-                      "stone, 1 = cut out, amount = strength, lift and warm = how much lighter and warmer than the stone below at amount 1, side = width of the upright strip against size (0 = none), count = corners "
+                      "stone, 1 = cut out, amount = strength, side = width of the upright strip against size (0 = none), count = corners "
                       "per face at most, share = how many of them get one"),
+    "chisel_patches_warm": ("light", {
+        "material": None, **_LIGHT, "size": 0.10, "length": 0.50, "crisp": 0.70, "amount": 0.86, "lift": 0.14, "warm": 0.035, "side": 0.35, "count": 2, "share": 0.85,
+        "turn": 24.0, "seed": 37, **_PLANES, "size_scale": 1.0},
+        ["material"], "the same patches (see chisel_patches), painted as the stone's own colour made lighter (lift) and, on tops, warmer "
+                      "(warm): peach instead of the edge colour. Goes with a tone layer that takes the stone round it a step down"),
     "chisel_strip": ("light", {
         "material": None, **_LIGHT, "level": "medium", "size": 0.050, "amount": 0.45, "turn": 24.0, "seed": 31, **_PLANES,
         "size_scale": 1.0},
@@ -83,7 +89,7 @@ def check(r):
     for k, ok in {**CHOICES, "part": PARTS.get(r["gen"], ())}.items():
         if k in r and r[k] not in ok:
             raise HPError("bad_recipe", f"{r['gen']} {k} is one of {', '.join(ok)}", got=r[k])
-    more = {"length": (0.001, 50), "amount": (0, 4), "lift": (0, 1), "warm": (0, 0.5), "side": (0, 2), "share": (0, 1)} if r["gen"] == "chisel_patches" else {}
+    more = {"length": (0.001, 50), "amount": (0, 4), "lift": (0, 1), "warm": (0, 0.5), "side": (0, 2), "share": (0, 1)} if r["gen"].startswith("chisel_patches") else {}
     for k, (lo, hi) in {**RANGES, **more}.items():
         if k in r and not lo <= float(r[k]) <= hi:
             raise HPError("bad_recipe", f"{r['gen']} {k} must be between {lo} and {hi}", got=r[k])
@@ -1252,7 +1258,7 @@ def gen_patches(c, r):
     per = {}
     for p in _patch_corners(c, D, r):
         per.setdefault(p[1], []).append(p)
-    crisp = float(r["crisp"])
+    crisp, warm = float(r["crisp"]), r["gen"] == "chisel_patches_warm"
     n_patch = 0
 
     def lay(face, arms, force):
@@ -1314,13 +1320,15 @@ def gen_patches(c, r):
                 wall = a if brightness(tones(a.n, r)) >= brightness(tones(b.n, r)) else b
                 if e.turn > r["turn"] and _ahead(line, 0.05 * k)[2] < q[2] - 0.02 * k:
                     far = min(0.8 * r["length"] * k * big, 0.8 * ln)
-                    lay(wall, [(line, min(r["side"] * size, 0.3 * far), max(far, 1e-6))], 1.25 * force)
+                    lay(wall, [(line, min(r["side"] * size, 0.3 * far), max(far, 1e-6))], (1.25 if warm else 0.9) * force)
     v = val.reshape(c.H, c.W)
     s_ = sel.reshape(c.H, c.W)
     d, w, *_ = grooves(c, D, {**full_grooves(r)}, s_)            # a groove keeps its dark line
     v[s_] *= np.maximum(_ss(d, 0.004 * k, 0.016 * k), 1 - _ss(w, 0.3, 0.6))
     if c.B.has("ao"):
         v = v * _ss(D.F.ao(), 0.15, 0.45)
+    if not warm:
+        return _mask(np.clip(v * float(r["amount"]), 0, 1), s_), {"patches": n_patch}
     v = np.clip(v * float(r["amount"]) * s_, 0, 2)[..., None]
     up = _ss(np.array([f.n[2] for f in D.faces] + [0.0])[D.of], 0.2, 0.45)[..., None]        # a wall is warm by itself: only lighter there
     img = (1 + float(r["lift"]) * v) * (1 + float(r["warm"]) * v * up * np.array([0.6, -0.4, -1.1])) / 2
@@ -1342,4 +1350,4 @@ def _outside(fn):
 
 
 FN = {n: _outside(g) for n, g in (("chisel_light", gen_light), ("chisel_facets", gen_facets), ("chisel_strokes", gen_strokes),
-                                 ("chisel_stamp", gen_stamp), ("chisel_grooves", gen_grooves), ("chisel_edges", gen_edges), ("chisel_strip", gen_strip), ("chisel_patches", gen_patches))}
+                                 ("chisel_stamp", gen_stamp), ("chisel_grooves", gen_grooves), ("chisel_edges", gen_edges), ("chisel_strip", gen_strip), ("chisel_patches", gen_patches), ("chisel_patches_warm", gen_patches))}

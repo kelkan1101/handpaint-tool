@@ -656,7 +656,8 @@ What to turn (layer, recipe value). With `hp layer update --params` send the who
 | softer grooves | 09a `chisel_grooves`: `crisp` 0 = soft shadow on both sides, 1 = flat band on the shadow side; `shadow` its width |
 | uneven edge light with chips | switch 10 on and 10b off |
 | cracked slabs on the largest faces | switch 07c on; `picture` = `stamp_slab_01` (few large slabs) or `stamp_slab_02` (more cracks); keep `amount` low and `size` large (F: light, scaled up) |
-| wide patches of light at the corners (0.1.15) | switch both 10a layers on (the patch, and the stone a step darker round it: `amount` -0.11, stronger to about -0.17); `amount` = strength, `lift` and `warm` = lighter and warmer than the stone, `crisp` = edge (0 melts into the stone, 1 nearly cut out), `size` and `length` = how wide at the corner and how far along the edge, `side` = the strip down the upright edge (0 = none), `count` corners per face at most |
+| wide patches of light at the corners (0.1.15) | 10a `chisel_patches`, on: `amount` = strength, `crisp` = edge (0 melts into the stone, 1 nearly cut out), `size` and `length` = how wide at the corner and how far along the edge, `side` = the strip down the upright edge (0 = none), `count` corners per face at most |
+| patches that stand out more, in peach (0.1.15) | 10a off, 10a2 `chisel_patches_warm` and 10a3 on; 10a2 `lift` and `warm` = lighter and warmer than the stone, 10a3 `amount` = the stone round it a step darker (-0.11, strong -0.17) |
 | chipped edges from a picture | switch 10c `chisel_strip` on; `level` = `light`, `medium`, `heavy` or `hard`, `size` its width |
 | a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01`, `stamp_rubble_01` or `stamp_diagonal_01` |
 | colours | the palette: light = top, base = lit, shadow = half, cavity = turned away, wear = violet rim, ink, edge |
