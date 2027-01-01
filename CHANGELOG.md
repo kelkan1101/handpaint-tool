@@ -4,7 +4,7 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 
 ## 0.1.17 (01/01/2027) - soft grass rim
 
-On branch `claude/grass-rim-brush`, not on main yet.
+On main since 01/01/2027.
 
 Added
 - Brush `co_vien_mem` (Viền cỏ mềm): one stroke along the border of painted grass melts it into the stone. Made after the rim F approved
