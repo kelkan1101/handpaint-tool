@@ -794,6 +794,7 @@ const STD_KNOBS = {
   chisel_strokes: [['size', 'Cỡ nét cọ', 0.01, 0.15, 0.002, ' m'], ['cover', 'Độ dày nét', 0, 4, 0.05], ['amount', 'Lệch màu', 0, 3, 0.05], ['crisp', 'Mép nét rõ', 0, 1, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_stamp: [['count', 'Số chỗ', 0, 6, 1], ['size', 'Cỡ', 0.1, 1.5, 0.05, ' m'], ['amount', 'Độ đậm', 0, 1.5, 0.05], ['seed', 'Vị trí', 1, 99, 1]],
   chisel_grooves: [['light', 'Kiểu đèn', LIGHT_VN], ['width', 'Độ rộng nét mực', 0.001, 0.03, 0.0005, ' m'], ['shadow', 'Độ rộng bóng', 0, 0.1, 0.002, ' m'], ['crisp', 'Bóng rõ mép', 0, 1, 0.05], ['bevel', 'Độ rộng mép sáng', 0.002, 0.04, 0.001, ' m']],
+  chisel_patches: [['light', 'Kiểu đèn', LIGHT_VN], ['amount', 'Độ đậm', 0, 1, 0.05], ['crisp', 'Độ sắc của mép', 0, 1, 0.05], ['size', 'Bề rộng ở góc', 0.02, 0.4, 0.005, ' m'], ['length', 'Chạy dọc cạnh', 0.05, 1.5, 0.01, ' m'], ['side', 'Dải dọc cạnh đứng', 0, 1, 0.05], ['count', 'Số góc mỗi mặt', 0, 6, 1], ['share', 'Tỉ lệ góc có sáng', 0, 1, 0.05], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_strip: [['level', 'Mức mẻ', LEVEL_VN], ['size', 'Bề rộng dải', 0.01, 0.2, 0.005, ' m'], ['amount', 'Độ đậm', 0, 1, 0.05], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_edges: [['width', 'Độ rộng', 0.001, 0.03, 0.0005, ' m'], ['uneven', 'Rộng hẹp', 0, 1, 0.05], ['chips', 'Mẻ góc, mỗi m', 0, 10, 0.2], ['chip_size', 'Cỡ mẻ', 0.01, 0.2, 0.005, ' m'], ['seed', 'Kiểu mẻ', 1, 99, 1]],
 };

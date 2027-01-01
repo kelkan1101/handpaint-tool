@@ -126,6 +126,9 @@ class SizeDoesNotMatter(unittest.TestCase):
         self.assertGreater(float(np.abs(b[v] - .5).mean()), float(np.abs(a[v] - .5).mean()))
         self.assertGreater(float((np.abs(a[v] - .5) < 1e-3).mean()), 0.5)                   # most of the stone is left alone
 
+    def test_patches(self):
+        self.check("chisel_patches", 0.03)
+
     def test_same_number_of_strokes_and_cracks(self):
         for name, key in (("chisel_strokes", "strokes"), ("chisel_facets", "stamped")):
             a, b = (gen(ctx(s), name, **({"show": "cracks"} if name == "chisel_facets" else {}))[1][key] for s in (512, 1024))
@@ -156,6 +159,42 @@ class Grooves(unittest.TestCase):
         self.assertGreater((sh > .3).sum(), (ink > .5).sum())
         self.assertGreater((lip > .3).sum(), 50)
         self.assertLess(((ink > .6) & (lip > .6)).sum(), 0.1 * (lip > .6).sum())
+
+
+class Patches(unittest.TestCase):
+    """The wide light at the corners (0.1.15)."""
+    def grey(self, **r):
+        img, info = gen(ctx(), "chisel_patches", **r)
+        return img[..., 0][ctx().valid], info
+
+    def test_lies_on_tops_and_leaves_most_of_the_stone(self):
+        v, info = self.grey(side=0)
+        self.assertGreater(info["patches"], 0)
+        up = chisel.planes(ctx(), generators.full({"gen": "chisel_patches", "material": M}))
+        n = np.array([f.n[2] for f in up.faces] + [0.0])[up.of][ctx().valid]
+        on = up.of[ctx().valid] >= 0                              # not the padding round the islands
+        self.assertGreater(float(n[on & (v > .3)].min()), 0.4)
+        self.assertLess(float((v > .1).mean()), 0.25)
+
+    def test_strength_and_crispness(self):
+        a, b = self.grey(amount=.4)[0], self.grey(amount=.8)[0]
+        np.testing.assert_allclose(a * 2, b, atol=0.02)
+        band = [float(((v > .15 * v.max()) & (v < .6 * v.max())).sum()) for v in (self.grey(crisp=.2)[0], self.grey(crisp=.95)[0])]
+        self.assertGreater(band[0], 1.5 * band[1])
+        self.assertGreater(band[1], 0)                          # still a soft border, never a hard cut
+        self.assertEqual(float(self.grey(count=0)[0].max()), 0)
+
+    def test_settings_out_of_range_are_refused(self):
+        for bad in ({"amount": 9}, {"share": 2}, {"length": 0}):
+            with self.assertRaises(HPError):
+                generators.validate({"gen": "chisel_patches", "material": M, **bad}, [M])
+        generators.validate({"gen": "chisel_strokes", "material": M, "amount": 9}, [M])      # as before 0.1.15
+
+    def test_a_notch_gets_none(self):
+        t = np.array([[[0, 0, 0], [2, 0, 0], [1, 1, 0]], [[0, 0, 0], [1, 1, 0], [0, 2, 0]]], float)
+        f = chisel.Face(0, np.array([0, 0, 1.0]), t, 2.0)
+        self.assertTrue(chisel._on_face(f, np.array([.9, .9, 0])))
+        self.assertFalse(chisel._on_face(f, np.array([1.1, 1.1, 0])))
 
 
 class Tips(unittest.TestCase):

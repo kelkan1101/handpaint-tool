@@ -20,7 +20,7 @@ from pathlib import Path
 
 from .project import BAKE_MAPS, HPError, Project, copy_into, now
 
-VERSION = "0.1.14"
+VERSION = "0.1.15"
 
 
 def log(*a):

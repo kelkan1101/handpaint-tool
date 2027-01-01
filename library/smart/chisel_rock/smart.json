@@ -3,7 +3,7 @@
   "kind": "smart_material",
   "name": "chisel_rock",
   "label": "Đá đẽo vẽ tay",
-  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
+  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10a (mảng sáng lớn ở góc đá, chỉnh độ sắc và độ đậm), 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
   "source": "builtin",
   "saved_from": {
     "project": "chisel library",
@@ -534,6 +534,43 @@
         "role": "ink",
         "from_below": 0.0,
         "below_gain": 1.0
+      }
+    },
+    {
+      "name": "10a mảng sáng lớn ở góc đá (tuỳ chọn)",
+      "type": "image",
+      "enabled": false,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "mask",
+        "recipe": {
+          "material": "main",
+          "light": "mixed",
+          "azimuth": 227.0,
+          "elevation": 42.0,
+          "size": 0.1,
+          "length": 0.5,
+          "crisp": 0.7,
+          "amount": 0.75,
+          "side": 0.35,
+          "count": 2,
+          "share": 0.85,
+          "turn": 24.0,
+          "seed": 37,
+          "angle": 11.0,
+          "min_area": 0.0035,
+          "min_width": 0.03,
+          "flat": 20.0,
+          "join": 34.0,
+          "small": 0.045,
+          "gen": "chisel_patches"
+        },
+        "role": "edge",
+        "from_below": 0.6,
+        "below_gain": 1.25
       }
     },
     {

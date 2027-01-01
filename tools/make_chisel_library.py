@@ -36,6 +36,8 @@ def layers(light=SIDES):
         G("09a rãnh: bóng mềm", "chisel_grooves", "mask", .65, role="ink", part="shadow", **light),
         G("09b rãnh: mép sáng", "chisel_grooves", "mask", .55, role="edge", from_below=.5, below_gain=1.35, part="lip", **light),
         G("09c rãnh: nét mực", "chisel_grooves", "mask", .92, role="ink", part="ink", **light),
+        G("10a mảng sáng lớn ở góc đá (tuỳ chọn)", "chisel_patches", "mask", 1.0, role="edge", from_below=.6, below_gain=1.25,
+          enabled=False, **light),
         G("10 cạnh sáng rộng hẹp, mẻ góc (tuỳ chọn)", "chisel_edges", "mask", .8, role="edge", from_below=.35, below_gain=1.4,
           enabled=False, **light),
         # the highlight approved on 24/12/2026, kept to the edges between painted faces: layer 10 is off but serves as the map
@@ -60,7 +62,7 @@ def spelled_out(ls):
 if __name__ == "__main__":
     e = {"schema_version": 1, "kind": "smart_material", "name": "chisel_rock", "label": "Đá đẽo vẽ tay",
          "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, "
-                        "light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
+                        "light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10a (mảng sáng lớn ở góc đá, chỉnh độ sắc và độ đậm), 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
          "source": "builtin", "saved_from": {"project": "chisel library", "set": "main", "mesh_size": [1.35, 1.05, 1.2]},
          "slots": [{"name": "main", "palette": PALETTE, "pattern": None}], "layers": spelled_out(layers()), "style": None, "look": None,
          "dropped": []}

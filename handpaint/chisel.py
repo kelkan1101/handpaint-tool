@@ -12,6 +12,7 @@ Generators (the PNG of a "mask" kind holds only grey, the colour stays a palette
   chisel_grooves  mask   part ink | shadow | lip
   chisel_strip    light  a painted strip of chipped edge along the edges
   chisel_edges    mask   bevel light of uneven width with chips, brighter toward the light
+  chisel_patches  mask   wide patches of light that open at the lit corners of a stone and run out along its edges (0.1.15)
 """
 from __future__ import annotations
 
@@ -56,6 +57,13 @@ GENS = {
         "chip_tips": "chip_corner", "turn": 14.0, "seed": 31, **_PLANES, "size_scale": 1.0},
         ["material"], "bevel light on the convex edges between faces: uneven width in straight steps, wider at corners, "
                       "chips, brighter where the edge faces the light; never broken"),
+    "chisel_patches": ("mask", {
+        "material": None, **_LIGHT, "size": 0.10, "length": 0.50, "crisp": 0.70, "amount": 0.75, "side": 0.35, "count": 2, "share": 0.85,
+        "turn": 24.0, "seed": 37, **_PLANES, "size_scale": 1.0},
+        ["material"], "wide patches of light on the top of a stone: widest at a corner that faces the light, running out along its edges, with a "
+                      "narrow strip down the upright edge; size = width at the corner, length = how far it runs, crisp 0 = melts into the "
+                      "stone, 1 = cut out, amount = strength, side = width of the upright strip against size (0 = none), count = corners "
+                      "per face at most, share = how many of them get one"),
     "chisel_strip": ("light", {
         "material": None, **_LIGHT, "level": "medium", "size": 0.050, "amount": 0.45, "turn": 24.0, "seed": 31, **_PLANES,
         "size_scale": 1.0},
@@ -75,7 +83,8 @@ def check(r):
     for k, ok in {**CHOICES, "part": PARTS.get(r["gen"], ())}.items():
         if k in r and r[k] not in ok:
             raise HPError("bad_recipe", f"{r['gen']} {k} is one of {', '.join(ok)}", got=r[k])
-    for k, (lo, hi) in RANGES.items():
+    more = {"length": (0.001, 50), "amount": (0, 4), "side": (0, 2), "share": (0, 1)} if r["gen"] == "chisel_patches" else {}
+    for k, (lo, hi) in {**RANGES, **more}.items():
         if k in r and not lo <= float(r[k]) <= hi:
             raise HPError("bad_recipe", f"{r['gen']} {k} must be between {lo} and {hi}", got=r[k])
 
@@ -1183,6 +1192,138 @@ def gen_edges(c, r, strip=None):
     return _mask(v, sel.reshape(c.H, c.W)), {"edges": sum(len(x) for x in by.values()) // 2, "chips": chips}
 
 
+def _patch_corners(c, D, r):
+    """Corners of a stone where a wide light may sit: [(score, face, corner, [(line from the corner, width share)])]."""
+    near = lambda p: tuple(np.round(p, 5))
+    at = {near(q): q for q in D.corners}
+    ends = {}
+    for e in D.edges:
+        for n, line in enumerate(e.lines):
+            for l in (line, line[::-1]):
+                if near(l[0]) in at:
+                    ends.setdefault(near(l[0]), []).append((e, l, np.linalg.norm(np.diff(l, axis=0), axis=1).sum()))
+    out = []
+    for q, es in sorted(ends.items()):
+        for k in sorted({x for e, *_ in es for x in (e.i, e.j)}):
+            f = D.faces[k]
+            if f.n[2] < 0.45:                                   # the patch lies on a top or a ledge, never on a wall
+                continue
+            mine = [(e, l, ln, D.faces[e.j if e.i == k else e.i]) for e, l, ln in es if k in (e.i, e.j)]
+            if len(mine) != 2 or not all(e.convex and e.turn > r["turn"] and g.n[2] < f.n[2] - 0.2 for e, _, _, g in mine):
+                continue
+            dirs = [(_ahead(l, 0.06 * D.k) - l[0]) for _, l, *_ in mine]
+            a = np.degrees(np.arccos(np.clip(dirs[0] @ dirs[1] / (np.linalg.norm(dirs[0]) * np.linalg.norm(dirs[1]) + 1e-12), -1, 1)))
+            if not 35 < a < 152:                                # nearly straight: an edge, not a corner
+                continue
+            b = sum(d / (np.linalg.norm(d) + 1e-12) for d in dirs)
+            if not _on_face(f, mine[0][1][0] + b / np.linalg.norm(b) * 0.01 * D.k):      # a notch: the face lies round it
+                continue
+            w = mine[0][3].n + mine[1][3].n
+            w = np.array([w[0], w[1], 0.0]) / max(np.hypot(w[0], w[1]), 1e-9)
+            lit = _ss(brightness(tones(w, r)), SHADE["shade"] + 0.02, SHADE["lit"] - 0.10)
+            score = float(lit * _ss(a, 30, 70) * _ss(a, 155, 125)) if lit > 0 else 0.0
+            if score > 0.12:
+                out.append((score, k, np.array(q), mine, [(e, l, ln) for e, l, ln in es if k not in (e.i, e.j) and e.convex]))
+    return out
+
+
+def _on_face(f, p):
+    """Whether a point just off the rim lies over the face (its triangles, seen along the normal)."""
+    a, b, c = (f.tri[:, i] - p for i in range(3))
+    s = np.stack([np.cross(a, b) @ f.n, np.cross(b, c) @ f.n, np.cross(c, a) @ f.n])
+    return bool(((s >= 0).all(0) | (s <= 0).all(0)).any())
+
+
+def _ahead(line, far):
+    """The point `far` along a line, or its end."""
+    s = np.r_[0, np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))]
+    far = min(far, s[-1])
+    return np.array([np.interp(far, s, line[:, a]) for a in range(3)])
+
+
+def gen_patches(c, r):
+    """A wide light as it is painted on a stone: open at the corner toward the light, run out along the two edges."""
+    from scipy.spatial import cKDTree
+    D = planes(c, r)
+    k, px = D.k, D.px
+    sel = D.sel(c, r["material"]).ravel()
+    X_all = D.F.LP.reshape(-1, 3)
+    val = np.zeros(c.H * c.W, np.float32)
+    per = {}
+    for p in _patch_corners(c, D, r):
+        per.setdefault(p[1], []).append(p)
+    crisp = float(r["crisp"])
+    n_patch = 0
+
+    def lay(face, arms, force):
+        """arms = [(line, width at the corner, length)]: the field is how far a texel lies inside the patch."""
+        at = D.at[face.k]
+        at = at[sel[at]]
+        if not len(at):
+            return
+        reach = max(ln for _, _, ln in arms) + max(w for _, w, _ in arms)
+        at = at[np.linalg.norm(X_all[at] - arms[0][0][0], axis=1) < 1.1 * reach]
+        X = X_all[at]
+        if not len(X):
+            return
+        inside, run = None, None
+        for (line, w0, far), g in zip(arms, arms_rng):
+            p, s, length = _walk_samples(line, max(0.8 * px, 0.002 * k))
+            d, j = cKDTree(p).query(X, workers=-1)
+            t = np.clip(s[j] / far, 0, 1)
+            a, b = g.uniform(0, 6.28, 2)
+            wave = 1 + 0.13 * np.sin(s[j] / (0.050 * k) + a) + 0.08 * np.sin(s[j] / (0.021 * k) + b)
+            w = w0 * (1 - t) * wave
+            h = w - d
+            if inside is None:
+                inside, run, wide = h, t, w
+            else:                                                # the two arms flow together in the corner
+                m = 0.55 * w0
+                e = np.clip(0.5 + 0.5 * (h - inside) / m, 0, 1)
+                inside = inside * (1 - e) + h * e + m * e * (1 - e)
+                run, wide = run * (1 - e) + t * e, np.maximum(wide, w)
+        soft = (0.03 + 1.1 * (1 - crisp) ** 1.5) * np.maximum(wide, 0.35 * arms[0][1]) + 1.5 * px      # never a hard cut
+        v = np.clip(inside / soft, 0, 1)
+        v = v * v * (3 - 2 * v) * (1 - 0.30 * run) * force * np.minimum(1, 5 * (1 - run))
+        val[at] = np.maximum(val[at], v)
+
+    for i, found in sorted(per.items()):
+        f = D.faces[i]
+        rng = np.random.default_rng([int(r["seed"]), *f.key])
+        rim = f.rim()
+        slim = 2 * f.area / max(np.linalg.norm(rim[:, 1] - rim[:, 0], axis=1).sum(), 1e-9) if len(rim) else 9.0
+        taken = []
+        for score, _, q, mine, upright in sorted(found, key=lambda p: (-p[0], *p[2])):
+            if len(taken) >= int(r["count"]):
+                break
+            draw, big, side = rng.random(), rng.uniform(0.75, 1.15), rng.integers(2)
+            if draw > r["share"] or any(np.linalg.norm(q - t) < 0.9 * r["length"] * k for t in taken):
+                continue
+            taken.append(q)
+            size = min(r["size"] * k * big, 0.95 * slim)
+            arms = []
+            for n, (e, line, ln, g) in enumerate(mine):          # one arm runs further than the other
+                far = min(r["length"] * k * big * (1.0 if n == side else 0.6), 0.96 * ln)
+                arms.append((line, min(size, 0.5 * far), max(far, 1e-6)))
+            arms_rng = [np.random.default_rng([int(r["seed"]), n, *f.key, *(int(x) for x in np.round(np.abs(q) * 1000))]) for n in range(2)]
+            force = 0.55 + 0.45 * score
+            lay(f, arms, force)
+            n_patch += 1
+            for e, line, ln in upright if r["side"] > 0 else ():
+                a, b = D.faces[e.i], D.faces[e.j]
+                wall = a if brightness(tones(a.n, r)) >= brightness(tones(b.n, r)) else b
+                if e.turn > r["turn"] and _ahead(line, 0.05 * k)[2] < q[2] - 0.02 * k:
+                    far = min(0.8 * r["length"] * k * big, 0.8 * ln)
+                    lay(wall, [(line, min(r["side"] * size, 0.3 * far), max(far, 1e-6))], 0.9 * force)
+    v = val.reshape(c.H, c.W)
+    s_ = sel.reshape(c.H, c.W)
+    d, w, *_ = grooves(c, D, {**full_grooves(r)}, s_)            # a groove keeps its dark line
+    v[s_] *= np.maximum(_ss(d, 0.004 * k, 0.016 * k), 1 - _ss(w, 0.3, 0.6))
+    if c.B.has("ao"):
+        v = v * _ss(D.F.ao(), 0.15, 0.45)
+    return _mask(np.clip(v * float(r["amount"]), 0, 1), s_), {"patches": n_patch}
+
+
 def _outside(fn):
     """The padding round the UV islands takes the nearest value. No evening out across seams: everything here comes from
     places on the model, so both sides of a seam already agree, and the borders between faces stay crisp."""
@@ -1197,4 +1338,4 @@ def _outside(fn):
 
 
 FN = {n: _outside(g) for n, g in (("chisel_light", gen_light), ("chisel_facets", gen_facets), ("chisel_strokes", gen_strokes),
-                                 ("chisel_stamp", gen_stamp), ("chisel_grooves", gen_grooves), ("chisel_edges", gen_edges), ("chisel_strip", gen_strip))}
+                                 ("chisel_stamp", gen_stamp), ("chisel_grooves", gen_grooves), ("chisel_edges", gen_edges), ("chisel_strip", gen_strip), ("chisel_patches", gen_patches))}

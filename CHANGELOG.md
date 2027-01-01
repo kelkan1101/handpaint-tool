@@ -2,6 +2,24 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.15 (01/01/2027) - wide patches of light on the corners of stones
+
+On a branch; not on main until F says so.
+
+Added
+- Generator `chisel_patches` and layer 10a in `chisel_rock` ("mảng sáng lớn ở góc đá"), off by default, after the projected picture
+  F showed. A warm patch on the top of a stone, widest at a corner toward the light, running out along the two edges, with
+  a narrow strip down the upright edge. Lower edges, notches and corners turned from the light have none. It lies under the thin edge
+  light, which stays as it is.
+- F's wish: a little crisp, not cut out like cel shading, soft at the border, not too strong. `crisp` (0.70) and `amount` (0.75)
+  are the two settings for that; both have a slider in the web editor.
+- Guide in Vietnamese `docs/huong_dan_da_deo.md` has the new layer.
+
+What changes in finished work
+- Nothing. No existing generator was touched. `chisel_rock` has 21 layers, five of them off.
+
+Not tried: Unity, a real browser.
+
 ## 0.1.14 (01/01/2027) - chiselled hand-painted rock
 
 On main since 01/01/2027, together with 0.1.13.
