@@ -358,8 +358,9 @@ All but the first three are accents with every leaf drawn: one or two on a mass 
 dark green with the picture's `_shape` (`"tip": "grass_tuft_03_shape"`).
 
 Paint clump by clump from back to front (dark, then light, then the next clump), each clump a slightly different light green;
-then the front ones stand out from those behind. To melt the border into the stone, first lay the same clumps a little larger in a
-colour between grass and stone at 30 to 40% opacity.
+then the front ones stand out from those behind. To melt the border into the stone, first lay a soft
+wash (`mem`, a little wider than the clump) and the clump's own `co_mang_sang` 15% larger, both in a colour between grass and
+stone at 50 to 60% opacity.
 
 Carving: `hp paint P --carve L10 --strokes '[...]'` cuts holes in any layer's alpha (default erase);
 add `"restore": true` to a stroke to paint it back, `--clear` to drop all cuts. Undo works.
