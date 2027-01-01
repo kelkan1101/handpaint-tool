@@ -632,6 +632,8 @@ tuned on the FieldKit rust sample (about 30 % touched, 13 % past half strength).
 
 ## Chiselled rock (0.1.14, 01/01/2027)
 
+Guide in Vietnamese, with what to change for what: `docs/huong_dan_da_deo.md`.
+
 ```
 bash hp smart apply chisel_rock X.hpp
 bash hp ref compare X.hpp --image rock.png --material M_Rock
@@ -641,7 +643,7 @@ bash hp ref compare X.hpp --image rock.png --material M_Rock
 grooves in three parts. It reads the flat faces of the low poly, so the shape has to be in the mesh: big cut planes and real
 grooves. Bake `ao`, `normal_os`, `position` and `id`; a high poly helps the grooves.
 
-What to turn (layer, recipe value):
+What to turn (layer, recipe value). With `hp layer update --params` send the whole `recipe` with the changed value, not only that value; the web editor's sliders do this for you:
 
 | To get | Change |
 |---|---|

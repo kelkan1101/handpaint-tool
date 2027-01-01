@@ -36,6 +36,7 @@ Added
 - Three or more alphas in your own library whose names start with `gouache`, `crack_main` or `chip_corner` replace the built-in
   set of that kind.
 - Web editor: sliders and a light choice for the chisel_* layers.
+- Guide in Vietnamese: `docs/huong_dan_da_deo.md`.
 
 Second round, after F's notes on the first pictures (same day, before any merge)
 - Faces that lie nearly flat together are one surface, and small ones join their neighbour, never across a groove. The top of
