@@ -501,7 +501,7 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
     if la.regions is None and any(l["type"] in ("lineart", "region_fill") for l in st.data["layers"]):
         notes.append("the line art and region layers need hp lineart generate on this model")
     st._save(f"smart apply {name}" + (f" to {', '.join(to)}" if to else ""), prev, extra=extra or None)
-    generated = regen(project, set_name, only=made) if to else regen(project, set_name)
+    generated = regen(project, set_name, only=made if to else None, new=made)
     return {"ok": True, "set": set_name, "smart_material": name, "map": mp if len(maps) == 1 else maps, "size_scale": k,
             **({"to": to, "kept_layers": len(below) + len(above), "replaced_layers": removed} if to else {}),
             **({"cracks": crack_layers} if crack_layers else {}),

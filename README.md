@@ -268,6 +268,12 @@ Note: projects exported before this version used material names per light mode; 
 
 **Scene light:** a white main light of intensity 1 with ambient colour 0.5, 0.5, 0.55 shows the exact paint. Away from that the dark step follows the ambient colour, the part above it follows the main light's colour and intensity, and extra lights add to it. `Light response` and `Ambient response` at 0 on a material turn that off; `Cull` = Off draws thin sheets from both sides. These four values are set in Unity, the export does not write them.
 
+**Vertex colour and normal map (0.1.13).** Two switches on each `HandPaint/Painted` material, both off by default and never written by the export:
+- `Multiply vertex colour`: `On` for a mesh that carries paint in its vertex colours, like stepping stones that share one light texture. The values are read as sRGB, as Blender writes them into an FBX; `OnLinearValues` takes them as they are. Leave it off where the vertex colours are masks (wind, blending), or the model gets odd tints.
+- `Use normal map`, with `Normal map` and `Normal map strength`: a tangent space map, OpenGL style (Y up). In cel mode the light steps follow it. In baked mode the paint gets lighter or darker where the map leans towards or away from the main light, never darker than the shadow tint; in a cast shadow and on faces turned away nothing changes. A flat map changes nothing.
+
+A normal map kept under `Assets/HandPaint` needs a name that ends in `_normal`, `_NormalGL`, `_nrm`, `_nor` or `_N`, or its Texture Type set to Normal map; every other picture there is imported as a colour texture. `hp_material.js` has the same two (`MESH_DATA`, last argument of `applyHandpaint`).
+
 Shadow softness and distance come from the URP asset, not from the material. The Unity shader and script were not compiled here (no Unity in this environment); the export side was tested against a fake Unity project folder (`tests/test_unity_export.py`).
 
 ## Looks (ready-made art directions)
@@ -560,6 +566,10 @@ faces), `cracks` (a few tapered cracks starting under the grass rim, some with a
 (cream rim from convex curvature + the mesh's sharp convex edges, broken into strokes), `hand_line` (ink at wall
 feet, half the steep concave splits, and under the grass overhang). They read `mesh/<name>.glb` without Blender.
 Changing a recipe with `hp layer update --params` makes the picture again.
+
+Cracks (`cracks` and the `auto` recipe of a `crack_lines` layer) sit in the same places at every texture size. They are placed
+on a 1024 bake; at another size a second small bake is made for it the first time (`bakes/<set>/layout`, half a minute to a
+minute and a half). `<layer>.paths.json` next to a crack picture keeps its paths in metres; delete it to place them again.
 
 Shipped: `terrain_rock_grass_m05`, the 9-layer method F approved on terrain block M05 (22/12), 12 layers, slots
 `rock` and `grass` (material 1 = rock, material 2 = grass, by order). Rebuilt from its recipes on M05 it matches

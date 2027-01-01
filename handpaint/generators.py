@@ -127,7 +127,7 @@ def _ss(x, e0, e1):
 class Ctx:
     """The bakes and mesh of one texture set, in metres."""
 
-    def __init__(self, project, set_name, stack_data=None):
+    def __init__(self, project, set_name, stack_data=None, bakes=None):
         from .maps import Bakes
         from .stack import Stack
 
@@ -136,7 +136,7 @@ class Ctx:
         st = Stack(project, set_name)
         self.materials = st.materials()
         self.stack = stack_data if stack_data is not None else st.data
-        self.B = Bakes(project.bake_dir(set_name), self.materials)
+        self.B = Bakes(bakes or project.bake_dir(set_name), self.materials)
         for need in ("position", "normal_os", "id"):
             if not self.B.has(need):
                 raise HPError("no_bakes", f"map '{need}' is not baked for set '{set_name}'; run hp bake first")
@@ -407,10 +407,17 @@ def gen_grass_overhang(c: Ctx, r):
     return rgba, {"edge_px": int((a > 0.5).sum())}
 
 
-def gen_cracks(c: Ctx, r):
-    from scipy.spatial import cKDTree
-    from .noise import fbm3
+PATH_KEYS = ("material", "near", "count", "seed", "length", "start_height", "stop_height", "spacing", "height_ref",
+             "start_on", "size_scale")
 
+
+def crack_paths(c: Ctx, r, native=False):
+    """[(points, width without width_scale)] of the `cracks` generator, the same at every texture size (placing.py).
+    native: placed on the bake as it is, like 0.1.12 and before; only for pictures made then."""
+    from scipy.spatial import cKDTree
+    from .placing import layout
+    if not native:
+        c = layout(c)
     rock, grass = c.mask(r["material"]), c.mask(r["near"])
     P, N = c.P, c.N
     z0 = float(c.bmin[2]) if r.get("height_ref", "bbox") == "bbox" else 0.0
@@ -418,9 +425,8 @@ def gen_cracks(c: Ctx, r):
     k = r["size_scale"]
     rng = np.random.default_rng(int(r["seed"]))
     RP, RN = P[rock], N[rock]
-    img = np.zeros((c.H, c.W, 4), np.float32)
     if len(RP) < 10:
-        return img, {"cracks": 0}
+        return []
     tree = cKDTree(RP)
     if grass.any():
         gp = P[grass][rng.choice(int(grass.sum()), min(int(grass.sum()), 40000), replace=False)]
@@ -428,8 +434,7 @@ def gen_cracks(c: Ctx, r):
     else:
         dgr = np.zeros(len(RP))
     ok = (np.abs(RN[:, 2]) < 0.35) & (dgr < 0.16 * k) & (RP[:, 2] - z0 > r["start_height"] * k)
-    on_edges = r.get("start_on") == "edges"
-    if on_edges:
+    if r.get("start_on") == "edges":
         # level edges and splits only: a crack running down from an upright edge would just follow it
         pts = []
         for a, b in _mesh_edges(c, 24.0, concave=False) + _mesh_edges(c, 24.0, concave=True):
@@ -472,23 +477,78 @@ def gen_cracks(c: Ctx, r):
         pts = walk(RP[i], RN[i], L, seed=seed * 100 + n)
         if len(pts) < 6:
             continue
-        w0 = rng.uniform(0.011, 0.018) * r["width_scale"] * k
+        w0 = rng.uniform(0.011, 0.018)
         paths.append((pts, w0))
         if rng.random() < 0.5 and len(pts) > 12:
             b = rng.integers(len(pts) // 3, 2 * len(pts) // 3)
             bp = walk(pts[b], RN[tree.query(pts[b])[1]], L * 0.35, wander=0.9, seed=seed * 100 + n + 50)
             if len(bp) > 4:
                 paths.append((bp, w0 * 0.6))
+    return paths
+
+
+def _paths_key(c: Ctx, r):
+    from .placing import file_key
+    return {**{k: r[k] for k in PATH_KEYS}, "mesh": file_key(c.p.mesh_path)}
+
+
+def kept_paths(c: Ctx, r, out: Path):
+    """The crack paths of a layer, kept in metres next to its picture: a new bake at any size draws the same cracks.
+    A picture without that file was made by 0.1.12 or before: its paths are found again the way they were then."""
+    import json
+    f, key = out.with_suffix(".paths.json"), _paths_key(c, r)
+    old = json.loads(f.read_text(encoding="utf-8")) if f.is_file() else None
+    if old and old["key"] == key:
+        return [(np.array(p["points"], np.float32), p["width"]) for p in old["paths"]]
+    native = old["native"] if old else out.is_file()
+    paths = crack_paths(c, r, native)
+    f.parent.mkdir(parents=True, exist_ok=True)
+    f.write_text(json.dumps({"key": key, "native": native, "paths": [
+        {"points": np.asarray(p, np.float32).astype(float).tolist(), "width": float(w)} for p, w in paths]}) + "\n",
+        encoding="utf-8")
+    return paths
+
+
+def keep_crack_paths(project, set_name):
+    """Before a new bake: write down the paths of the crack layers made by 0.1.12 or before, while the bake they were
+    drawn on is still there. After it they would land somewhere else."""
+    from .stack import Stack
+    st = Stack(project, set_name)
+    c = None
+    for l in (st.data or {}).get("layers", []):
+        rc = (l.get("params") or {}).get("recipe") if l["type"] == "image" else None
+        if not rc or rc.get("gen") != "cracks" or not l["params"].get("file"):
+            continue
+        out = project.root / "sets" / set_name / l["params"]["file"]
+        if out.is_file() and not out.with_suffix(".paths.json").is_file():
+            c = c or Ctx(project, set_name, st.data)
+            kept_paths(c, full(rc), out)
+
+
+def gen_cracks(c: Ctx, r, paths=None):
+    from scipy.spatial import cKDTree
+    from .noise import fbm3
+
+    rock = c.mask(r["material"])
+    k = r["size_scale"]
+    img = np.zeros((c.H, c.W, 4), np.float32)
+    RP = c.P[rock]
+    if len(RP) < 10:
+        return img, {"cracks": 0}
+    paths = crack_paths(c, r) if paths is None else paths
+    tree = cKDTree(RP)
     alpha = np.zeros(len(RP), np.float32)
     wob = fbm3(RP, 0.05 * k, 2, 77)
     for pts, w0 in paths:
         t = np.linspace(0, 1, len(pts))
-        prof = (np.clip(1 - t, 0, 1) ** 0.62 + 0.10 if on_edges
+        prof = (np.clip(1 - t, 0, 1) ** 0.62 + 0.10 if r.get("start_on") == "edges"
                 else np.sin(np.pi * np.clip(t * 0.92 + 0.04, 0, 1)) ** 0.6)
-        width = w0 * prof * (0.7 + 0.6 * fbm3(pts, 0.08 * k, 2, 9))
+        width = w0 * r["width_scale"] * k * prof * (0.7 + 0.6 * fbm3(pts, 0.08 * k, 2, 9))
         pt = cKDTree(pts)
         near = tree.query_ball_point(pts, r=0.05 * k)
-        idx = np.unique(np.concatenate([np.array(n, int) for n in near if len(n)]))
+        idx = np.unique(np.concatenate([np.array(n, int) for n in near if len(n)] or [np.zeros(0, int)]))
+        if not len(idx):
+            continue
         dd, jj = pt.query(RP[idx])
         wv = width[jj] * (0.85 + 0.3 * wob[idx])
         if r["width_min"] > 0:
@@ -497,7 +557,7 @@ def gen_cracks(c: Ctx, r):
         alpha[idx] = np.maximum(alpha[idx], al)
     img[rock, :3] = _hex(r["color"])
     img[rock, 3] = alpha
-    return img, {"cracks": len(starts), "paths": len(paths)}
+    return img, {"paths": len(paths)}
 
 
 def _mesh_edges(c: Ctx, angle, concave, with_angle=False):
@@ -711,16 +771,17 @@ def run(ctx: Ctx, recipe: dict, out: Path) -> dict:
     """Run one recipe and write its PNG (RGB for color / light kinds, RGBA for rgba)."""
     from PIL import Image
     r = full(recipe)
-    arr, info = _FN[r["gen"]](ctx, r)
+    arr, info = _FN[r["gen"]](ctx, r, *([kept_paths(ctx, r, out)] if r["gen"] == "cracks" else []))
     out.parent.mkdir(parents=True, exist_ok=True)
     a8 = (np.clip(arr, 0, 1) * 255 + 0.5).astype(np.uint8)
     Image.fromarray(a8, "RGBA" if a8.shape[-1] == 4 else "RGB").save(out)
     return {"gen": r["gen"], **info}
 
 
-def regen(project, set_name, only=None) -> list[dict]:
+def regen(project, set_name, only=None, new=()) -> list[dict]:
     """Make every recipe image of a set again from its current bakes and mesh (in stack order, so a
-    hand_line reads the grass overhang made just before it). Files are rewritten in place."""
+    hand_line reads the grass overhang made just before it). Files are rewritten in place.
+    `new`: ids of layers just added; a picture lying there under the same number belonged to a layer that is gone."""
     from .stack import Stack
     st = Stack(project, set_name)
     st.ensure()
@@ -738,6 +799,9 @@ def regen(project, set_name, only=None) -> list[dict]:
             l["params"]["file"] = f"images/gen/{l['id']}.png"
             changed = True
         out = project.root / "sets" / set_name / l["params"]["file"]
+        if l["id"] in new:
+            out.unlink(missing_ok=True)
+            out.with_suffix(".paths.json").unlink(missing_ok=True)
         info = run(ctx, l["params"]["recipe"], out)
         done.append({"layer": l["id"], "name": l["name"], "file": l["params"]["file"], **info})
     if changed:
