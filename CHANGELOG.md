@@ -7,30 +7,44 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 On a branch; not on main until F says so. Built on 0.1.13, so merging this brings 0.1.13 with it.
 
 Added
-- Smart material `chisel_rock` ("Đá đẽo vẽ tay"), after F's rock picture. 18 layers, two of them switched off: a wide and
-  narrow edge light with chipped corners (layer 10) and one large gash (layer 07b). The edge light approved on 24/12 stays
+- Smart material `chisel_rock` ("Đá đẽo vẽ tay"), after F's rock picture. 19 layers, three of them switched off: a wide and
+  narrow edge light with chipped corners (layer 10), a strip of chipped edge (layer 10c) and one large gash (layer 07b). The edge light approved on 24/12 stays
   the default. `std_rock` has not changed.
-- Six generators, all read from the flat faces of the low poly (README, "Chiselled rock"):
-  - `chisel_light`: one tone per face. Light from one side, from one side with a back that is not dark (`mixed`), or the same
-    on all four sides (`view4`).
-  - `chisel_facets`: splits big faces into painted facets; some borders become cracks with a lit lip. Adds a few cracks from
-    pictures (`stamps` per m2).
+- Seven generators, all read from the flat faces of the low poly (README, "Chiselled rock"):
+  - `chisel_light`: one tone per face. Light from one side, from one side and turning with you round the back (`mixed`), or
+    the same on all four sides (`view4`).
+  - `chisel_facets`: splits a big face into two painted facets at most; some borders become cracks with a lit lip. Adds thin
+    straight cracks from the rim of a face (`splits` per m2) and a few from pictures (`stamps` per m2).
   - `chisel_strokes`: gouache strokes that run down each face in a few hues and stop at its border.
-  - `chisel_grooves`: ink line, soft shadow and lit lip where stones meet. Finds creases of the low poly, lines where separate
+  - `chisel_grooves`: ink line, a flat shadow on one side and a lit lip where stones meet. Finds creases of the low poly, lines where separate
     pieces cut through each other, and grooves that only the high poly has.
   - `chisel_edges`: edge light of uneven width, never broken, with chips. Off in `chisel_rock`.
   - `chisel_stamp`: a large shaded picture (gash, broken rock, rubble) on the biggest faces. Off in `chisel_rock`.
+  - `chisel_strip`: a painted strip of chipped edge along the convex edges that face the light, in four levels. Off.
   Places are drawn by lot on the mesh, so 512, 1K and 4K get the same strokes, facets and cracks.
 - Mask nodes `noise`, `alpha` and `layer` (another layer's cover, colour or result; a switched-off layer can serve as a map),
   and filters `blur`, `warp` and `slope_blur` on any node. README, "Mask nodes". A layer that a mask reads cannot be removed
   or moved above it.
 - `hp ref compare` also measures four light steps and the width of the dark lines against the picture, with a hint for each.
-- 98 alpha files cut from the 33 pictures F gave: gouache strokes, chips, cracks, gash, broken rock, colour patches, washes, five
+- 110 alpha files cut from the 41 pictures F gave: gouache strokes (four of them straight and narrow, `gouache_straight_*`),
+  four strips of chipped edge (`edge_strip_*`), chips, cracks, gash, broken rock, colour patches, washes, five
   grains. `tools/cut_alpha_sheets.py` cuts them again from the originals. Cracks and stamps come as two files: `_shape` (where)
   and `_shade` (how light, 0.5 = leave the stone as it is).
 - Three or more alphas in your own library whose names start with `gouache`, `crack_main` or `chip_corner` replace the built-in
   set of that kind.
 - Web editor: sliders and a light choice for the chisel_* layers.
+
+Second round, after F's notes on the first pictures (same day, before any merge)
+- Faces that lie nearly flat together are one surface, and small ones join their neighbour, never across a groove. The top of
+  the test pillar went from seven facets to one; the whole pillar from 109 faces to 66.
+- The back no longer has dark patches beside light ones: `mixed` blended two lights and the second one jumped from dark to lit
+  between faces of nearly the same direction. It is now one curve round the block. The violet rim is weaker (0.8 -> 0.5).
+- Faces side by side differ more in tone where the mesh bends more, and hardly where it is nearly flat.
+- Grooves: a thin unbroken line with a shadow on one side only, found at every hollow border of the low poly. Lines that only the
+  high poly has follow their middle (they came out as combs) and run out thin.
+- Strokes: flat patches with a clear edge in place of smeared bristles, calmer on tops. The four straight strokes
+  are drawn together with the older thirteen; a narrow tip makes a longer stroke.
+- The edge light stays as it was (F: soft, as in picture 7).
 
 What changes in finished work
 - Nothing. No existing generator, smart material or default was touched; old stacks evaluate to the same picture.

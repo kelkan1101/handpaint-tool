@@ -10,7 +10,7 @@ from make_std_library import G, L, OUT  # noqa: E402
 
 from handpaint.chisel import GENS  # noqa: E402
 
-PALETTE = {"base": "#bd9973", "light": "#dabc92", "shadow": "#7d624b", "cavity": "#735b48", "ink": "#473424", "edge": "#e6cda6",
+PALETTE = {"base": "#bd9973", "light": "#dabc92", "shadow": "#7d624b", "cavity": "#7d6450", "ink": "#473424", "edge": "#e6cda6",
            "wear": "#7e6f67"}
 SIDES = {"light": "mixed"}
 
@@ -20,7 +20,7 @@ def layers(light=SIDES):
         L("01 nền, mặt hướng sáng", "base_palette", {"role": "base"}),
         G("02a mặt nghiêng khỏi sáng", "chisel_light", "mask", role="shadow", part="half", **light),
         G("02b mặt khuất sáng", "chisel_light", "mask", role="cavity", part="shade", **light),
-        G("02c ánh tím mặt khuất", "chisel_light", "mask", .8, role="wear", part="rim", **light),
+        G("02c ánh tím mặt khuất", "chisel_light", "mask", .5, role="wear", part="rim", **light),
         G("02d mặt trên", "chisel_light", "mask", role="light", part="top", **light),
         L("03 chân đậm dần", "tone", {"source": {"bake": "height", "invert": True, "levels": [0, 1]}, "levels": [.30, 1],
                                      "amount": -.12, "tint_role": "shadow", "tint": .2}),
@@ -30,7 +30,7 @@ def layers(light=SIDES):
                                        "levels": [.1, .9], "amount": -.07, "tint_role": "shadow", "tint": .2}),
         G("07 vết nứt chia mảng", "chisel_facets", "light", show="cracks", **light),
         G("07b vết nứt lớn (tuỳ chọn)", "chisel_stamp", "light", enabled=False),
-        G("08 khối tối trong hốc", "std_form", "mask", .72, role="ink", side="dark", source="ao", levels=[.10, .62], radius=.05),
+        G("08 khối tối trong hốc", "std_form", "mask", .52, role="ink", side="dark", source="ao", levels=[.05, .50], radius=.03),
         G("09a rãnh: bóng mềm", "chisel_grooves", "mask", .65, role="ink", part="shadow", **light),
         G("09b rãnh: mép sáng", "chisel_grooves", "mask", .55, role="edge", from_below=.5, below_gain=1.35, part="lip", **light),
         G("09c rãnh: nét mực", "chisel_grooves", "mask", .92, role="ink", part="ink", **light),
@@ -40,6 +40,7 @@ def layers(light=SIDES):
         {**G("10b viền sáng", "std_line", "mask", .75, role="edge", from_below=.45, below_gain=1.45, side="light", width=.0038,
              glow=.18, threshold=.62, **{"break": .35}, up_bias=.35),
          "mask": {"layer": "10 cạnh sáng rộng hẹp, mẻ góc (tuỳ chọn)", "filter": [{"blur": .007}], "levels": [.02, .20]}},
+        G("10c dải cạnh mẻ (tuỳ chọn)", "chisel_strip", "light", enabled=False, **light),
         L("11 hạt màu nhẹ", "tone", {"source": {"alpha": "grain_cloudy", "tile": .55}, "levels": [0, 1], "amount": -.05,
                                      "tint_role": "shadow", "tint": 0}),
     ]
@@ -57,7 +58,7 @@ def spelled_out(ls):
 if __name__ == "__main__":
     e = {"schema_version": 1, "kind": "smart_material", "name": "chisel_rock", "label": "Đá đẽo vẽ tay",
          "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, "
-                        "light = mixed là một hướng đèn mà mặt sau không quá tối, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) tắt sẵn.",
+                        "light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
          "source": "builtin", "saved_from": {"project": "chisel library", "set": "main", "mesh_size": [1.35, 1.05, 1.2]},
          "slots": [{"name": "main", "palette": PALETTE, "pattern": None}], "layers": spelled_out(layers()), "style": None, "look": None,
          "dropped": []}

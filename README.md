@@ -645,17 +645,21 @@ What to turn (layer, recipe value):
 
 | To get | Change |
 |---|---|
-| another light | `light` in every chisel_* layer: `mixed` (default, one side, back not dark), `one`, `view4` |
-| fewer or more facets | 04 and 07 `chisel_facets`: `size` (both layers alike), `facet_seed` |
-| fewer or more cracks | 07: `cracks` 0..1 (borders that open), `stamps` per m2 (cracks from pictures) |
+| another light | `light` in every chisel_* layer: `mixed` (default, one side; the light turns with you round the back, so the back has the tones of the front), `one`, `view4` |
+| fewer or more facets | 04 and 07 `chisel_facets`, both alike: `most` (2 = a face is split in two at most, 1 = never), `size`, `facet_seed`. A top always stays whole |
+| small faces kept apart | in every chisel_* layer alike: `flat` 20 and `join` 34 (degrees), lower = fewer faces are joined, 0 and 0 = none |
+| fewer or more cracks | 07: `splits` per m2 (thin straight cracks from the rim of a face), `cracks` 0..1 (facet borders that open), `stamps` per m2 (cracks from pictures) |
 | cracks with all their branches | 07: `stamp_tips` = `crack_full`; `crack_branching` and `crack_angular` work too |
-| stronger or calmer strokes | 05 `chisel_strokes`: `amount`, `cover`, `size` |
+| stronger or calmer strokes | 05 `chisel_strokes`: `amount`, `cover`, `size`; `crisp` 0 = dry bristles, 1 = flat patches with a clear edge |
+| softer grooves | 09a `chisel_grooves`: `crisp` 0 = soft shadow on both sides, 1 = flat band on the shadow side; `shadow` its width |
 | uneven edge light with chips | switch 10 on and 10b off |
+| chipped edges from a picture | switch 10c `chisel_strip` on; `level` = `light`, `medium`, `heavy` or `hard`, `size` its width |
 | a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01` or `stamp_rubble_01` |
 | colours | the palette: light = top, base = lit, shadow = half, cavity = turned away, wear = violet rim, ink, edge |
 
 Faces: triangles within `angle` degrees form one face; faces under `min_area` or `min_width` are bevels and go to the face next to
-them. Sizes are metres for a block of about 2 m across its box and are scaled when the material is applied.
+them. Then neighbours that lie nearly flat together (`flat`), and small faces with the neighbour they bend to least (`join`, under
+`small` m2), become one. A hollow border is never crossed: that is where two blocks meet, and it gets a groove. Sizes are metres for a block of about 2 m across its box and are scaled when the material is applied.
 
 ### Mask nodes
 

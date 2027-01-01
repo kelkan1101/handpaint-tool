@@ -552,6 +552,62 @@
     "url": "",
     "label": "Vết nứt lưới"
   },
+  "edge_strip_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 1, sáng tối"
+  },
+  "edge_strip_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 1, hình"
+  },
+  "edge_strip_02_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 2, sáng tối"
+  },
+  "edge_strip_02_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 2, hình"
+  },
+  "edge_strip_03_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 3, sáng tối"
+  },
+  "edge_strip_03_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 3, hình"
+  },
+  "edge_strip_04_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 4, sáng tối"
+  },
+  "edge_strip_04_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Dải cạnh đá mẻ 4, hình"
+  },
   "gouache_01": {
     "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
     "license": "owner",
@@ -642,6 +698,34 @@
     "source": "supplied",
     "url": "",
     "label": "Nét cọ màu bột 13"
+  },
+  "gouache_straight_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ thẳng, hẹp 1"
+  },
+  "gouache_straight_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ thẳng, hẹp 2"
+  },
+  "gouache_straight_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ thẳng, hẹp 3"
+  },
+  "gouache_straight_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ thẳng, hẹp 4"
   },
   "grain_cloudy": {
     "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",

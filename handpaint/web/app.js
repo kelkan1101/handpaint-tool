@@ -777,6 +777,7 @@ async function panelLibrary(P) {
 }
 
 // the few numbers worth a slider in the layers of the standard library (std_*); the rest stays in the recipe
+const LEVEL_VN = [['light', 'Nhẹ'], ['medium', 'Vừa'], ['heavy', 'Nhiều'], ['hard', 'Tương phản mạnh']];
 const LIGHT_VN = [['mixed', 'Một hướng, mặt sau không tối'], ['one', 'Một hướng cố định'], ['view4', 'Bốn phía như nhau']];
 const STD_KNOBS = {
   std_form: [['radius', 'Độ rộng khối', 0.01, 0.3, 0.005, ' m'], ['breakup', 'Độ loang', 0, 1, 0.05]],
@@ -789,10 +790,11 @@ const STD_KNOBS = {
   std_strokes: [['size', 'Cỡ mảng cọ', 0.02, 0.5, 0.005, ' m'], ['amount', 'Độ đậm', 0, 0.5, 0.01]],
   std_cover: [['coverage', 'Độ phủ', 0, 0.95, 0.01], ['min_width', 'Chừa mặt hẹp hơn', 0, 1.5, 0.02, ' m'], ['overhang', 'Rủ qua mép', 0, 0.2, 0.005, ' m']],
   chisel_light: [['light', 'Kiểu đèn', LIGHT_VN], ['azimuth', 'Hướng đèn', 0, 360, 5, '°'], ['vary', 'Lệch giữa các mặt', 0, 0.5, 0.02]],
-  chisel_facets: [['light', 'Kiểu đèn', LIGHT_VN], ['size', 'Cỡ mảng đẽo', 0.05, 1, 0.01, ' m'], ['cracks', 'Tỉ lệ cạnh thành nứt', 0, 1, 0.05], ['tone', 'Lệch sáng giữa mảng', 0, 0.3, 0.01], ['stamps', 'Vết nứt từ alpha, mỗi m²', 0, 6, 0.1], ['stamp_size', 'Chiều dài vết nứt', 0.05, 1, 0.01, ' m'], ['facet_seed', 'Kiểu chia', 1, 99, 1]],
-  chisel_strokes: [['size', 'Cỡ nét cọ', 0.01, 0.15, 0.002, ' m'], ['cover', 'Độ dày nét', 0, 4, 0.05], ['amount', 'Lệch màu', 0, 3, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Kiểu rải', 1, 99, 1]],
+  chisel_facets: [['light', 'Kiểu đèn', LIGHT_VN], ['most', 'Số mảng nhiều nhất mỗi mặt', 1, 9, 1], ['size', 'Cỡ mảng đẽo', 0.05, 1, 0.01, ' m'], ['cracks', 'Tỉ lệ cạnh thành nứt', 0, 1, 0.05], ['tone', 'Lệch sáng giữa mảng', 0, 0.3, 0.01], ['splits', 'Vết nứt thẳng từ mép, mỗi m²', 0, 20, 0.5], ['stamps', 'Vết nứt từ alpha, mỗi m²', 0, 6, 0.1], ['stamp_size', 'Chiều dài vết nứt', 0.05, 1, 0.01, ' m'], ['facet_seed', 'Kiểu chia', 1, 99, 1]],
+  chisel_strokes: [['size', 'Cỡ nét cọ', 0.01, 0.15, 0.002, ' m'], ['cover', 'Độ dày nét', 0, 4, 0.05], ['amount', 'Lệch màu', 0, 3, 0.05], ['crisp', 'Mép nét rõ', 0, 1, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_stamp: [['count', 'Số chỗ', 0, 6, 1], ['size', 'Cỡ', 0.1, 1.5, 0.05, ' m'], ['amount', 'Độ đậm', 0, 1.5, 0.05], ['seed', 'Vị trí', 1, 99, 1]],
-  chisel_grooves: [['light', 'Kiểu đèn', LIGHT_VN], ['width', 'Độ rộng nét mực', 0.001, 0.03, 0.0005, ' m'], ['shadow', 'Độ rộng bóng', 0.005, 0.1, 0.0025, ' m'], ['bevel', 'Độ rộng mép sáng', 0.002, 0.04, 0.001, ' m']],
+  chisel_grooves: [['light', 'Kiểu đèn', LIGHT_VN], ['width', 'Độ rộng nét mực', 0.001, 0.03, 0.0005, ' m'], ['shadow', 'Độ rộng bóng', 0, 0.1, 0.002, ' m'], ['crisp', 'Bóng rõ mép', 0, 1, 0.05], ['bevel', 'Độ rộng mép sáng', 0.002, 0.04, 0.001, ' m']],
+  chisel_strip: [['level', 'Mức mẻ', LEVEL_VN], ['size', 'Bề rộng dải', 0.01, 0.2, 0.005, ' m'], ['amount', 'Độ đậm', 0, 1, 0.05], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_edges: [['width', 'Độ rộng', 0.001, 0.03, 0.0005, ' m'], ['uneven', 'Rộng hẹp', 0, 1, 0.05], ['chips', 'Mẻ góc, mỗi m', 0, 10, 0.2], ['chip_size', 'Cỡ mẻ', 0.01, 0.2, 0.005, ' m'], ['seed', 'Kiểu mẻ', 1, 99, 1]],
 };
 

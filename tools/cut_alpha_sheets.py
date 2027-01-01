@@ -1,11 +1,12 @@
-"""Cut the 33 alpha sheets F gave on 01/01/2027 into library alphas.
+"""Cut the 41 alpha sheets F gave on 01/01/2027 into library alphas.
 
     python tools/cut_alpha_sheets.py <folder with the sheets>
 
 Sheets: 1_* strokes, 2_* chips, 3_* angular cracks, 4_* colour patches, 5_* paper grain,
 06 to 09 dry strokes, 11 to 13 broken rock, 14 to 17 cracks with branches, 18 to 21 watercolour washes, 22 to 25 more grain,
 26 the large gash (used in place of 12), 27 to 33 shaded cracks on a transparent ground (10 is a painted rock,
-kept as a reference only). They are only read. The small
+kept as a reference only), co_hep_1 to co_hep_4 straight narrow strokes,
+dai_canh_me_1 to dai_canh_me_4 strips of chipped edge. They are only read. The small
 star near (904, 904) of each sheet stays out of every cut."""
 import json
 import sys
@@ -177,6 +178,35 @@ def dry_strokes(src, n):
     return n
 
 
+def straight_strokes(src):
+    """Four straight narrow strokes: long patches with a clear edge."""
+    for n in range(1, 5):
+        a = np.asarray(Image.open(Path(src) / f"co_hep_{n}.png").convert("L"), np.float32) / 255
+        a[:, 700:] = 0                                    # the star stands right of the stroke
+        p = tight(a)
+        save(f"gouache_straight_{n:02d}", np.clip(p / np.percentile(p[p > .3], 70), 0, 1), (160, int(160 * p.shape[0] / p.shape[1])))
+    return 4
+
+
+def edge_strips(src):
+    """Strips of chipped edge, flat side on top, closed sideways; crumbs that float below the edge stay out. Two files like the cracks: brightness alone would lose
+    the dark undersides."""
+    for n in range(1, 5):
+        a = np.asarray(Image.open(Path(src) / f"dai_canh_me_{n}.png").convert("L"), np.float32) / 255
+        rows = np.flatnonzero((a[:640] > 12 / 255).mean(1) > .5)
+        a = a[rows[0]:640]
+        lab, _ = nd.label(a > 12 / 255, np.ones((3, 3)))
+        a = a * nd.binary_dilation(lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1, iterations=1)
+        a = a[:np.flatnonzero((a > 12 / 255).any(1))[-1] + 4]
+        b, w = 48, a.shape[1]                             # the last columns fade into what comes before the first
+        t = np.linspace(0, 1, b)
+        join = a[:, w - b:] * (1 - t) + a[:, :b] * t
+        a = np.c_[join, a[:, b:w - b]]
+        save(f"edge_strip_{n:02d}_shape", ss(nd.gaussian_filter(a, (.6, .6), mode=("nearest", "wrap")), 8 / 255, 20 / 255))
+        save(f"edge_strip_{n:02d}_shade", a)
+    return 4
+
+
 def two_part(name, a):
     """A shaded picture on black as two alphas: _shape, where it lies, and _shade, how light it is round a middle grey.
     As one mask its dark grooves would count as background."""
@@ -290,10 +320,10 @@ def grain(a, name="paper_grain", tile=None, large=10):
 
 if __name__ == "__main__":
     for p in OUT.glob("*.png"):
-        if p.stem.startswith(("gouache_", "chip_corner_", "crack_angular_", "rock_", "stamp_", "crack_main_", "crack_full_")):
+        if p.stem.startswith(("gouache_", "chip_corner_", "crack_angular_", "rock_", "stamp_", "edge_strip_", "crack_main_", "crack_full_")):
             p.unlink()
     src = sys.argv[1]
-    print(dry_strokes(src, strokes(load(src, 1))), chips(load(src, 2)), cracks(load(src, 3)), library_only(src), shaded_cracks(src))
+    print(dry_strokes(src, strokes(load(src, 1))), chips(load(src, 2)), cracks(load(src, 3)), library_only(src), shaded_cracks(src), straight_strokes(src), edge_strips(src))
     patches(load(src, 4))
     grain(load(src, 5))
     grain(load(src, "22"), "paper_fibre")
@@ -304,7 +334,7 @@ if __name__ == "__main__":
     grain(load(src, "25"), "grain_cloudy", large=60)
     f = OUT / "credits.json"
     cr = json.loads(f.read_text(encoding="utf-8"))
-    names = {"gouache_": "Nét cọ màu bột", "chip_corner_": "Mẻ góc", "crack_angular_": "Vết nứt gãy khúc",
+    names = {"gouache_straight_": "Nét cọ thẳng, hẹp", "gouache_": "Nét cọ màu bột", "chip_corner_": "Mẻ góc", "edge_strip_": "Dải cạnh đá mẻ", "crack_angular_": "Vết nứt gãy khúc",
              "paint_patches": "Mảng màu cọ dọc", "paper_grain": "Hạt giấy", "paper_fibre": "Giấy có sợi",
              "grain_fine": "Hạt mịn", "grain_clustered": "Hạt cụm", "grain_cloudy": "Hạt loang mây", "stamp_gash_": "Vết nứt lớn", "stamp_break_": "Mảng đá vỡ",
              "stamp_rubble_": "Đống đá vụn", "rock_chip_": "Đá vụn", "crack_main_": "Vết nứt khối, nhánh chính", "crack_full_": "Vết nứt khối, đủ nhánh",
@@ -317,4 +347,5 @@ if __name__ == "__main__":
                 n = p.stem[len(k):]
                 cr[p.stem] = {"author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)", "license": "owner",
                               "source": "supplied", "url": "", "label": (label + " " + n.replace("_shape", ", hình").replace("_shade", ", sáng tối").lstrip("0")) if n else label}
+                break
     f.write_text(json.dumps(cr, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")

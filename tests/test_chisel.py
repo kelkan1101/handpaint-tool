@@ -74,9 +74,26 @@ class Light(unittest.TestCase):
         n = np.array([0.5, 0.86, 0])
         one, mixed = (chisel.brightness(chisel.tones(n, full({"gen": "chisel_light", "material": M, "light": m}))) for m in ("one", "mixed"))
         self.assertGreater(mixed, one)
-        front = np.array([0.3, -0.95, 0])
-        a, b = (chisel.tones(front, full({"gen": "chisel_light", "material": M, "light": m})) for m in ("one", "mixed"))
-        self.assertEqual(a, b)
+        lit = lambda n: chisel.brightness(chisel.tones(np.array(n), full({"gen": "chisel_light", "material": M, "light": "mixed"})))  # noqa: E731
+        self.assertAlmostEqual(lit([0, -1.0, 0]), lit([0, 1.0, 0]), delta=0.03)          # front and back alike
+        t = [lit([np.cos(a), np.sin(a), 0]) for a in np.radians(np.arange(0, 361, 5))]
+        self.assertLess(np.abs(np.diff(t)).max(), 0.09)               # no jump between faces of nearly one direction
+
+    def test_flat_faces_stay_whole(self):
+        # two triangles 10 degrees apart are one face; a valley of 40 degrees keeps its two sides apart
+        V = np.array([[0, 0, 0], [1, 0, 0], [0, 1, 0], [1, 1, 0], [2, 0, .17], [2, 1, .17], [3, 0, 1.0], [3, 1, 1.0]], float)
+        T = np.array([[0, 1, 2], [1, 3, 2], [1, 4, 3], [4, 5, 3], [4, 6, 5], [6, 7, 5]])
+        lab = chisel.group_faces(V, T, 5, 0, 0, 20, 60, 100)[0]
+        self.assertEqual(len(set(lab[:2])), 1)
+        self.assertEqual(len(set(lab[:4])), 2)                        # a hollow bend, even a small one, is a border
+        V[:, 2] *= -1
+        self.assertEqual(len(set(chisel.group_faces(V, T, 5, 0, 0, 20, 30, 0)[0])), 2)
+        c = ctx()
+        r = full({"gen": "chisel_facets", "material": M})
+        D = chisel.planes(c, r)
+        n = [chisel.Facets(f, r, D.k).n for f in D.faces]
+        self.assertLessEqual(max(n), 2)
+        self.assertTrue(all(k == 1 for k, f in zip(n, D.faces) if f.n[2] > 0.75))
 
     def test_bad_choice_is_refused(self):
         for bad in ({"part": "left"}, {"light": "sun"}, {"min_area": -1}):
@@ -101,6 +118,13 @@ class SizeDoesNotMatter(unittest.TestCase):
 
     def test_chips(self):
         self.check("chisel_edges", 0.08)
+
+    def test_strip(self):
+        self.check("chisel_strip", 0.08)
+        a, b = (gen(ctx(), "chisel_strip", level=x)[0] for x in ("light", "hard"))
+        v = ctx().valid
+        self.assertGreater(float(np.abs(b[v] - .5).mean()), float(np.abs(a[v] - .5).mean()))
+        self.assertGreater(float((np.abs(a[v] - .5) < 1e-3).mean()), 0.5)                   # most of the stone is left alone
 
     def test_same_number_of_strokes_and_cracks(self):
         for name, key in (("chisel_strokes", "strokes"), ("chisel_facets", "stamped")):
