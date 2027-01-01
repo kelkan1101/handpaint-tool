@@ -143,6 +143,12 @@ class Grooves(unittest.TestCase):
         np.testing.assert_allclose(s[0][:, 1:], [[.2, 0], [.2, 0]], atol=1e-9)
         self.assertEqual(len(chisel._cut(A, n(A), A + [0, 0, 1], n(A))), 0)
 
+    def test_hooks_at_the_ends_are_cut(self):
+        line = np.array([[0, 0, 0], [0, 0, 1.0], [.02, 0, .99], [-.02, 0, .96]])
+        self.assertEqual(len(chisel._trim(line, 0.06)), 2)
+        corner = np.array([[0, 0, 0], [0, 0, 1.0], [.5, 0, 1.0]])
+        self.assertEqual(len(chisel._trim(corner, 0.06)), 3)
+
     def test_three_parts_lie_side_by_side(self):
         c = ctx(1024)
         ink, sh, lip = (gen(c, "chisel_grooves", part=p)[0][..., 0] for p in ("ink", "shadow", "lip"))

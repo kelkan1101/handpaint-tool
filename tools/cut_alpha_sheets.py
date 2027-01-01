@@ -1,4 +1,4 @@
-"""Cut the 41 alpha sheets F gave on 01/01/2027 into library alphas.
+"""Cut the 45 alpha sheets F gave on 01/01/2027 into library alphas.
 
     python tools/cut_alpha_sheets.py <folder with the sheets>
 
@@ -6,7 +6,9 @@ Sheets: 1_* strokes, 2_* chips, 3_* angular cracks, 4_* colour patches, 5_* pape
 06 to 09 dry strokes, 11 to 13 broken rock, 14 to 17 cracks with branches, 18 to 21 watercolour washes, 22 to 25 more grain,
 26 the large gash (used in place of 12), 27 to 33 shaded cracks on a transparent ground (10 is a painted rock,
 kept as a reference only), co_hep_1 to co_hep_4 straight narrow strokes,
-dai_canh_me_1 to dai_canh_me_4 strips of chipped edge. They are only read. The small
+dai_canh_me_1 to dai_canh_me_4 strips of chipped edge,
+nut_lon_DUNG_NHE a frame full of cracks that F wants used lightly only: one library file, no material uses it,
+mang_lon_MAC_DINH and mang_nut_SCALE_LON_NHE cracked slabs, to be laid large and light, nut_cheo_lon one large diagonal crack. They are only read. The small
 star near (904, 904) of each sheet stays out of every cut."""
 import json
 import sys
@@ -207,6 +209,54 @@ def edge_strips(src):
     return 4
 
 
+def frame_cracks(src):
+    """The dark gaps alone: no white patches, no hair-thin branches."""
+    a = np.asarray(Image.open(Path(src) / "nut_lon_DUNG_NHE.png").convert("L"), np.float32) / 255
+    v = ss(np.median(a) - a, .14, .34)
+    core = nd.binary_opening(v > .5, np.ones((3, 3)))
+    lab, _ = nd.label(core)
+    size = np.bincount(lab.ravel())
+    core &= size[lab] > 1800
+    save("crack_frame_light_use", v * nd.gaussian_filter(nd.binary_dilation(core, iterations=3).astype(np.float32), 1))
+    return 1
+
+
+def slabs(src):
+    """Cracked slabs round middle grey, without the slow change of light across the picture and without the star; the frame
+    fades out, so its border never shows."""
+    for n, f in enumerate(("mang_lon_MAC_DINH", "mang_nut_SCALE_LON_NHE"), 1):
+        a = np.asarray(Image.open(Path(src) / f"{f}.png").convert("L"), np.float32) / 255
+        bad = np.zeros(a.shape, bool)
+        bad[870:940, 870:940] = True
+        a = a[tuple(nd.distance_transform_edt(bad, return_distances=False, return_indices=True))]
+        a = np.where(nd.binary_dilation(bad, iterations=3), nd.gaussian_filter(a, 6), a)
+        a = a - nd.gaussian_filter(a, 160, mode="reflect")
+        lo, hi = np.percentile(a, [1, 99])
+        a = a / max(-lo, hi)
+        save(f"stamp_slab_{n:02d}_shade", .5 + np.where(a < -.4, -.4 + (a + .4) * .35, a) * .45)     # the widest gaps are held back
+        x = np.linspace(-1, 1, a.shape[0])
+        save(f"stamp_slab_{n:02d}_shape", 1 - ss(np.maximum(abs(x[:, None]), abs(x[None])), .88, 1.0))
+    return 2
+
+
+def diagonal(src):
+    """One large crack on a flat grey ground: its dark gap, with the lit lip along the wide part."""
+    a = np.asarray(Image.open(Path(src) / "nut_cheo_lon.png").convert("L"), np.float32) / 255
+    a[870:940, 870:940] = np.median(a)
+    gap = np.median(a) - nd.gaussian_filter(a, 1) > .11
+    lab, _ = nd.label(gap, np.ones((3, 3)))
+    gap = lab == np.argmax(np.bincount(lab.ravel())[1:]) + 1
+    wide = nd.binary_dilation(nd.binary_opening(gap, iterations=5), iterations=20)     # the lit lip lies along the wide part
+    near = nd.distance_transform_edt(~gap)
+    shape = np.where(wide, ss(26 - near, 0, 10), ss(8 - near, 0, 5))
+    shape = nd.gaussian_filter(shape.astype(np.float32), 1.5)
+    ys, xs = np.nonzero(shape > .05)
+    box = (slice(max(ys.min() - 6, 0), ys.max() + 6), slice(max(xs.min() - 6, 0), xs.max() + 6))
+    save("stamp_diagonal_01_shape", shape[box])
+    save("stamp_diagonal_01_shade", (.5 + (a - np.median(a)) * np.where(a > np.median(a), .6, .9))[box])      # the lip stays soft
+    return 1
+
+
 def two_part(name, a):
     """A shaded picture on black as two alphas: _shape, where it lies, and _shade, how light it is round a middle grey.
     As one mask its dark grooves would count as background."""
@@ -323,7 +373,7 @@ if __name__ == "__main__":
         if p.stem.startswith(("gouache_", "chip_corner_", "crack_angular_", "rock_", "stamp_", "edge_strip_", "crack_main_", "crack_full_")):
             p.unlink()
     src = sys.argv[1]
-    print(dry_strokes(src, strokes(load(src, 1))), chips(load(src, 2)), cracks(load(src, 3)), library_only(src), shaded_cracks(src), straight_strokes(src), edge_strips(src))
+    print(dry_strokes(src, strokes(load(src, 1))), chips(load(src, 2)), cracks(load(src, 3)), library_only(src), shaded_cracks(src), straight_strokes(src), edge_strips(src), frame_cracks(src), slabs(src), diagonal(src))
     patches(load(src, 4))
     grain(load(src, 5))
     grain(load(src, "22"), "paper_fibre")
@@ -337,9 +387,9 @@ if __name__ == "__main__":
     names = {"gouache_straight_": "Nét cọ thẳng, hẹp", "gouache_": "Nét cọ màu bột", "chip_corner_": "Mẻ góc", "edge_strip_": "Dải cạnh đá mẻ", "crack_angular_": "Vết nứt gãy khúc",
              "paint_patches": "Mảng màu cọ dọc", "paper_grain": "Hạt giấy", "paper_fibre": "Giấy có sợi",
              "grain_fine": "Hạt mịn", "grain_clustered": "Hạt cụm", "grain_cloudy": "Hạt loang mây", "stamp_gash_": "Vết nứt lớn", "stamp_break_": "Mảng đá vỡ",
-             "stamp_rubble_": "Đống đá vụn", "rock_chip_": "Đá vụn", "crack_main_": "Vết nứt khối, nhánh chính", "crack_full_": "Vết nứt khối, đủ nhánh",
+             "stamp_rubble_": "Đống đá vụn", "stamp_diagonal_": "Vết nứt chéo lớn", "stamp_slab_": "Mảng đá nứt, phóng lớn, dùng nhẹ", "rock_chip_": "Đá vụn", "crack_main_": "Vết nứt khối, nhánh chính", "crack_full_": "Vết nứt khối, đủ nhánh",
              "crack_branching_": "Vết nứt phân nhánh",
-             "crack_net": "Vết nứt lưới", "wash_": "Loang màu nước"}
+             "crack_net": "Vết nứt lưới", "crack_frame_light_use": "Nứt lớn cả khung, chỉ dùng nhẹ", "wash_": "Loang màu nước"}
     cr = {k: v for k, v in cr.items() if not k.startswith(tuple(names))}
     for p in sorted(OUT.glob("*.png")):
         for k, label in names.items():

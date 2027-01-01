@@ -265,6 +265,13 @@
     "url": "",
     "label": "Vết nứt phân nhánh 3"
   },
+  "crack_frame_light_use": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nứt lớn cả khung, chỉ dùng nhẹ"
+  },
   "crack_full_01_shade": {
     "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
     "license": "owner",
@@ -867,6 +874,20 @@
     "url": "",
     "label": "Mảng đá vỡ 1, hình"
   },
+  "stamp_diagonal_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt chéo lớn 1, sáng tối"
+  },
+  "stamp_diagonal_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt chéo lớn 1, hình"
+  },
   "stamp_gash_01_shade": {
     "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
     "license": "owner",
@@ -894,6 +915,34 @@
     "source": "supplied",
     "url": "",
     "label": "Đống đá vụn 1, hình"
+  },
+  "stamp_slab_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá nứt, phóng lớn, dùng nhẹ 1, sáng tối"
+  },
+  "stamp_slab_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá nứt, phóng lớn, dùng nhẹ 1, hình"
+  },
+  "stamp_slab_02_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá nứt, phóng lớn, dùng nhẹ 2, sáng tối"
+  },
+  "stamp_slab_02_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá nứt, phóng lớn, dùng nhẹ 2, hình"
   },
   "wash_01": {
     "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",

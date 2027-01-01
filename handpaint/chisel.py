@@ -42,10 +42,10 @@ GENS = {
         ["material"], "gouache strokes running down each face, in a few hues around the colour below (colors = a list of "
                       "#rrggbb to use instead); tips = alphas whose name starts so; they stop at the face and facet border"),
     "chisel_stamp": ("light", {
-        "material": None, "picture": "stamp_gash_01", "count": 1, "size": 0.45, "amount": 1.0, "turn": 12.0, "seed": 5,
+        "material": None, "picture": "stamp_gash_01", "count": 1, "size": 0.45, "fit": True, "amount": 1.0, "turn": 12.0, "seed": 5,
         **_PLANES, "size_scale": 1.0},
         ["material"], "one large shaded picture (a gash, broken rock) on each of the `count` biggest faces; picture = a name in the "
-                      "library with two alphas, <name>_shape and <name>_shade; its light is painted in, so it is hardly turned"),
+                      "library with two alphas, <name>_shape and <name>_shade; fit false = keep the size even where it runs past the face; its light is painted in, so it is hardly turned"),
     "chisel_grooves": ("mask", {
         "material": None, "part": "ink", **_LIGHT, "width": 0.0060, "shadow": 0.014, "crisp": 0.8, "bevel": 0.012, "crease": 16.0,
         "baked": True, "seed": 41, **_PLANES, "size_scale": 1.0},
@@ -810,7 +810,11 @@ def gen_stamp(c, r):
         S = S[clear] if clear.any() else S
         rim = f.rim()                                     # the spot with the most room round it
         p = S[np.array([_to_lines(q, rim) for q in S]).argmax()]
-        half = min(r["size"] * D.k / 2, 1.25 * max(_to_lines(q, rim) for q in S))       # it has to fit the face
+        half = r["size"] * D.k / 2
+        if r["fit"]:
+            half = min(half, 1.25 * max(_to_lines(q, rim) for q in S))
+        else:                                             # another part of the picture on each face
+            p = p + half * (rng.uniform(-.4, .4) * f.u + rng.uniform(-.4, .4) * f.v)
         a = np.radians(rng.uniform(-1, 1) * r["turn"])
         x, y = (X - p) @ f.u / half, (X - p) @ f.v / half
         x, y = x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)
@@ -842,6 +846,7 @@ def _groove_points(c, D, r, sel):
         if deep < 0.6 * r["crease"]:
             continue
         for line in e.lines:
+            line = _trim(line, 0.06 * k)
             p, _, length = _walk_samples(line, px)
             if length < 0.04 * k:                         # a nick in the mesh, not a groove
                 continue
@@ -887,9 +892,40 @@ def _groove_points(c, D, r, sel):
         else:
             wt.append(np.zeros(0))
             tan.append(np.zeros((0, 3)))
-    if not pts:
+    if not sum(len(p) for p in pts):
         return np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3))
-    return np.concatenate(pts), np.concatenate(wt).astype(np.float32), np.concatenate(tan)
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    P = np.concatenate(pts)                               # a short line that touches no other is a speck, not a groove
+    ij = cKDTree(P).query_pairs(max(2.5 * px, 0.012 * k), output_type="ndarray")
+    n, lab = connected_components(coo_matrix((np.ones(len(ij), np.int8), (ij[:, 0], ij[:, 1])), (len(P), len(P))), directed=False)
+    lo, hi = np.full((n, 3), np.inf), np.full((n, 3), -np.inf)
+    np.minimum.at(lo, lab, P)
+    np.maximum.at(hi, lab, P)
+    keep = (np.linalg.norm(hi - lo, axis=1) > 0.13 * k)[lab]
+    if not keep.any():
+        return np.zeros((0, 3)), np.zeros(0), np.zeros((0, 3))
+    return P[keep], np.concatenate(wt).astype(np.float32)[keep], np.concatenate(tan)[keep]
+
+
+def _trim(line, short):
+    """A line without the little hooks at its ends: pieces shorter than `short` behind a turn of more than 75 degrees."""
+    for _ in range(2):
+        d = np.diff(line, axis=0)
+        ln = np.linalg.norm(d, axis=1)
+        d = d / np.maximum(ln, 1e-12)[:, None]
+        turns = np.flatnonzero((d[:-1] * d[1:]).sum(1) < 0.26) + 1
+        total = ln.sum()
+        for i in turns[::-1]:                             # the last cut first: it takes the whole hook at the far end
+            if ln[i:].sum() < 2 * short and ln[i:].sum() < 0.5 * total and all(ln[a:b].sum() < short for a, b in _gaps(i, turns, len(ln))):
+                line = line[:i + 1]
+        line = line[::-1]
+    return line
+
+
+def _gaps(i, turns, n):
+    at = [i, *[int(t) for t in turns if t > i], n]
+    return list(zip(at[:-1], at[1:]))
 
 
 def _along(p):
@@ -1014,6 +1050,9 @@ def gen_grooves(c, r):
         b = r["bevel"] * k * (0.3 + 1.2 * fbm3(X, 0.10 * k, 2, int(r["seed"]) + 3))
         v = np.clip((half + b - d) / (1.3 * px) + 0.5, 0, 1) * np.clip((d - half) / (1.3 * px) + 0.5, 0, 1)
         v = v * _ss(to @ L, 0.10, 0.50) * _ss(w, 0.3, 0.8) * (1 - end)
+    if r["part"] != "ink" and c.B.has("ao"):              # deep inside a gap there is only the dark
+        deep = 1 - _ss(D.F.ao()[sel], 0.22, 0.45)
+        v = np.maximum(v, 0.9 * deep) if r["part"] == "shadow" else v * (1 - deep)
     out[sel] = v
     return _mask(out, sel), {"points": n}
 

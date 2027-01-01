@@ -653,8 +653,9 @@ What to turn (layer, recipe value):
 | stronger or calmer strokes | 05 `chisel_strokes`: `amount`, `cover`, `size`; `crisp` 0 = dry bristles, 1 = flat patches with a clear edge |
 | softer grooves | 09a `chisel_grooves`: `crisp` 0 = soft shadow on both sides, 1 = flat band on the shadow side; `shadow` its width |
 | uneven edge light with chips | switch 10 on and 10b off |
+| cracked slabs on the largest faces | switch 07c on; `picture` = `stamp_slab_01` (few large slabs) or `stamp_slab_02` (more cracks); keep `amount` low and `size` large (F: light, scaled up) |
 | chipped edges from a picture | switch 10c `chisel_strip` on; `level` = `light`, `medium`, `heavy` or `hard`, `size` its width |
-| a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01` or `stamp_rubble_01` |
+| a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01`, `stamp_rubble_01` or `stamp_diagonal_01` |
 | colours | the palette: light = top, base = lit, shadow = half, cavity = turned away, wear = violet rim, ink, edge |
 
 Faces: triangles within `angle` degrees form one face; faces under `min_area` or `min_width` are bevels and go to the face next to

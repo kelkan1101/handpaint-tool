@@ -3,7 +3,7 @@
   "kind": "smart_material",
   "name": "chisel_rock",
   "label": "Đá đẽo vẽ tay",
-  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
+  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
   "source": "builtin",
   "saved_from": {
     "project": "chisel library",
@@ -359,8 +359,38 @@
           "picture": "stamp_gash_01",
           "count": 1,
           "size": 0.45,
+          "fit": true,
           "amount": 1.0,
           "turn": 12.0,
+          "seed": 5,
+          "angle": 11.0,
+          "min_area": 0.0035,
+          "min_width": 0.03,
+          "flat": 20.0,
+          "join": 34.0,
+          "small": 0.045,
+          "gen": "chisel_stamp"
+        }
+      }
+    },
+    {
+      "name": "07c mảng nứt phóng lớn, nhẹ (tuỳ chọn)",
+      "type": "image",
+      "enabled": false,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "file": "",
+        "kind": "light",
+        "recipe": {
+          "material": "main",
+          "picture": "stamp_slab_01",
+          "count": 3,
+          "size": 1.15,
+          "fit": false,
+          "amount": 0.3,
+          "turn": 8.0,
           "seed": 5,
           "angle": 11.0,
           "min_area": 0.0035,

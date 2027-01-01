@@ -7,8 +7,9 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 On a branch; not on main until F says so. Built on 0.1.13, so merging this brings 0.1.13 with it.
 
 Added
-- Smart material `chisel_rock` ("Đá đẽo vẽ tay"), after F's rock picture. 19 layers, three of them switched off: a wide and
-  narrow edge light with chipped corners (layer 10), a strip of chipped edge (layer 10c) and one large gash (layer 07b). The edge light approved on 24/12 stays
+- Smart material `chisel_rock` ("Đá đẽo vẽ tay"), after F's rock picture. 20 layers, four of them switched off: a wide and
+  narrow edge light with chipped corners (layer 10), a strip of chipped edge (layer 10c), one large gash (layer 07b) and
+  cracked slabs laid large and light on the three largest faces (layer 07c). The edge light approved on 24/12 stays
   the default. `std_rock` has not changed.
 - Seven generators, all read from the flat faces of the low poly (README, "Chiselled rock"):
   - `chisel_light`: one tone per face. Light from one side, from one side and turning with you round the back (`mixed`), or
@@ -26,10 +27,12 @@ Added
   and filters `blur`, `warp` and `slope_blur` on any node. README, "Mask nodes". A layer that a mask reads cannot be removed
   or moved above it.
 - `hp ref compare` also measures four light steps and the width of the dark lines against the picture, with a hint for each.
-- 110 alpha files cut from the 41 pictures F gave: gouache strokes (four of them straight and narrow, `gouache_straight_*`),
+- 117 alpha files cut from the 45 pictures F gave: gouache strokes (four of them straight and narrow, `gouache_straight_*`),
   four strips of chipped edge (`edge_strip_*`), chips, cracks, gash, broken rock, colour patches, washes, five
   grains. `tools/cut_alpha_sheets.py` cuts them again from the originals. Cracks and stamps come as two files: `_shape` (where)
   and `_shade` (how light, 0.5 = leave the stone as it is).
+- `crack_frame_light_use` (a frame full of large cracks) is in the library only. F: use it lightly, if at all. No material uses it.
+  `stamp_diagonal_01` (one large diagonal crack) is in the library too; choose it as `picture` of `chisel_stamp`.
 - Three or more alphas in your own library whose names start with `gouache`, `crack_main` or `chip_corner` replace the built-in
   set of that kind.
 - Web editor: sliders and a light choice for the chisel_* layers.
@@ -42,6 +45,7 @@ Second round, after F's notes on the first pictures (same day, before any merge)
 - Faces side by side differ more in tone where the mesh bends more, and hardly where it is nearly flat.
 - Grooves: a thin unbroken line with a shadow on one side only, found at every hollow border of the low poly. Lines that only the
   high poly has follow their middle (they came out as combs) and run out thin.
+  Hooks at the end of a line and lone specks are left out, and the inside of a deep gap is plain dark.
 - Strokes: flat patches with a clear edge in place of smeared bristles, calmer on tops. The four straight strokes
   are drawn together with the older thirteen; a narrow tip makes a longer stroke.
 - The edge light stays as it was (F: soft, as in picture 7).
