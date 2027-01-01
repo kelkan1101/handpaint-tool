@@ -7,12 +7,15 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 On a branch; not on main until F says so. Built on 0.1.15, so merging this brings 0.1.15 with it.
 
 Added
-- Eight grass brushes, cut from the six pictures F separated. For masses: `co_mang` (Cỏ mảng), `co_mang_sang` (Cỏ mảng, lớp sáng),
-  `co_nhanh_le` (Nhánh cỏ lẻ). Accents: `co_cum_dai` (Cụm cỏ dài), `co_bui` (Bụi cỏ đứng, three tufts by lot), `co_ba_la` (Mảng cỏ
-  ba lá), `co_bui_ba_la` (Bụi cỏ có ba lá), `bui_la_hoa` (Bụi lá và hoa). README, "Grass brushes".
-- Twenty alphas: ten pieces (`grass_cover_*`, `grass_sprig_01`, `grass_long_01`, `grass_tuft_*`, `grass_clover_01`,
-  `clover_patch_01`, `leaf_flower_01`), each as `_shape` and `_shade`. The grey smudges and the star of the image tool are left out, and so
-  are the clover drawings inside the two masses. `tools/import_grass_brushes.py` makes them again.
+- Twelve grass brushes, cut from the eight pictures F separated. README, "Grass brushes".
+  - For masses: `co_mang` (Cỏ mảng), `co_mang_sang` (Cỏ mảng, lớp sáng), `co_nhanh_le` (Nhánh cỏ lẻ).
+  - Accents from the side: `co_cum_dai` (Cụm cỏ dài), `co_bui` (Bụi cỏ đứng, three tufts by lot), `co_ba_la` (Mảng cỏ ba lá),
+    `co_bui_ba_la` (Bụi cỏ có ba lá), `bui_la_hoa` (Bụi lá và hoa).
+  - Accents from above, turned freely: `rai_co_ba_la` (Rải cỏ ba lá), `la_ba_la_le` (Lá cỏ ba lá rời, four leaves by lot),
+    `rai_la_nhon` (Rải lá nhọn), `bui_la_nhon_le` (Bụi lá nhọn rời, four tufts by lot).
+- Forty alphas: twenty pieces, each as `_shape` and `_shade`. The grey smudges, the star of the image tool and stray dots are left out,
+  and so are the clover drawings inside the two masses; faint leaves of the scatters are lifted to the light of the others.
+  `tools/import_grass_brushes.py` makes them again.
 - Brush fields: `tips` (several pictures, one by lot per dab), `flip` (mirror some dabs), `lay` `"flat"` (a picture runs on over a
   bevel without a break, and stands upright on a wall). In the stroke, in `brushes/presets.json` and over MCP; the web editor's live
   preview shows lot and mirror, the painted result may pick another picture than the preview did.

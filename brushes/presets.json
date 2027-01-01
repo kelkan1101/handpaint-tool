@@ -205,6 +205,66 @@
       "scatter": 0.4,
       "flip": true,
       "lay": "flat"
+    },
+    "rai_co_ba_la": {
+      "label": "Rải cỏ ba lá",
+      "tip": "clover_scatter_01_shade",
+      "spacing": 0.8,
+      "size_jitter": 0.4,
+      "scatter": 0.3,
+      "hardness": 1.0,
+      "flow": 1.0,
+      "flip": true,
+      "lay": "flat",
+      "angle_jitter": 1.0
+    },
+    "la_ba_la_le": {
+      "label": "Lá cỏ ba lá rời",
+      "tip": "clover_leaf_01_shade",
+      "tips": [
+        "clover_leaf_01_shade",
+        "clover_leaf_02_shade",
+        "clover_leaf_03_shade",
+        "clover_leaf_04_shade"
+      ],
+      "spacing": 0.9,
+      "size_jitter": 0.7,
+      "scatter": 1.0,
+      "hardness": 1.0,
+      "flow": 1.0,
+      "flip": true,
+      "lay": "flat",
+      "angle_jitter": 1.0
+    },
+    "rai_la_nhon": {
+      "label": "Rải lá nhọn",
+      "tip": "leaf_scatter_01_shade",
+      "spacing": 0.8,
+      "size_jitter": 0.4,
+      "scatter": 0.3,
+      "hardness": 1.0,
+      "flow": 1.0,
+      "flip": true,
+      "lay": "flat",
+      "angle_jitter": 1.0
+    },
+    "bui_la_nhon_le": {
+      "label": "Bụi lá nhọn rời",
+      "tip": "leaf_point_01_shade",
+      "tips": [
+        "leaf_point_01_shade",
+        "leaf_point_02_shade",
+        "leaf_point_03_shade",
+        "leaf_point_04_shade"
+      ],
+      "spacing": 0.9,
+      "size_jitter": 0.7,
+      "scatter": 1.0,
+      "hardness": 1.0,
+      "flow": 1.0,
+      "flip": true,
+      "lay": "flat",
+      "angle_jitter": 1.0
     }
   }
 }

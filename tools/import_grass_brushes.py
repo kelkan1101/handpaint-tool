@@ -21,6 +21,8 @@ SOLID = 62                                                # grey level where gra
 
 # picture -> pieces: (name, a pixel inside or near the piece, side of the saved square, Vietnamese label, options)
 #   without  pixel of a loose bit to leave out          line   [(x, y), ...] parts a tuft from its neighbours
+#   scatter  all pieces of the picture, each about equally light; the star and dots below this many pixels stay out
+#   fill     holes up to this many pixels belong to the piece (900)
 #   drawn    True: leaves and flowers stay in `_shade`  solid  (from, to) grey levels of the border
 PICTURES = {
     "mang_phu_rong_1": [
@@ -51,6 +53,20 @@ PICTURES = {
     "bui_la_hoa_4": [("leaf_flower_01", (520, 560), 1024, "Bụi lá và hoa", {"drawn": True, "solid": (30, 68)})],
     "bui_co_don_5": [("grass_tuft_03", (500, 560), 640, "Bụi cỏ đơn", {"drawn": True, "solid": (16, 84)})],
     "bui_co_ba_la_6": [("grass_clover_01", (520, 560), 1024, "Bụi cỏ có ba lá", {"drawn": True, "solid": (20, 66)})],
+    "rai_co_ba_la_7": [
+        ("clover_scatter_01", (609, 527), 1024, "Rải cỏ ba lá", {"drawn": True, "solid": (26, 46), "scatter": 200}),
+        ("clover_leaf_01", (386, 885), 256, "Lá cỏ ba lá 1", {"drawn": True, "solid": (30, 60)}),
+        ("clover_leaf_02", (105, 561), 256, "Lá cỏ ba lá 2", {"drawn": True, "solid": (40, 90)}),
+        ("clover_leaf_03", (786, 426), 256, "Lá cỏ bốn lá 1", {"drawn": True, "solid": (40, 90)}),
+        ("clover_leaf_04", (520, 815), 256, "Lá cỏ bốn lá 2", {"drawn": True, "solid": (30, 60)}),
+    ],
+    "rai_la_nhon_8": [
+        ("leaf_scatter_01", (508, 516), 1024, "Rải lá nhọn", {"drawn": True, "solid": (22, 48), "scatter": 200, "fill": 40}),
+        ("leaf_point_01", (306, 793), 256, "Bụi lá nhọn 1", {"drawn": True, "solid": (26, 66), "fill": 40}),
+        ("leaf_point_02", (282, 596), 256, "Bụi lá nhọn 2", {"drawn": True, "solid": (26, 66), "fill": 40}),
+        ("leaf_point_03", (743, 818), 256, "Bụi lá nhọn 3", {"drawn": True, "solid": (26, 66), "fill": 40}),
+        ("leaf_point_04", (213, 266), 256, "Bụi lá nhọn 4", {"drawn": True, "solid": (26, 66), "fill": 40}),
+    ],
 }
 
 
@@ -88,6 +104,14 @@ def cut(a, at, side, opt):
         ImageDraw.Draw(im).polygon(opt["line"], fill=255)
         a = a * (np.asarray(im.filter(ImageFilter.GaussianBlur(1.2)), np.float32) / 255)
     lab = labels(a, min(SOLID, sum(opt.get("solid", (62, 62))) / 2))
+    if "scatter" in opt:
+        lab, _ = nd.label(a > opt["solid"][0])
+        size = np.bincount(lab.ravel())
+        size[[0, lab[904, 904]]] = 0
+        keep = (size >= opt["scatter"])[lab]
+        top = nd.gaussian_filter(nd.maximum_filter(np.where(keep, a, 0), 31), 9)      # how light the leaves are round here
+        a = a * nd.binary_dilation(keep, iterations=2) * np.clip(200 / np.maximum(top, 1), 1, 2.6)
+        lab = keep.astype(int)
     d = (np.mgrid[:a.shape[0], :a.shape[1]] - np.array([y, x])[:, None, None]) ** 2
     k = lab.ravel()[np.where(lab > 0, d.sum(0), 1e12).argmin()]
     m = lab == k
@@ -109,7 +133,7 @@ def shape_shade(p, scale, opt):
     lab, n = nd.label(core & (shape < .97))               # small dark holes inside the patch belong to it
     if n:
         size = np.bincount(lab.ravel())
-        fill = np.isin(lab, np.flatnonzero(size < 900 * scale ** 2)) & (lab > 0)
+        fill = np.isin(lab, np.flatnonzero(size < opt.get("fill", 900) * scale ** 2)) & (lab > 0)
         shape = np.maximum(shape, nd.gaussian_filter(nd.binary_dilation(fill).astype(np.float32), .6) * core)
     if opt.get("drawn"):                                  # an accent: leaves, flowers and single blades are the point of it
         lo, hi = np.percentile(p[shape > .9], [2, 99])

@@ -1111,5 +1111,145 @@
     "source": "supplied",
     "url": "",
     "label": "Bụi cỏ có ba lá, độ sáng"
+  },
+  "clover_scatter_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Rải cỏ ba lá, hình"
+  },
+  "clover_scatter_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Rải cỏ ba lá, độ sáng"
+  },
+  "clover_leaf_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ ba lá 1, hình"
+  },
+  "clover_leaf_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ ba lá 1, độ sáng"
+  },
+  "clover_leaf_02_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ ba lá 2, hình"
+  },
+  "clover_leaf_02_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ ba lá 2, độ sáng"
+  },
+  "clover_leaf_03_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ bốn lá 1, hình"
+  },
+  "clover_leaf_03_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ bốn lá 1, độ sáng"
+  },
+  "clover_leaf_04_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ bốn lá 2, hình"
+  },
+  "clover_leaf_04_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Lá cỏ bốn lá 2, độ sáng"
+  },
+  "leaf_scatter_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Rải lá nhọn, hình"
+  },
+  "leaf_scatter_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Rải lá nhọn, độ sáng"
+  },
+  "leaf_point_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 1, hình"
+  },
+  "leaf_point_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 1, độ sáng"
+  },
+  "leaf_point_02_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 2, hình"
+  },
+  "leaf_point_02_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 2, độ sáng"
+  },
+  "leaf_point_03_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 3, hình"
+  },
+  "leaf_point_03_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 3, độ sáng"
+  },
+  "leaf_point_04_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 4, hình"
+  },
+  "leaf_point_04_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá nhọn 4, độ sáng"
   }
 }

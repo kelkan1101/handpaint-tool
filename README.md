@@ -337,7 +337,7 @@ wall; the default `"wrap"` bends with every face. A stroke's own `tip` wins over
 
 ### Grass brushes (0.1.16)
 
-For grass painted as masses, not blade by blade. Pictures: `assets/alphas/grass_*`, `clover_patch_01` and `leaf_flower_01`, two per piece: `_shape` (silhouette, solid)
+For grass painted as masses, not blade by blade. Pictures: `assets/alphas/grass_*`, `clover_*` and `leaf_*`, two per piece: `_shape` (silhouette, solid)
 and `_shade` (light and dark clumps inside it). `tools/import_grass_brushes.py` cuts them from F's separated pictures.
 
 | brush | label | use |
@@ -350,9 +350,11 @@ and `_shade` (light and dark clumps inside it). `tools/import_grass_brushes.py` 
 | `co_ba_la` | Mảng cỏ ba lá | clover |
 | `co_bui_ba_la` | Bụi cỏ có ba lá | a tuft with clover and sprigs |
 | `bui_la_hoa` | Bụi lá và hoa | broad leaves and flowers |
+| `rai_co_ba_la`, `rai_la_nhon` | Rải cỏ ba lá, Rải lá nhọn | a whole scatter in one dab, seen from above |
+| `la_ba_la_le`, `bui_la_nhon_le` | Lá cỏ ba lá rời, Bụi lá nhọn rời | single leaves or tufts seen from above, turned and sized by lot |
 
-The last five are accents with every leaf drawn: one or two on a mass are enough. They are drawn from the side, root at the bottom,
-so they stand upright on a wall and point to +Y on a top. They paint the lights only; on bare stone first lay the same dab in
+All but the first three are accents with every leaf drawn: one or two on a mass are enough. The five from `co_cum_dai` to
+`bui_la_hoa` are drawn from the side, root at the bottom, so they stand upright on a wall and point to +Y on a top. They paint the lights only; on bare stone first lay the same dab in
 dark green with the picture's `_shape` (`"tip": "grass_tuft_03_shape"`).
 
 Paint clump by clump from back to front (dark, then light, then the next clump), each clump a slightly different light green;

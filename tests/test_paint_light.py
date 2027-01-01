@@ -67,7 +67,8 @@ class PaintLightTests(unittest.TestCase):
     def test_grass_brushes_and_their_pictures(self):
         from handpaint.paint import load_tip, presets
         pre = presets()
-        for k in ("co_mang", "co_mang_sang", "co_nhanh_le", "co_cum_dai", "co_bui", "co_ba_la", "co_bui_ba_la", "bui_la_hoa"):
+        for k in ("co_mang", "co_mang_sang", "co_nhanh_le", "co_cum_dai", "co_bui", "co_ba_la", "co_bui_ba_la", "bui_la_hoa",
+                  "rai_co_ba_la", "la_ba_la_le", "rai_la_nhon", "bui_la_nhon_le"):
             self.assertTrue(pre[k]["label"])
             for t in pre[k].get("tips") or [pre[k]["tip"]]:
                 a = load_tip(t)
