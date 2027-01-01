@@ -3,7 +3,7 @@
   "kind": "smart_material",
   "name": "chisel_rock",
   "label": "Đá đẽo vẽ tay",
-  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Lớp 10a (mảng sáng lớn ở góc đá, chỉnh độ sắc và độ đậm), 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
+  "description": "Đá đẽo phẳng kiểu vẽ tay: mỗi mặt một độ sáng, nét cọ dọc mặt, mảng đẽo có vết nứt, rãnh ba phần. Ở các lớp chisel_*, light = mixed là một hướng đèn xoay theo quanh khối nên mặt sau cùng sắc độ với mặt trước, one là một hướng đèn cố định, view4 là bốn phía như nhau. Lớp 07b (vết nứt lớn) và 07c (mảng nứt phóng lớn, nhẹ) tắt sẵn. Hai lớp 10a (mảng sáng lớn ở góc đá và nền đá dịu quanh nó, bật cùng nhau), 10 (cạnh sáng rộng hẹp, mẻ góc) và 10c (dải cạnh mẻ, bốn mức) tắt sẵn.",
   "source": "builtin",
   "saved_from": {
     "project": "chisel library",
@@ -545,7 +545,7 @@
       "mask": null,
       "params": {
         "file": "",
-        "kind": "mask",
+        "kind": "light",
         "recipe": {
           "material": "main",
           "light": "mixed",
@@ -554,7 +554,9 @@
           "size": 0.1,
           "length": 0.5,
           "crisp": 0.7,
-          "amount": 0.75,
+          "amount": 0.86,
+          "lift": 0.14,
+          "warm": 0.035,
           "side": 0.35,
           "count": 2,
           "share": 0.85,
@@ -567,10 +569,40 @@
           "join": 34.0,
           "small": 0.045,
           "gen": "chisel_patches"
+        }
+      }
+    },
+    {
+      "name": "10a nền đá dịu quanh mảng sáng (đi cùng 10a)",
+      "type": "tone",
+      "enabled": false,
+      "opacity": 1.0,
+      "blend": "normal",
+      "mask": null,
+      "params": {
+        "source": {
+          "op": "multiply",
+          "inputs": [
+            {
+              "layer": "10a mảng sáng lớn ở góc đá (tuỳ chọn)",
+              "read": "grey",
+              "invert": true,
+              "levels": [
+                0.502,
+                0.54
+              ]
+            },
+            {
+              "layer": "02b mặt khuất sáng",
+              "invert": true
+            }
+          ]
         },
-        "role": "edge",
-        "from_below": 0.6,
-        "below_gain": 1.25
+        "levels": [
+          0,
+          1
+        ],
+        "amount": -0.11
       }
     },
     {

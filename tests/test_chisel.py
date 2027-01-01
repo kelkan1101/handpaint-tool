@@ -128,6 +128,8 @@ class SizeDoesNotMatter(unittest.TestCase):
 
     def test_patches(self):
         self.check("chisel_patches", 0.03)
+        for s in (512, 1024):
+            self.assertEqual(gen(ctx(s), "chisel_patches")[1]["patches"], gen(ctx(), "chisel_patches")[1]["patches"])
 
     def test_same_number_of_strokes_and_cracks(self):
         for name, key in (("chisel_strokes", "strokes"), ("chisel_facets", "stamped")):
@@ -165,7 +167,7 @@ class Patches(unittest.TestCase):
     """The wide light at the corners (0.1.15)."""
     def grey(self, **r):
         img, info = gen(ctx(), "chisel_patches", **r)
-        return img[..., 0][ctx().valid], info
+        return 20 * (img[..., 0][ctx().valid] - .5), info        # 0 = the stone as it is
 
     def test_lies_on_tops_and_leaves_most_of_the_stone(self):
         v, info = self.grey(side=0)
@@ -177,8 +179,12 @@ class Patches(unittest.TestCase):
         self.assertLess(float((v > .1).mean()), 0.25)
 
     def test_strength_and_crispness(self):
-        a, b = self.grey(amount=.4)[0], self.grey(amount=.8)[0]
+        a, b = self.grey(amount=.4, warm=0)[0], self.grey(amount=.8, warm=0)[0]
         np.testing.assert_allclose(a * 2, b, atol=0.02)
+        img = gen(ctx(), "chisel_patches", lift=.2, warm=.05)[0][ctx().valid]
+        self.assertTrue((img >= .5 - .03).all())                # it lights, and never darkens more than the warm shift of the blue
+        on = img[img[:, 0] > .55]
+        self.assertGreater(float(on[:, 0].mean()), float(on[:, 2].mean()))                 # warmer than the stone below
         band = [float(((v > .15 * v.max()) & (v < .6 * v.max())).sum()) for v in (self.grey(crisp=.2)[0], self.grey(crisp=.95)[0])]
         self.assertGreater(band[0], 1.5 * band[1])
         self.assertGreater(band[1], 0)                          # still a soft border, never a hard cut

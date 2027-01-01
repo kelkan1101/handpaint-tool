@@ -61,7 +61,7 @@ Bấm dấu ○ ở đầu lớp để bật, bấm ● để tắt.
 | Lớp | Cho ra gì | Lưu ý |
 | --- | --- | --- |
 | 07b | Một vết nứt lớn | Khá nổi, hợp với khối đứng riêng |
-| 10a (từ 0.1.15) | Mảng sáng lớn ở góc đá hướng đèn | Hai thanh chính: Độ đậm và Độ sắc của mép |
+| 10a, hai lớp (từ 0.1.15) | Mảng sáng lớn ở góc đá, và nền đá dịu lại quanh mảng | Bật cả hai. Chỉnh bằng Độ đậm, Sáng hơn đá, Ngả cam, Độ sắc của mép |
 | 07c | Mảng nứt phóng lớn trên ba mặt lớn nhất | Để nhẹ. Nhẹ quá thì trông như vệt nước |
 | 10 | Cạnh sáng rộng hẹp, mẻ góc | Khi bật thì tắt 10b |
 | 10c | Dải cạnh mẻ | Có bốn mức: nhẹ, vừa, nhiều, tương phản mạnh |

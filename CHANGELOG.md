@@ -8,15 +8,17 @@ On a branch; not on main until F says so.
 
 Added
 - Generator `chisel_patches` and layer 10a in `chisel_rock` ("mảng sáng lớn ở góc đá"), off by default, after the projected picture
-  F showed. A warm patch on the top of a stone, widest at a corner toward the light, running out along the two edges, with
+  F showed. A patch of light on the top of a stone, widest at a corner toward the light, running out along the two edges, with
   a narrow strip down the upright edge. Lower edges, notches and corners turned from the light have none. It lies under the thin edge
-  light, which stays as it is.
-- F's wish: a little crisp, not cut out like cel shading, soft at the border, not too strong. `crisp` (0.70) and `amount` (0.75)
-  are the two settings for that; both have a slider in the web editor.
+  light, which stays as it is. It multiplies the stone's own colour (`lift` lighter, `warm` toward peach), so it fits any palette.
+- Layer "10a nền đá dịu quanh mảng sáng", off, goes with it: tops and lit sides 11% darker round the patch, faces in shade as they
+  were. Measured on the projected picture, a patch is 1.26 times as light as its top; with both layers on it is 1.23 (1.14 before).
+- F's wishes: a little crisp, not cut out like cel shading, soft at the border, not too strong; then 15% stronger, then to stand out
+  more by colour. `crisp` 0.70, `amount` 0.86, `lift` 0.14, `warm` 0.035; each has a slider in the web editor.
 - Guide in Vietnamese `docs/huong_dan_da_deo.md` has the new layer.
 
 What changes in finished work
-- Nothing. No existing generator was touched. `chisel_rock` has 21 layers, five of them off.
+- Nothing. No existing generator was touched. `chisel_rock` has 22 layers, six of them off; with them off the picture is the one of 0.1.14, texel for texel.
 
 Not tried: Unity, a real browser.
 
