@@ -360,7 +360,22 @@ dark green with the picture's `_shape` (`"tip": "grass_tuft_03_shape"`).
 Paint clump by clump from back to front (dark, then light, then the next clump), each clump a slightly different light green;
 then the front ones stand out from those behind. To melt the border into the stone, first lay a soft
 wash (`mem`, a little wider than the clump) and the clump's own `co_mang_sang` 15% larger, both in a colour between grass and
-stone at 50 to 60% opacity.
+stone at 50 to 60% opacity. Or go along the finished border with the soft rim brush:
+
+### Soft grass rim (0.1.17)
+
+`co_vien_mem` (Viền cỏ mềm) melts a hard grass border into the stone. Drag it once along the border, half on the grass and half on the
+stone, on a paint layer above the grass. Thin soft clumps lie along the stroke, the stone shows through and the width varies by itself.
+
+- Radius: about half the clumps of the grass, 0.07 to 0.13 m on a top 1.5 m wide.
+- Colour: the light green of the grass next to the border (key P picks it). A green mixed with the stone's colour looks milky.
+- Too thin or too thick: `flow` (0.50). Going over the same place twice makes it thicker.
+- Blades still cut out sharply: first erase with the same brush on the grass layer, radius 25% smaller and a little outside the
+  border, then paint the rim.
+- It may run a little over the top edge; the picture does not break at the bevel.
+
+Pictures: `assets/alphas/grass_rim_01` to `07`, `_shade` (thin, the brush uses these) and `_shape` (the same clumps, dense: as a `tip` at
+30 to 40% opacity to close gaps). `tools/import_grass_rim.py` cuts them from the same picture as `co_mang`.
 
 Carving: `hp paint P --carve L10 --strokes '[...]'` cuts holes in any layer's alpha (default erase);
 add `"restore": true` to a stroke to paint it back, `--clear` to drop all cuts. Undo works.

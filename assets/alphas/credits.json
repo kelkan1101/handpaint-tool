@@ -1251,5 +1251,103 @@
     "source": "supplied",
     "url": "",
     "label": "Bụi lá nhọn 4, độ sáng"
+  },
+  "grass_rim_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 1, đặc"
+  },
+  "grass_rim_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 1, mỏng"
+  },
+  "grass_rim_02_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 2, đặc"
+  },
+  "grass_rim_02_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 2, mỏng"
+  },
+  "grass_rim_03_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 3, đặc"
+  },
+  "grass_rim_03_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 3, mỏng"
+  },
+  "grass_rim_04_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 4, đặc"
+  },
+  "grass_rim_04_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 4, mỏng"
+  },
+  "grass_rim_05_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 5, đặc"
+  },
+  "grass_rim_05_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 5, mỏng"
+  },
+  "grass_rim_06_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 6, đặc"
+  },
+  "grass_rim_06_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 6, mỏng"
+  },
+  "grass_rim_07_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 7, đặc"
+  },
+  "grass_rim_07_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_rim.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Viền cỏ mềm 7, mỏng"
   }
 }

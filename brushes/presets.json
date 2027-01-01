@@ -265,6 +265,28 @@
       "flip": true,
       "lay": "flat",
       "angle_jitter": 1.0
+    },
+    "co_vien_mem": {
+      "label": "Viền cỏ mềm",
+      "tip": "grass_rim_01_shade",
+      "tips": [
+        "grass_rim_01_shade",
+        "grass_rim_02_shade",
+        "grass_rim_03_shade",
+        "grass_rim_04_shade",
+        "grass_rim_05_shade",
+        "grass_rim_06_shade",
+        "grass_rim_07_shade"
+      ],
+      "hardness": 1.0,
+      "spacing": 0.35,
+      "flow": 0.5,
+      "follow": true,
+      "angle_jitter": 0.2,
+      "size_jitter": 0.6,
+      "scatter": 0.3,
+      "flip": true,
+      "lay": "flat"
     }
   }
 }

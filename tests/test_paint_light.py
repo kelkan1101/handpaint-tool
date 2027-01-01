@@ -79,6 +79,30 @@ class PaintLightTests(unittest.TestCase):
         for a, b in zip(pre["co_mang"]["tips"], pre["co_mang_sang"]["tips"]):        # the light lies on its own mass
             self.assertLess((load_tip(b) > load_tip(a) + .02).mean(), 1e-4)
 
+    def test_grass_rim_brush_is_thin_soft_and_along_the_stroke(self):
+        from handpaint.paint import load_tip, presets, stroke_alpha, validate_stroke
+        b = presets()["co_vien_mem"]
+        self.assertEqual(b["label"], "Viền cỏ mềm")
+        self.assertEqual(len(set(b["tips"])), 7)
+        for t in b["tips"]:
+            a, dense = load_tip(t), load_tip(t.replace("_shade", "_shape"))
+            self.assertEqual(a.shape[0], a.shape[1], t)
+            self.assertGreater(a.max(), .95, t)
+            self.assertEqual(max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()), 0, t)     # no straight border
+            self.assertLess(a.mean(), dense.mean(), t)
+        P, N, ok_ = self._plane()
+        for seed in range(6):
+            s = {"space": "pos", "points": [[.1, .5, 0], [.9, .5, 0]], "radius": .1, "brush": "co_vien_mem", "color": "#82a63a", "seed": seed}
+            validate_stroke(s)
+            a = stroke_alpha(s, P, ok_, 256, N=N)
+            self.assertLess(a.max(), .92)                  # the stone shows through
+            self.assertGreater(a.max(), .4)
+            across = (a > .05).sum(0)[40:216] / 256
+            self.assertGreater((across > 0).mean(), .9)    # no gaps along the border
+            self.assertLess(np.median(across), .17)        # thinner than one dab is wide
+        turned = stroke_alpha(dict(s, points=[[.5, .1, 0], [.5, .9, 0]]), P, ok_, 256, N=N)
+        self.assertLess(np.median((turned > .05).sum(1)[40:216] / 256), .17)       # also along an upright stroke
+
     def _plane(self, n=256):
         y, x = np.mgrid[:n, :n].astype(np.float32) / n
         P = np.stack([x, 1 - y, np.zeros_like(x)], -1)

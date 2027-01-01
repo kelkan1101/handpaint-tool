@@ -2,6 +2,23 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.17 (01/01/2027) - soft grass rim
+
+On branch `claude/grass-rim-brush`, not on main yet.
+
+Added
+- Brush `co_vien_mem` (Viền cỏ mềm): one stroke along the border of painted grass melts it into the stone. Made after the rim F approved
+  on block M5: the same soft clumps, about as thin (on a flat trial 36% mean cover inside the rim, M5's dabs 38%). The clumps lie along the
+  stroke, so none sticks out across the border, and seven pictures, mirrored by lot, keep it from repeating. README, "Soft grass rim".
+- Fourteen alphas `grass_rim_01` to `07`, each as `_shade` (thin) and `_shape` (dense). They are the 22 rim tips the block team used, without
+  the mirrored copies, plus the thin small clumps M5 used beside them. Their outermost pixels now fade to nothing, so no dab shows a
+  straight border. `tools/import_grass_rim.py` makes them again from F's picture.
+
+What changes in finished work
+- Nothing. No older brush, alpha or line of paint code was touched.
+
+Not tried: Unity, a real browser.
+
 ## 0.1.16 (01/01/2027) - grass brushes
 
 On main since 01/01/2027.
