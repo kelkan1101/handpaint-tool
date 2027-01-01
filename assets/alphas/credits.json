@@ -971,5 +971,145 @@
     "source": "supplied",
     "url": "",
     "label": "Loang màu nước 4"
+  },
+  "grass_cover_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cỏ mảng phủ rộng, hình"
+  },
+  "grass_cover_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cỏ mảng phủ rộng, độ sáng"
+  },
+  "grass_cover_02_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cỏ mảng phủ nhỏ, hình"
+  },
+  "grass_cover_02_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cỏ mảng phủ nhỏ, độ sáng"
+  },
+  "grass_sprig_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nhánh cỏ lẻ, hình"
+  },
+  "grass_sprig_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nhánh cỏ lẻ, độ sáng"
+  },
+  "grass_long_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cụm cỏ dài, hình"
+  },
+  "grass_long_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Cụm cỏ dài, độ sáng"
+  },
+  "grass_tuft_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ thấp, hình"
+  },
+  "grass_tuft_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ thấp, độ sáng"
+  },
+  "grass_tuft_02_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ xoè, hình"
+  },
+  "grass_tuft_02_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ xoè, độ sáng"
+  },
+  "clover_patch_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng cỏ ba lá, hình"
+  },
+  "clover_patch_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng cỏ ba lá, độ sáng"
+  },
+  "leaf_flower_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá và hoa, hình"
+  },
+  "leaf_flower_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi lá và hoa, độ sáng"
+  },
+  "grass_tuft_03_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ đơn, hình"
+  },
+  "grass_tuft_03_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ đơn, độ sáng"
+  },
+  "grass_clover_01_shape": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ có ba lá, hình"
+  },
+  "grass_clover_01_shade": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_grass_brushes.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Bụi cỏ có ba lá, độ sáng"
   }
 }

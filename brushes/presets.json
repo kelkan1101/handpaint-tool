@@ -96,6 +96,115 @@
       "spacing": 0.08,
       "flow": 0.3,
       "follow": true
+    },
+    "co_mang": {
+      "label": "Cỏ mảng",
+      "tip": "grass_cover_01_shape",
+      "tips": [
+        "grass_cover_01_shape",
+        "grass_cover_02_shape"
+      ],
+      "hardness": 1.0,
+      "spacing": 0.4,
+      "flow": 1.0,
+      "angle_jitter": 0.06,
+      "size_jitter": 0.45,
+      "scatter": 0.3,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_mang_sang": {
+      "label": "Cỏ mảng, lớp sáng",
+      "tip": "grass_cover_01_shade",
+      "tips": [
+        "grass_cover_01_shade",
+        "grass_cover_02_shade"
+      ],
+      "hardness": 1.0,
+      "spacing": 0.4,
+      "flow": 0.9,
+      "angle_jitter": 0.06,
+      "size_jitter": 0.45,
+      "scatter": 0.3,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_nhanh_le": {
+      "label": "Nhánh cỏ lẻ",
+      "tip": "grass_sprig_01_shade",
+      "hardness": 1.0,
+      "spacing": 1.2,
+      "flow": 1.0,
+      "angle_jitter": 0.15,
+      "size_jitter": 0.5,
+      "scatter": 0.7,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_cum_dai": {
+      "label": "Cụm cỏ dài",
+      "tip": "grass_long_01_shade",
+      "hardness": 1.0,
+      "spacing": 1.0,
+      "flow": 1.0,
+      "angle_jitter": 0.03,
+      "size_jitter": 0.4,
+      "scatter": 0.4,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_bui": {
+      "label": "Bụi cỏ đứng",
+      "tip": "grass_tuft_03_shade",
+      "tips": [
+        "grass_tuft_03_shade",
+        "grass_tuft_02_shade",
+        "grass_tuft_01_shade"
+      ],
+      "hardness": 1.0,
+      "spacing": 1.0,
+      "flow": 1.0,
+      "angle_jitter": 0.03,
+      "size_jitter": 0.4,
+      "scatter": 0.4,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_ba_la": {
+      "label": "Mảng cỏ ba lá",
+      "tip": "clover_patch_01_shade",
+      "hardness": 1.0,
+      "spacing": 1.0,
+      "flow": 1.0,
+      "angle_jitter": 0.03,
+      "size_jitter": 0.4,
+      "scatter": 0.4,
+      "flip": true,
+      "lay": "flat"
+    },
+    "co_bui_ba_la": {
+      "label": "Bụi cỏ có ba lá",
+      "tip": "grass_clover_01_shade",
+      "hardness": 1.0,
+      "spacing": 1.0,
+      "flow": 1.0,
+      "angle_jitter": 0.03,
+      "size_jitter": 0.4,
+      "scatter": 0.4,
+      "flip": true,
+      "lay": "flat"
+    },
+    "bui_la_hoa": {
+      "label": "Bụi lá và hoa",
+      "tip": "leaf_flower_01_shade",
+      "hardness": 1.0,
+      "spacing": 1.0,
+      "flow": 1.0,
+      "angle_jitter": 0.03,
+      "size_jitter": 0.4,
+      "scatter": 0.4,
+      "flip": true,
+      "lay": "flat"
     }
   }
 }

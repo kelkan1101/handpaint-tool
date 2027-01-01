@@ -331,6 +331,34 @@ Stroke fields beyond the old ones: `brush`, `tip`, `spacing` (0.02–2, × diame
 `angle_jitter`, `size_jitter`, `scatter`, `follow` (turn the tip along the stroke), `seed`.
 Strokes are stamped on the 3D surface (tangent frame from the baked normals), so they wrap edges.
 
+Three more: `tips` (a list; each dab takes one picture by lot, never the same twice running), `flip` (mirror about half of the
+dabs) and `lay`: `"flat"` lays the picture whole on the face under the dab, so it runs on over a bevel and stands upright on a
+wall; the default `"wrap"` bends with every face. A stroke's own `tip` wins over the `tips` of its brush.
+
+### Grass brushes (0.1.16)
+
+For grass painted as masses, not blade by blade. Pictures: `assets/alphas/grass_*`, `clover_patch_01` and `leaf_flower_01`, two per piece: `_shape` (silhouette, solid)
+and `_shade` (light and dark clumps inside it). `tools/import_grass_brushes.py` cuts them from F's separated pictures.
+
+| brush | label | use |
+|---|---|---|
+| `co_mang` | Cỏ mảng | the mass, in the dark green |
+| `co_mang_sang` | Cỏ mảng, lớp sáng | the same points, radius and `seed` in a lighter green: the light lands on its own mass |
+| `co_nhanh_le` | Nhánh cỏ lẻ | a few light sprigs on top, small |
+| `co_cum_dai` | Cụm cỏ dài | long blades, six tufts together |
+| `co_bui` | Bụi cỏ đứng | one of three single tufts |
+| `co_ba_la` | Mảng cỏ ba lá | clover |
+| `co_bui_ba_la` | Bụi cỏ có ba lá | a tuft with clover and sprigs |
+| `bui_la_hoa` | Bụi lá và hoa | broad leaves and flowers |
+
+The last five are accents with every leaf drawn: one or two on a mass are enough. They are drawn from the side, root at the bottom,
+so they stand upright on a wall and point to +Y on a top. They paint the lights only; on bare stone first lay the same dab in
+dark green with the picture's `_shape` (`"tip": "grass_tuft_03_shape"`).
+
+Paint clump by clump from back to front (dark, then light, then the next clump), each clump a slightly different light green;
+then the front ones stand out from those behind. To melt the border into the stone, first lay the same clumps a little larger in a
+colour between grass and stone at 30 to 40% opacity.
+
 Carving: `hp paint P --carve L10 --strokes '[...]'` cuts holes in any layer's alpha (default erase);
 add `"restore": true` to a stroke to paint it back, `--clear` to drop all cuts. Undo works.
 Web editor: Vẽ tay tool, mode Vẽ / Tẩy / Khoét / Trả lại, preset list with tip preview, "+ Đầu cọ" imports a picture.

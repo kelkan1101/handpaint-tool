@@ -15,6 +15,10 @@ A stroke is a dict, stored in a paint layer's params.strokes (or a layer's "carv
   step as a share of the brush width, default 0.25), "flow": 0..1 (each dab, default 1),
   "angle": degrees, "angle_jitter": 0..1, "size_jitter": 0..1, "scatter": 0..1,
   "follow": true (turn the tip with the stroke), "seed": int
+  "tips": [names]: each dab takes one of these by lot, so a row of dabs does not repeat (a stroke's own "tip" wins over a
+  preset's "tips"); "flip": true mirrors about half of the dabs left to right
+  "lay": "wrap" (default, the tip bends with the surface) or "flat" (the picture lies whole on the face under the dab's centre:
+  it runs on over a bevel without a break, ends where the surface turns away more than 65 degrees, and stands upright on a wall)
  carve strokes (layer "carve" list): "erase": true cuts the layer's alpha, "restore": true puts it back.
 
 Screen strokes are turned into pos strokes when they are added (hp paint), so a stored
@@ -36,11 +40,12 @@ ROOT = Path(__file__).resolve().parent.parent
 BRUSH_DIR = ROOT / "brushes"
 STROKE_FIELDS = {"space", "points", "radius", "color", "role", "opacity", "hardness", "erase", "restore",
                  "jitter", "camera", "res", "note", "brush", "tip", "spacing", "flow", "angle",
-                 "angle_jitter", "size_jitter", "scatter", "follow", "seed", "pressure", "mirror"}
+                 "angle_jitter", "size_jitter", "scatter", "follow", "seed", "pressure", "mirror", "tips", "flip", "lay"}
 BRUSH_FIELDS = ("tip", "hardness", "spacing", "flow", "opacity", "angle", "angle_jitter", "size_jitter",
-                "scatter", "follow", "jitter")
+                "scatter", "follow", "jitter", "tips", "flip", "lay")
 MAX_DABS = 4000
 MIRRORS = ("x", "y", "z")
+LAYS = ("wrap", "flat")
 
 
 # ------------------------------------------------------------------ brushes and tips
@@ -113,6 +118,8 @@ def resolve_brush(s: dict, project_root=None) -> dict:
     if pre is None:
         raise HPError("unknown_brush", f"no brush preset '{s['brush']}'", known=sorted(presets(project_root)))
     out = {k: v for k, v in pre.items() if k in BRUSH_FIELDS}
+    if s.get("tip"):                                      # the stroke names one picture: only that one
+        out.pop("tips", None)
     out.update(s)
     return out
 
@@ -163,6 +170,14 @@ def validate_stroke(s: dict, carve=False, project_root=None):
             raise HPError("bad_stroke", "mirror works only on 'pos' strokes")
     if s.get("brush"):
         resolve_brush(s, project_root)
+    if s.get("lay", "wrap") not in LAYS:
+        raise HPError("bad_value", f"unknown stroke lay '{s['lay']}'", known=list(LAYS))
+    if "tips" in s:
+        if not isinstance(s["tips"], list) or not s["tips"] or not all(isinstance(t, str) for t in s["tips"]):
+            raise HPError("bad_value", "stroke tips must be a list of tip names")
+        for t in s["tips"]:
+            if tip_path(t, project_root) is None:
+                raise HPError("unknown_tip", f"no brush tip '{t}'", known=tip_names(project_root))
     if s.get("tip") and tip_path(s["tip"], project_root) is None:
         raise HPError("unknown_tip", f"no brush tip '{s['tip']}'", known=tip_names(project_root))
 
@@ -256,7 +271,7 @@ def _sample_tip(tip, u, v):
 
 
 def _stamp_alpha(s, P_m, N, valid, size, project_root):
-    tip = load_tip(s.get("tip") or "round", project_root)
+    tips = [load_tip(t, project_root) for t in (s.get("tips") or [s.get("tip") or "round"])]
     r = float(s["radius"])
     hard = float(s.get("hardness", 0.6))
     flow = float(s.get("flow", 1.0))
@@ -284,6 +299,12 @@ def _stamp_alpha(s, P_m, N, valid, size, project_root):
     sizes = rr * (1 - sj * 0.6 * rng.random(nd))
     angs = ang0 + aj * np.pi * (rng.random(nd) * 2 - 1)
     offs = (rng.random(nd) * 2 - 1) * sc * rr
+    lot = np.random.default_rng([int(s.get("seed", 7)), 41])      # its own lot: strokes without tips or flip stay as they were
+    which = lot.integers(0, len(tips), nd)
+    for i in range(1, nd):                                # never the same picture twice in a row
+        if len(tips) > 1 and which[i] == which[i - 1]:
+            which[i] = (which[i] + 1) % len(tips)
+    side = np.where(lot.random(nd) < 0.5, -1.0, 1.0) if s.get("flip") else np.ones(nd)
     # pixels the whole stroke can touch
     pad = rr * (1 + sc) * 1.5
     if uvsp:
@@ -301,6 +322,7 @@ def _stamp_alpha(s, P_m, N, valid, size, project_root):
     if not len(ys):
         return np.zeros((size, size), np.float32)
     kq = np.ones(len(ys), np.float64)
+    flat = s.get("lay") == "flat" and not uvsp
     for i in range(nd):
         c = centres[i]
         t = tans[i] if tans is not None else None
@@ -321,7 +343,15 @@ def _stamp_alpha(s, P_m, N, valid, size, project_root):
             if not near.any():
                 continue
             qn, n = Q[near], Nq[near]
+            if flat:                                      # one frame for the whole dab, from the surface round its centre
+                d2 = ((qn - c) ** 2).sum(1)
+                mid = n[d2 <= max((0.25 * rad) ** 2, d2.min() * 1.0001)].mean(0)
+                mid /= max(np.linalg.norm(mid), 1e-9)
+                away = n @ mid < 0.42
+                n = np.broadcast_to(mid, n.shape)
             ref = t if (t is not None and follow) else np.where(np.abs(n[:, 2:3]) < 0.9, [[0, 0, 1.0]], [[1.0, 0, 0]])
+            if flat and not (t is not None and follow):   # upright on a wall, its foot down; seen from above on a top
+                ref = np.array([-mid[1], mid[0], 0.0]) if abs(mid[2]) < 0.9 else np.array([1.0, 0, 0])
             ref = np.broadcast_to(ref, qn.shape)
             ua = ref - (ref * n).sum(1, keepdims=True) * n
             ua /= np.maximum(np.linalg.norm(ua, axis=1, keepdims=True), 1e-9)
@@ -331,9 +361,11 @@ def _stamp_alpha(s, P_m, N, valid, size, project_root):
             v = (d * va).sum(1) / rad
             depth = np.abs((d * n).sum(1)) / rad
             u = np.where(depth < 0.75, u, 9.0)
+            if flat:
+                u = np.where(away, 9.0, u)
         ca, sa = np.cos(angs[i]), np.sin(angs[i])
         ur, vr = u * ca + v * sa, -u * sa + v * ca
-        val = _sample_tip(tip, ur, vr)
+        val = _sample_tip(tips[which[i]], ur * side[i], vr)
         dist = np.sqrt(ur * ur + vr * vr)
         if hard < 0.999:  # hardness 1 keeps the tip's own shape (square corners)
             val = val * (1 - np.clip((dist - hard) / max(1 - hard, 1e-3), 0, 1))
@@ -357,7 +389,7 @@ def stroke_alpha(s: dict, P_m: np.ndarray, valid: np.ndarray, size: int, noise=N
         a1 = stroke_alpha(m, P_m, valid, size, noise, N, project_root)
         a2 = stroke_alpha(m2, P_m, valid, size, noise, N, project_root)
         return 1 - (1 - a1) * (1 - a2)
-    if s.get("tip") and (N is not None or s.get("space") == "uv"):
+    if (s.get("tip") or s.get("tips")) and (N is not None or s.get("space") == "uv"):
         a = _stamp_alpha(s, P_m, N, valid, size, project_root)
     else:
         a = _capsule_alpha(s, P_m, valid, size, noise)

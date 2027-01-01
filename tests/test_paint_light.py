@@ -63,6 +63,61 @@ class PaintLightTests(unittest.TestCase):
                                                           "tip": "no_such_tip", "color": "#00ff00"}))
         self.assertEqual(d.get("error"), "unknown_tip")
 
+    # ------------------------------------------------------------ grass brushes
+    def test_grass_brushes_and_their_pictures(self):
+        from handpaint.paint import load_tip, presets
+        pre = presets()
+        for k in ("co_mang", "co_mang_sang", "co_nhanh_le", "co_cum_dai", "co_bui", "co_ba_la", "co_bui_ba_la", "bui_la_hoa"):
+            self.assertTrue(pre[k]["label"])
+            for t in pre[k].get("tips") or [pre[k]["tip"]]:
+                a = load_tip(t)
+                self.assertEqual(a.shape[0], a.shape[1], t)
+                self.assertGreater(a.max(), .95, t)
+                self.assertLessEqual(a.shape[0], 1024, t)
+                self.assertEqual(max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()), 0, t)     # a free rim
+        for a, b in zip(pre["co_mang"]["tips"], pre["co_mang_sang"]["tips"]):        # the light lies on its own mass
+            self.assertLess((load_tip(b) > load_tip(a) + .02).mean(), 1e-4)
+
+    def _plane(self, n=256):
+        y, x = np.mgrid[:n, :n].astype(np.float32) / n
+        P = np.stack([x, 1 - y, np.zeros_like(x)], -1)
+        return P, np.broadcast_to(np.float32([0, 0, 1]), P.shape), np.ones((n, n), bool)
+
+    def test_tips_by_lot_flip_and_lay(self):
+        from handpaint.paint import stroke_alpha, validate_stroke
+        from handpaint.project import HPError
+        P, N, ok_ = self._plane()
+        base = {"space": "pos", "points": [[.2, .5, 0], [.8, .5, 0]], "radius": .09, "spacing": 1, "hardness": 1, "color": "#00ff00"}
+        one = stroke_alpha(dict(base, tip="grass_cover_02_shape"), P, ok_, 256, N=N)
+        two = stroke_alpha(dict(base, tips=["grass_cover_02_shape", "grass_sprig_01_shape"]), P, ok_, 256, N=N)
+        flip = stroke_alpha(dict(base, tip="grass_cover_02_shape", flip=True), P, ok_, 256, N=N)
+        self.assertGreater(np.abs(one - two).mean(), .005)
+        self.assertGreater(np.abs(one - flip).mean(), .005)
+        np.testing.assert_array_equal(two, stroke_alpha(dict(base, tips=["grass_cover_02_shape", "grass_sprig_01_shape"]),
+                                                        P, ok_, 256, N=N))
+        own = stroke_alpha(dict(base, brush="co_mang", tip="round"), P, ok_, 256, N=N)     # a stroke's own tip wins
+        np.testing.assert_array_equal(own, stroke_alpha(dict(base, brush="co_mang", tips=["round"]), P, ok_, 256, N=N))
+        for bad in ({"tips": []}, {"tips": "round"}, {"tips": ["no_such_tip"]}, {"lay": "sideways"}):
+            with self.assertRaises(HPError):
+                validate_stroke(dict(base, **bad))
+
+    def test_flat_lay_runs_over_a_bevel_and_stands_upright(self):
+        from handpaint.paint import load_tip, stroke_alpha
+        P, N, ok_ = self._plane()
+        d = {"space": "pos", "points": [[.5, .5, 0]], "radius": .3, "hardness": 1, "tip": "grass_cover_02_shape", "color": "#00ff00"}
+        level = stroke_alpha(dict(d, lay="flat"), P, ok_, 256, N=N)
+        np.testing.assert_allclose(level, stroke_alpha(d, P, ok_, 256, N=N), atol=1e-6)
+        bend = N.copy()
+        bend[:, 160:] = np.float32([.6, 0, .8])           # shading turns 37 degrees at a bevel, the place stays
+        np.testing.assert_allclose(stroke_alpha(dict(d, lay="flat"), P, ok_, 256, N=bend), level, atol=1e-6)
+        self.assertGreater(np.abs(stroke_alpha(d, P, ok_, 256, N=bend) - level).max(), .5)
+        y, x = np.mgrid[:256, :256].astype(np.float32) / 256
+        wall = np.stack([x, np.zeros_like(x), 1 - y], -1)   # seen from the front: x to the right, z up
+        got = stroke_alpha(dict(d, points=[[.5, 0, .5]], lay="flat"), wall, ok_, 256,
+                           N=np.broadcast_to(np.float32([0, -1, 0]), wall.shape))
+        np.testing.assert_allclose(got, level, atol=1e-5)
+        self.assertGreater(load_tip("grass_cover_02_shape").mean(), .1)
+
     def _paint_diff(self, stroke):
         P = self.fresh()
         ok("evaluate", P)

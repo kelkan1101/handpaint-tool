@@ -1283,7 +1283,9 @@ function stampPreview(hit, ev) {
       const aj = b?.angle_jitter || 0;
       sctx.rotate((b?.angle || 0) * Math.PI / 180 + (Math.random() * 2 - 1) * aj * Math.PI);
       const sj = 1 - (b?.size_jitter || 0) * 0.6 * Math.random();
-      sctx.drawImage(painting.stamp, -rad * sj, -rad * sj, rad * 2 * sj, rad * 2 * sj);
+      if (b?.flip && Math.random() < 0.5) sctx.scale(-1, 1);
+      const st = painting.stamps?.length ? painting.stamps[Math.floor(Math.random() * painting.stamps.length)] : painting.stamp;
+      sctx.drawImage(st, -rad * sj, -rad * sj, rad * 2 * sj, rad * 2 * sj);
       sctx.restore();
     } else {
       sctx.fillStyle = previewColor();
@@ -1314,6 +1316,7 @@ async function startStroke(ev) {
   if (b && API.tipSrc) {
     const p = painting;
     tipMask(b.tip).then((m) => { p.stamp = tinted(m, previewColor()); }).catch(() => {});
+    if (b.tips?.length > 1) Promise.all(b.tips.map(tipMask)).then((ms) => { p.stamps = ms.map((m) => tinted(m, previewColor())); }).catch(() => {});
   }
   addPaintPoint(ev);
 }
