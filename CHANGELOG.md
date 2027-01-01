@@ -4,7 +4,7 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 
 ## 0.1.14 (01/01/2027) - chiselled hand-painted rock
 
-On a branch; not on main until F says so. Built on 0.1.13, so merging this brings 0.1.13 with it.
+On main since 01/01/2027, together with 0.1.13.
 
 Added
 - Smart material `chisel_rock` ("Đá đẽo vẽ tay"), after F's rock picture. 20 layers, four of them switched off: a wide and
