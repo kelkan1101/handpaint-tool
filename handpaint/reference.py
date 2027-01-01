@@ -502,6 +502,81 @@ def _quant_colors(lab_px, qs=(0.1, 0.3, 0.5, 0.7, 0.9)):
     return np.array(res)
 
 
+_LUM = np.array([0.299, 0.587, 0.114])
+
+
+def _steps4(v):
+    """Four tones of a set of luminances, light to dark (1D k-means)."""
+    c = np.quantile(v, [0.95, 0.65, 0.35, 0.08])
+    v = np.sort(v)
+    for _ in range(40):
+        cut = np.searchsorted(v, (c[:-1] + c[1:])[::-1] / 2)
+        new = np.array([x.mean() if len(x) else c[3 - i] for i, x in enumerate(np.split(v, cut))])[::-1]
+        if np.allclose(new, c, atol=1e-5):
+            break
+        c = new
+    return c
+
+
+def _line_width(L, ok, height, edge):
+    """Mean width of the thin dark lines, as a share of the object's height in pixels; None when there are none."""
+    from scipy import ndimage as ndi
+    s = max(0.012 * height, 1.5)
+    w = ndi.gaussian_filter(ok.astype(np.float32), s)
+    around = ndi.gaussian_filter(L * ok, s) / np.maximum(w, 1e-3)
+    line = ok & (L < 0.84 * around) & (ndi.distance_transform_edt(np.pad(ok, 1))[1:-1, 1:-1] > edge)
+    d = ndi.distance_transform_edt(line)
+    mid = line & (d >= ndi.maximum_filter(d, 3) - 1e-3) & (d < 0.02 * height)
+    if mid.sum() < 30:
+        return None
+    return float((2 * d[mid] - 1).mean() / height)
+
+
+def _tone_metrics(rrgb, rkeep, tex, sel, project, B):
+    """Light steps and line width of the picture against the texels seen from the four sides."""
+    from scipy import ndimage as ndi
+    Lr = rrgb @ _LUM
+    lab = rgb_to_lab(rrgb)
+    hue = np.arctan2(lab[..., 2], lab[..., 1])
+    main = np.median(hue[rkeep])
+    keep = rkeep & ((np.abs(np.angle(np.exp(1j * (hue - main)))) < 0.7) | (np.hypot(lab[..., 1], lab[..., 2]) < 6))      # not the grass
+    ys = np.nonzero(rkeep)[0]
+    hr = float(ys.max() - ys.min() + 1)
+    flat = keep & (ndi.gaussian_gradient_magnitude(Lr, 1.5) < 0.02) & (ndi.distance_transform_edt(rkeep) > 0.01 * hr)
+    N, Lt = B.normal(), tex @ _LUM
+    ao = B.scalar("ao") if B.has("ao") else np.ones_like(Lt)
+    seen = sel & (N[..., 2] > -0.3) & (ao > 0.3)
+    if flat.sum() < 200 or seen.sum() < 200:
+        return None
+    a, b = _steps4(Lr[flat][:: max(1, flat.sum() // 200000)]), _steps4(Lt[seen][:: max(1, seen.sum() // 200000)])
+    size = project.data["mesh"].get("size") or project.data["mesh"].get("bbox_size")
+    P = B.raw("position")[..., :3] * np.array(size, np.float32)
+    d = np.linalg.norm(P[:, 1:] - P[:, :-1], axis=-1)[sel[:, 1:] & sel[:, :-1]]
+    ht = float(size[2]) / max(float(np.median(d)), 1e-6)   # the object's height in texels
+    wr, wt = _line_width(Lr, keep, hr, 0.02 * hr), _line_width(Lt, sel, ht, 3)
+    pc = lambda w: None if w is None else round(100 * w, 2)  # noqa: E731
+    return {"tone_steps": {"ref": [round(float(x / a[0]), 3) for x in a], "texture": [round(float(x / b[0]), 3) for x in b]},
+            "top_tone": {"ref": round(float(a[0]), 3), "texture": round(float(b[0]), 3)},
+            "line_width_pct_of_height": {"ref": pc(wr), "texture": pc(wt)}}
+
+
+def _tone_hints(m, layers):
+    gens = {(l["params"].get("recipe") or {}).get("gen"): l["id"] for l in layers if l["type"] == "image"}
+    out = []
+    a, b = m["tone_steps"]["ref"], m["tone_steps"]["texture"]
+    for i, n in ((1, "second"), (2, "third"), (3, "darkest")):
+        if abs(b[i] - a[i]) > 0.05:
+            role = {1: "base", 2: "shadow", 3: "cavity"}[i]
+            how = f"palette {role}" if "chisel_light" in gens else "palette shadow / form_light shadow_amount"
+            out.append(f"the {n} light step is {b[i]:.2f} of the top against {a[i]:.2f} in the picture: "
+                       f"{'darken' if b[i] > a[i] else 'lighten'} {how}")
+    wr, wt = m["line_width_pct_of_height"]["ref"], m["line_width_pct_of_height"]["texture"]
+    if wr and wt and not 0.67 < wt / wr < 1.5:
+        at = next((f"layer {gens[g]} recipe width" for g in ("chisel_grooves", "chisel_facets", "std_line") if g in gens), "the line layers' width")
+        out.append(f"dark lines are {wt:.2f}% of the height against {wr:.2f}% in the picture: {'lower' if wt > wr else 'raise'} {at}")
+    return out
+
+
 def compare(project, set_name: str, material: str, image, crop=None, size_m=1.0, out_png=None,
             evaluate=True) -> dict:
     from PIL import Image
@@ -557,6 +632,10 @@ def compare(project, set_name: str, material: str, image, crop=None, size_m=1.0,
     if abs(ct - cr) > 5:
         hints.append(f"colour is {'stronger' if ct > cr else 'greyer'} than the picture: adjust palette saturation "
                      "or color_variation sat_amount")
+    tone = _tone_metrics(rrgb, rkeep, tex, sel, project, B)
+    if tone:
+        metrics.update(tone)
+        hints += _tone_hints(tone, st.data["layers"])
     # accents: share of texels nearest each accent colour (vs the main palette steps)
     acc_out = []
     stack_layers = st.data["layers"]

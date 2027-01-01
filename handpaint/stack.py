@@ -205,6 +205,9 @@ class Stack:
                  "opacity": DEFAULT_OPACITY.get(ltype, 1.0) if opacity is None else opacity,
                  "blend": blend or DEFAULT_BLEND.get(ltype, "normal"), "mask": mask, "params": p}
         self._check_layer(layer)
+        if index is not None:
+            from .mask_nodes import bind
+            bind(layer, self.data["layers"][:index])
         if index is None:
             self.data["layers"].append(layer)
         else:
@@ -288,6 +291,11 @@ class Stack:
             from .evaluate import validate_mask
             validate_mask(layer["mask"], self.materials())
 
+        from .mask_nodes import bind
+        layers = (self.data or {}).get("layers", [])
+        at = next((i for i, l in enumerate(layers) if l is layer or l["id"] == layer.get("id")), len(layers))
+        bind(layer, layers[:at])
+
     def find(self, lid):
         self.ensure()
         for i, l in enumerate(self.data["layers"]):
@@ -339,11 +347,21 @@ class Stack:
         self._save(op, prev)
         return out
 
+    def _order_or_back(self, prev):
+        """Refuse an edit that takes a layer away from under a mask that reads it."""
+        from .mask_nodes import check_order
+        try:
+            check_order(self.data["layers"])
+        except HPError:
+            self.data = prev
+            raise
+
     def remove(self, lid):
         self.p.require_draft()
         prev = copy.deepcopy(self.data)
         i, layer = self.find(lid)
         self.data["layers"].pop(i)
+        self._order_or_back(prev)
         self._save(f"layer remove {layer['id']}", prev)
         return layer
 
@@ -354,6 +372,7 @@ class Stack:
         self.data["layers"].pop(i)
         to = max(0, min(to, len(self.data["layers"])))
         self.data["layers"].insert(to, layer)
+        self._order_or_back(prev)
         self._save(f"layer move {layer['id']} to {to}", prev)
         return layer
 

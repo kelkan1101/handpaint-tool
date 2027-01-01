@@ -173,10 +173,12 @@ def save_from(project, set_name: str, as_name: str, label=None, description=None
     if tmp.exists():
         shutil.rmtree(tmp)
     (tmp / "images").mkdir(parents=True)
+    from .mask_nodes import names_for_ids
     for l in st.data["layers"]:
         out = {k: copy.deepcopy(l[k]) for k in ("name", "type", "enabled", "opacity", "blend", "mask", "params")}
         if l.get("material_params"):
             out["material_params"] = copy.deepcopy(l["material_params"])
+        names_for_ids(out, st.data["layers"])
         if l["type"] == "crack_lines" and l["params"].get("auto") and not keep_uv:
             out["params"]["lines"] = []              # drawn again on the target
             layers.append(out)
@@ -464,6 +466,10 @@ def apply(project, set_name: str, name: str, mapping: dict | None = None, keep_s
         if k != 1.0 and e.get("scale_noise"):
             for key in NOISE_SIZES.get(spec["type"], []):
                 layer["params"][key] = round(float(layer["params"][key]) * k, 5)
+        if k != 1.0:
+            from .mask_nodes import scaled
+            scaled(layer.get("mask"), k)
+            scaled(layer["params"].get("source"), k)
         st._check_layer(layer)
         st.data["layers"].append(layer)
         made.append(lid)

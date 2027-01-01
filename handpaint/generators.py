@@ -75,6 +75,9 @@ for _g, _p in _W_PRESETS.items():
 from .standard import FN as _STD_FN, GENS as _STD  # noqa: E402
 
 GENERATORS.update(_STD)
+from .chisel import FN as _CH_FN, GENS as _CH, check as _ch_check  # noqa: E402
+
+GENERATORS.update(_CH)
 MATERIAL_KEYS = {g: v[2] for g, v in GENERATORS.items()}
 
 
@@ -108,6 +111,8 @@ def validate(recipe, materials):
         for x in v if isinstance(v, list) else [v]:
             if isinstance(x, str) and x.startswith("#"):
                 _hex(x)
+    if r["gen"] in _CH:
+        _ch_check(r)
     if r["gen"] == "cracks" and r["start_on"] not in (None, "edges"):
         raise HPError("bad_recipe", "cracks start_on is null or \"edges\"")
 
@@ -762,6 +767,7 @@ _FN = {"rust_variation": gen_rust_variation, "face_patches": gen_face_patches,
        "edge_highlight_mesh": gen_edge_highlight_mesh, "edge_line": gen_edge_line,
        "brush_patches": gen_brush_patches, "hand_line": gen_hand_line}
 _FN.update(_STD_FN)
+_FN.update(_CH_FN)
 for _g in _W_PRESETS:
     from .weathering import gen_weathering as _gw  # noqa: E402
     _FN[_g] = _gw

@@ -345,7 +345,7 @@ function panelLayers(P) {
         ${(l.carve || []).length ? `<p class="muted small">${l.carve.length} nét khoét trên lớp này (công cụ Cọ, kiểu “Khoét layer”).</p>` : ''}
         ${l.material_params ? `<p class="muted small">Riêng từng material: ${esc(Object.keys(l.material_params).join(', '))}</p>` : ''}
         ${STD_KNOBS[l.params?.recipe?.gen] ? `<div class="cl">
-          ${STD_KNOBS[l.params.recipe.gen].map(([k, label, min, max, step, unit = '']) => `<div class="slider needs-draft"><span>${label}</span><input type="range" data-rp="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${l.params.recipe[k]}"><span class="v">${l.params.recipe[k]}${unit}</span></div>`).join('')}
+          ${STD_KNOBS[l.params.recipe.gen].map(([k, label, min, max, step, unit = '']) => Array.isArray(min) ? `<div class="row needs-draft"><span>${label}</span><select data-rp="${k}" data-t="str">${min.map(([v, t]) => `<option value="${v}" ${l.params.recipe[k] === v ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : `<div class="slider needs-draft"><span>${label}</span><input type="range" data-rp="${k}" data-unit="${unit}" min="${min}" max="${max}" step="${step}" value="${l.params.recipe[k]}"><span class="v">${l.params.recipe[k]}${unit}</span></div>`).join('')}
           ${l.params.kind === 'mask' ? pick('role', 'Màu lấy từ', ROLES.map((r) => [r, ROLE_VN[r]])) + slide('from_below', 'Pha màu bên dưới', 0, 1, 0.05) : ''}
         </div>` : ''}
         ${l.type === 'image' && l.params?.recipe ? `<p class="muted small">Lớp tự sinh (${esc(l.params.recipe.gen)}) từ bake và mesh: sửa recipe rồi Lưu thông số là tính lại; smart material dựng lại lớp này trên model khác.</p>` : ''}
@@ -393,8 +393,9 @@ function panelLayers(P) {
         r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ [r.dataset.lp]: num ? parseFloat(r.value) : r.value })]);
       });
       body.querySelectorAll('[data-rp]').forEach((r) => {
-        r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
-        r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ recipe: { ...l.params.recipe, [r.dataset.rp]: parseFloat(r.value) } })]);
+        const text = r.dataset.t === 'str';
+        if (!text) r.oninput = () => { r.nextElementSibling.textContent = r.value + r.dataset.unit; };
+        r.onchange = () => edit(['layer', 'update'], [l.id, '--set', S.set, '--params', JSON.stringify({ recipe: { ...l.params.recipe, [r.dataset.rp]: text ? r.value : parseFloat(r.value) } })]);
       });
       body.querySelectorAll('.lv').forEach((b) => { b.onclick = () => edit(['crack', 'level'], [b.dataset.lv, '--set', S.set, '--layer', l.id]); });
       const bk = body.querySelector('.bake');
@@ -776,6 +777,7 @@ async function panelLibrary(P) {
 }
 
 // the few numbers worth a slider in the layers of the standard library (std_*); the rest stays in the recipe
+const LIGHT_VN = [['mixed', 'Một hướng, mặt sau không tối'], ['one', 'Một hướng cố định'], ['view4', 'Bốn phía như nhau']];
 const STD_KNOBS = {
   std_form: [['radius', 'Độ rộng khối', 0.01, 0.3, 0.005, ' m'], ['breakup', 'Độ loang', 0, 1, 0.05]],
   std_part_tone: [['value', 'Lệch sáng tối', 0, 0.6, 0.01], ['warm', 'Lệch ấm lạnh', 0, 0.2, 0.005], ['seed', 'Kiểu chia', 1, 99, 1]],
@@ -786,6 +788,12 @@ const STD_KNOBS = {
   std_glaze: [['amount', 'Đậm nhạt', 0, 0.5, 0.01], ['streaks', 'Vệt chảy', 0, 0.3, 0.005]],
   std_strokes: [['size', 'Cỡ mảng cọ', 0.02, 0.5, 0.005, ' m'], ['amount', 'Độ đậm', 0, 0.5, 0.01]],
   std_cover: [['coverage', 'Độ phủ', 0, 0.95, 0.01], ['min_width', 'Chừa mặt hẹp hơn', 0, 1.5, 0.02, ' m'], ['overhang', 'Rủ qua mép', 0, 0.2, 0.005, ' m']],
+  chisel_light: [['light', 'Kiểu đèn', LIGHT_VN], ['azimuth', 'Hướng đèn', 0, 360, 5, '°'], ['vary', 'Lệch giữa các mặt', 0, 0.5, 0.02]],
+  chisel_facets: [['light', 'Kiểu đèn', LIGHT_VN], ['size', 'Cỡ mảng đẽo', 0.05, 1, 0.01, ' m'], ['cracks', 'Tỉ lệ cạnh thành nứt', 0, 1, 0.05], ['tone', 'Lệch sáng giữa mảng', 0, 0.3, 0.01], ['stamps', 'Vết nứt từ alpha, mỗi m²', 0, 6, 0.1], ['stamp_size', 'Chiều dài vết nứt', 0.05, 1, 0.01, ' m'], ['facet_seed', 'Kiểu chia', 1, 99, 1]],
+  chisel_strokes: [['size', 'Cỡ nét cọ', 0.01, 0.15, 0.002, ' m'], ['cover', 'Độ dày nét', 0, 4, 0.05], ['amount', 'Lệch màu', 0, 3, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Kiểu rải', 1, 99, 1]],
+  chisel_stamp: [['count', 'Số chỗ', 0, 6, 1], ['size', 'Cỡ', 0.1, 1.5, 0.05, ' m'], ['amount', 'Độ đậm', 0, 1.5, 0.05], ['seed', 'Vị trí', 1, 99, 1]],
+  chisel_grooves: [['light', 'Kiểu đèn', LIGHT_VN], ['width', 'Độ rộng nét mực', 0.001, 0.03, 0.0005, ' m'], ['shadow', 'Độ rộng bóng', 0.005, 0.1, 0.0025, ' m'], ['bevel', 'Độ rộng mép sáng', 0.002, 0.04, 0.001, ' m']],
+  chisel_edges: [['width', 'Độ rộng', 0.001, 0.03, 0.0005, ' m'], ['uneven', 'Rộng hẹp', 0, 1, 0.05], ['chips', 'Mẻ góc, mỗi m', 0, 10, 0.2], ['chip_size', 'Cỡ mẻ', 0.01, 0.2, 0.005, ' m'], ['seed', 'Kiểu mẻ', 1, 99, 1]],
 };
 
 // Smart material: the whole layer stack, saved once, put on another model after import + bake

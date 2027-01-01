@@ -59,6 +59,9 @@ def blend(base, top, mode):
 def validate_mask(m, materials):
     if not isinstance(m, dict):
         raise HPError("bad_mask", "a mask is a JSON object")
+    from . import mask_nodes
+    if mask_nodes.validate(m):
+        return
     if "bake" in m:
         if m["bake"] not in BAKE_SCALARS:
             raise HPError("bad_mask", f"unknown bake source '{m['bake']}'", known=BAKE_SCALARS)
@@ -75,27 +78,33 @@ def validate_mask(m, materials):
     elif "value" in m:
         pass
     else:
-        raise HPError("bad_mask", "mask needs one of: bake, material, op, value")
+        raise HPError("bad_mask", "mask needs one of: bake, material, op, value, noise, alpha, layer")
 
 
-def mask_value(m, bakes: Bakes, materials):
+def mask_value(m, bakes: Bakes, materials, ctx=None):
     if m is None:
         return None
-    if "bake" in m:
-        v = bakes.scalar(m["bake"])
+    from . import mask_nodes
+    own = mask_nodes.source(m, bakes, ctx)
+    filt = (lambda x: mask_nodes.apply_filters(x, m, bakes, ctx)) if m.get("filter") else (lambda x: x)
+    if own is not None:
+        lo, hi = m.get("levels", [0.0, 1.0])
+        v = levels(filt(own), lo, hi, m.get("gamma", 1.0))
+    elif "bake" in m:
+        v = filt(bakes.scalar(m["bake"]))
         lo, hi = m.get("levels", [0.0, 1.0])
         v = levels(v, lo, hi, m.get("gamma", 1.0))
     elif "material" in m:
         mats = m["material"] if isinstance(m["material"], list) else [m["material"]]
         idx = [materials.index(x) for x in mats]
-        v = np.isin(bakes.material_index(), idx).astype(np.float32)
+        v = filt(np.isin(bakes.material_index(), idx).astype(np.float32))
     elif "op" in m:
-        vals = [mask_value(x, bakes, materials) for x in m["inputs"]]
+        vals = [mask_value(x, bakes, materials, ctx) for x in m["inputs"]]
         v = vals[0]
         for w in vals[1:]:
             v = {"multiply": v * w, "add": v + w, "subtract": v - w,
                  "max": np.maximum(v, w), "min": np.minimum(v, w)}[m["op"]]
-        v = np.clip(v, 0, 1)
+        v = filt(np.clip(v, 0, 1))
         if "levels" in m:
             lo, hi = m["levels"]
             v = levels(v, lo, hi, m.get("gamma", 1.0))
@@ -116,13 +125,13 @@ def _bake_scalar(bakes, name):
         raise HPError("missing_map", f"map '{name}' is not available: {e}")
 
 
-def tone_layer(p, bakes, materials, below, role, H, W):
+def tone_layer(p, bakes, materials, below, role, H, W, ctx=None):
     """Paint light or shadow into the colours below from a map (usually a PBR map), in flat steps.
     amount > 0 lightens toward white, < 0 darkens; tint pulls the result toward a palette role,
     so shadows go cool/brown and lights go warm the way they are painted by hand."""
     src = p.get("source")
     if isinstance(src, dict):
-        v = mask_value(src, bakes, materials)
+        v = mask_value(src, bakes, materials, ctx)
     else:
         v = _bake_scalar(bakes, str(src))
     lo, hi = p.get("levels") or [0.0, 1.0]
@@ -439,7 +448,7 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
         return color_light(p, bakes, below, role, ctx, H, W)
 
     if t == "tone":
-        return tone_layer(p, bakes, materials, below, role, H, W)
+        return tone_layer(p, bakes, materials, below, role, H, W, ctx)
 
     if t == "image":
         img = load_layer_image(p.get("file", ""), (ctx or {}).get("set_dir"), H, W)
@@ -463,7 +472,8 @@ def gen_layer(layer, stack_data, bakes: Bakes, materials, below, ctx=None):
             return finish.thickness_glow(p, bakes, below, role, H, W, light_dir)
         if t == "slope_blur":
             _noise_ctx(ctx, bakes)
-            return finish.slope_blur(p, bakes, materials, role, ctx, H, W, mask_value, _noise_ctx)
+            return finish.slope_blur(p, bakes, materials, role, ctx, H, W,
+                                      lambda m, b, mt: mask_value(m, b, mt, ctx), _noise_ctx)
         if t == "stylize":
             return finish.stylize(p, bakes, below, H, W)
         return finish.final_pass(p, bakes, below, role, ctx, H, W, _noise_ctx)
@@ -671,6 +681,9 @@ def _brings_colour(layer):
     return not (layer["type"] == "image" and layer.get("params", {}).get("kind") in ("light", "mask"))
 
 
+_GREY = np.array([0.299, 0.587, 0.114], np.float32)
+
+
 def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, ctx=None):
     """Composite the stack. Returns (rgb, steps) where steps is [(layer, rgb_after)]."""
     H = W = bakes.size
@@ -679,21 +692,29 @@ def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, c
     steps = []
     skip = ctx.get("skip_types") or ()
     near = _padding_source(bakes, ctx)
+    from .mask_nodes import layer_nodes
+    read = {n["layer"] for l in stack_data["layers"] for n in layer_nodes(l)}      # layers whose cover a mask reads
+    covers = ctx["covers"] = {}
     for layer in stack_data["layers"]:
-        if not layer.get("enabled", True):
-            continue
-        if layer["type"] in skip:
-            continue
-        if solo is not None and layer["id"] not in solo:
+        shown = layer.get("enabled", True) and layer["type"] not in skip and (solo is None or layer["id"] in solo)
+        if not shown and layer["id"] not in read:
             continue
         rgb, a = gen_layer(layer, stack_data, bakes, materials, out, ctx)
         rgb, a = _material_overrides(layer, stack_data, bakes, materials, out, ctx, rgb, a)
-        mv = mask_value(layer.get("mask"), bakes, materials)
+        mv = mask_value(layer.get("mask"), bakes, materials, ctx)
         if mv is not None:
             a = a * mv
         cv = layer_carve(layer, bakes, ctx)
         if cv is not None:
             a = a * cv
+        if layer["id"] in read:
+            covers[layer["id"], "alpha"] = np.clip(a, 0, 1).astype(np.float32)
+            own = rgb if layer["type"] != "image" or layer["params"].get("kind") != "light" else \
+                load_layer_image(layer["params"].get("file", ""), ctx.get("set_dir"), H, W)[..., :3]
+            covers[layer["id"], "grey"] = (own * _GREY).sum(-1).astype(np.float32)
+            covers[layer["id"], "result"] = (out * _GREY).sum(-1)
+        if not shown:
+            continue
         a = (a * float(layer.get("opacity", 1.0)))[..., None]
         delta = (blend(out, rgb, layer.get("blend", "normal")) - out) * a
         if near is not None and not _brings_colour(layer):
@@ -704,6 +725,8 @@ def evaluate(stack_data, bakes: Bakes, materials, keep_steps=False, solo=None, c
             outside, iy, ix = near
             delta[outside] = delta[iy, ix]
         out = np.clip(out + delta, 0, 1)
+        if layer["id"] in read:
+            covers[layer["id"], "result"] = (out * _GREY).sum(-1)
         if keep_steps:
             steps.append((layer, out.copy()))
     knobs = (ctx or {}).get("knobs")

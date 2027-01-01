@@ -630,6 +630,51 @@ tuned on the FieldKit rust sample (about 30 % touched, 13 % past half strength).
 **FieldKit 01** library synced from the `codex/handpaint-020-fieldkit` branch: 28 BaseColor textures, 4 masks,
 28 palette presets (`hp01_*`), see `FIELDKIT.md`. The 0.2.0 ink bake stays on that branch.
 
+## Chiselled rock (0.1.14, 01/01/2027)
+
+```
+bash hp smart apply chisel_rock X.hpp
+bash hp ref compare X.hpp --image rock.png --material M_Rock
+```
+
+`chisel_rock` paints rock the way it is painted by hand: one tone per flat face, strokes down the face, facets with a few cracks,
+grooves in three parts. It reads the flat faces of the low poly, so the shape has to be in the mesh: big cut planes and real
+grooves. Bake `ao`, `normal_os`, `position` and `id`; a high poly helps the grooves.
+
+What to turn (layer, recipe value):
+
+| To get | Change |
+|---|---|
+| another light | `light` in every chisel_* layer: `mixed` (default, one side, back not dark), `one`, `view4` |
+| fewer or more facets | 04 and 07 `chisel_facets`: `size` (both layers alike), `facet_seed` |
+| fewer or more cracks | 07: `cracks` 0..1 (borders that open), `stamps` per m2 (cracks from pictures) |
+| cracks with all their branches | 07: `stamp_tips` = `crack_full`; `crack_branching` and `crack_angular` work too |
+| stronger or calmer strokes | 05 `chisel_strokes`: `amount`, `cover`, `size` |
+| uneven edge light with chips | switch 10 on and 10b off |
+| a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01` or `stamp_rubble_01` |
+| colours | the palette: light = top, base = lit, shadow = half, cavity = turned away, wear = violet rim, ink, edge |
+
+Faces: triangles within `angle` degrees form one face; faces under `min_area` or `min_width` are bevels and go to the face next to
+them. Sizes are metres for a block of about 2 m across its box and are scaled when the material is applied.
+
+### Mask nodes
+
+Besides `bake`, `material`, `op` and `value`, a mask (and the `source` of `tone` and `slope_blur`) can be:
+
+```
+{"noise": "fbm" | "cells" | "streaks" | "spots", "scale": 0.1, "octaves": 3, "seed": 1, "stretch": [1, 1, 1]}
+{"alpha": "paint_patches", "tile": 0.9}                 a library alpha from three sides, no UV seams; tile in metres
+{"layer": "L4", "read": "alpha" | "grey" | "result"}    a layer below, by id or name; it may be switched off
+```
+
+Any node takes `levels`, `gamma`, `invert`, `steps`, and before those a list of filters, in metres:
+
+```
+"filter": [{"blur": 0.01}, {"warp": 0.02, "scale": 0.1}, {"slope_blur": 0.02, "scale": 0.03, "mode": "min"}]
+```
+
+`slope_blur` with `min` eats into the edge of a mask, `max` lets it run out, `avg` smears it.
+
 ## Tests
 
 `hp selftest` runs the test suite in `tests/` (about 1 minute, standard library only, nothing to install).

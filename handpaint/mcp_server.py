@@ -111,7 +111,7 @@ TOOLS = [
     ("layer_move", "Move a layer to a new index (0 = bottom).",
      _obj({"set": S_SET, "layer_id": {"type": "string"}, "to": {"type": "integer"}, "preview": S_PREVIEW},
           ["layer_id", "to"])),
-    ("mask_set", "Set a layer mask (node tree JSON) or null to remove it.",
+    ("mask_set", "Set a layer mask (node tree JSON: bake, material, op, value, noise, alpha, layer, with filters; README Mask nodes) or null to remove it.",
      _obj({"set": S_SET, "layer_id": {"type": "string"}, "mask": {"type": ["object", "null"]},
            "preview": S_PREVIEW}, ["layer_id", "mask"])),
     ("palette_get", "Palette colours per material and role.", _obj({"set": S_SET})),

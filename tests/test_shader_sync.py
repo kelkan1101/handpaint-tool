@@ -124,7 +124,7 @@ def palettes():
 def cases():
     for i, (pal, knobs) in enumerate(palettes()):
         raw = shader.cel_raw({"palettes": {"m": pal}, "layers": []}, ["m"], knobs)["m"]
-        r = shader.cel_resolve(raw, {"cel_shadow_mix": (0, 0, 0.5)[i % 3], "cel_bands": (2, 3)[i % 2]})
+        r = {**shader.cel_resolve(raw, {"cel_shadow_mix": (0, 0, 0.5)[i % 3], "cel_bands": (2, 3)[i % 2]}), "base": pal["base"]}
         for cel in (0, 1):
             yield {"uCelOn": cel, "uCelWrap": r["wrap"], "uCelBands": r["bands"], "uCelSoft": r["softness"],
                    "uCelShadowRatio": np.array(r["shadow_ratio"]), "uCelLightRatio": np.array(r["light_ratio"]),
@@ -134,6 +134,17 @@ def cases():
 
 
 PY_GAP = {"rtol": 5e-3, "atol": 1e-3}  # the shaders widen each step by 1e-4 (hard steps never divide by 0), shader.py does not: under one level of 255
+
+
+def assert_paint(got, want, r):
+    """Within PY_GAP, or under one level of 255 on screen: a base with almost no blue turns a tiny gap into a large ratio."""
+    base = lin([int(r["base"][i:i + 2], 16) / 255 for i in (1, 3, 5)])
+    level = np.abs((np.maximum(got * base, 0) ** (1 / 2.2) - np.maximum(want * base, 0) ** (1 / 2.2)) * 255)
+    near = np.isclose(got, want, **PY_GAP) | (level < 1)
+    if not near.all():
+        np.testing.assert_allclose(got, want, **PY_GAP)
+
+
 FACES = [(ndl, mask) for ndl in np.linspace(-1, 1, 9) for mask in (0.0, 0.6, 1.0)]
 
 
@@ -163,7 +174,7 @@ class ShaderSync(unittest.TestCase):
             for ndl, mask in FACES:
                 want = painted(u, r, ndl, mask)
                 for got, env in zip(self.both(u, ndl, mask), (self.unity, self.web)):
-                    np.testing.assert_allclose(got, want, **PY_GAP)
+                    assert_paint(got, want, r)
                     np.testing.assert_allclose(got, env["HpRatio"](ndl, mask), atol=1e-12)
 
     def test_both_responses_off_ignore_the_light(self):
@@ -172,7 +183,7 @@ class ShaderSync(unittest.TestCase):
             for ndl, mask in FACES[::2]:
                 want = painted(u, r, ndl, mask)
                 for got in self.both({**u, **off}, ndl, mask):
-                    np.testing.assert_allclose(got, want, **PY_GAP)
+                    assert_paint(got, want, r)
 
     def test_web_equals_unity_under_any_light(self):
         lights = [(V3(1, 0.32, 0.07), REF), (V3(0.3), REF), (V3(2.5, 2.2, 1.8), V3(0.05, 0.06, 0.16)), (V3(0), V3(0.4, 0.1, 0.1))]

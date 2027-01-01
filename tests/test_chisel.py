@@ -1,0 +1,274 @@
+"""0.1.14: chiselled rock generators, mask nodes (noise, alpha, other layer, filters), tone steps in ref compare."""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+from _common import ROOT, hp, ok, stack_json
+
+sys.path.insert(0, str(ROOT))
+from handpaint import chisel, generators, mask_nodes, reference  # noqa: E402
+from handpaint import evaluate as ev  # noqa: E402
+from handpaint.cli import _ctx  # noqa: E402
+from handpaint.generators import Ctx, full  # noqa: E402
+from handpaint.project import HPError, Project  # noqa: E402
+
+ROCK = ROOT / "examples/meshes/rock_columns_low.obj"
+M = "M_Da"
+TMP: Path
+
+
+def setUpModule():
+    global TMP
+    TMP = Path(tempfile.mkdtemp(prefix="hp_chisel_"))
+    for size in (512, 1024):
+        P = TMP / f"{size}.hpp"
+        ok("new", ROCK, "--out", P, "--size", size)
+        ok("bake", P, "--samples", 2, "--maps", "ao,curvature,normal_os,position,id")
+
+
+def tearDownModule():
+    shutil.rmtree(TMP, ignore_errors=True)
+
+
+def ctx(size=512, stack=None):
+    return Ctx(Project.open(TMP / f"{size}.hpp"), "main", stack or {})
+
+
+def gen(c, name, **r):
+    return generators._FN[name](c, full({"gen": name, "material": M, **r}))
+
+
+def same_place(a, b):
+    """Share of the model where a 512 and a 1K picture agree: both read at the 512 texels."""
+    b = b.reshape(512, 2, 512, 2, -1).mean((1, 3))
+    return np.abs(a - b)
+
+
+class Light(unittest.TestCase):
+    def test_each_face_has_one_tone(self):
+        c = ctx()
+        v, info = gen(c, "chisel_light", part="half")
+        D = c._planes[1]
+        self.assertGreater(info["faces"], 30)
+        for at in D.at:
+            if len(at) > 50:                                          # all but the texels that soften the border
+                x = v[..., 0].ravel()[at]
+                self.assertGreater((np.abs(x - np.median(x)) < 1e-6).mean(), .5)
+
+    def test_tones_keep_the_ratios_of_the_picture(self):
+        r = full({"gen": "chisel_light", "material": M})
+        at = lambda *n: chisel.brightness(chisel.tones(np.array(n, float) / np.linalg.norm(n), r))  # noqa: E731
+        self.assertAlmostEqual(at(0, 0, 1), 1.0, places=2)
+        self.assertAlmostEqual(at(-0.7, -0.7, 0), 0.77, places=2)      # toward the light
+        self.assertLess(at(1, 0.2, 0), 0.5)
+
+    def test_back_is_not_dark_in_mixed_light(self):
+        n = np.array([0.5, 0.86, 0])
+        one, mixed = (chisel.brightness(chisel.tones(n, full({"gen": "chisel_light", "material": M, "light": m}))) for m in ("one", "mixed"))
+        self.assertGreater(mixed, one)
+        front = np.array([0.3, -0.95, 0])
+        a, b = (chisel.tones(front, full({"gen": "chisel_light", "material": M, "light": m})) for m in ("one", "mixed"))
+        self.assertEqual(a, b)
+
+    def test_bad_choice_is_refused(self):
+        for bad in ({"part": "left"}, {"light": "sun"}, {"min_area": -1}):
+            with self.assertRaises(HPError):
+                generators.validate({"gen": "chisel_light", "material": M, **bad}, [M])
+
+
+class SizeDoesNotMatter(unittest.TestCase):
+    def check(self, name, limit, **r):
+        a, b = (gen(ctx(s), name, **r)[0] for s in (512, 1024))
+        d = same_place(a, b)[ctx().valid]
+        self.assertLess(float((d.max(-1) > 0.2).mean()), limit, name)
+
+    def test_facets(self):
+        self.check("chisel_facets", 0.02, show="tone")
+
+    def test_cracks(self):
+        self.check("chisel_facets", 0.03, show="cracks")
+
+    def test_strokes(self):
+        self.check("chisel_strokes", 0.02)
+
+    def test_chips(self):
+        self.check("chisel_edges", 0.08)
+
+    def test_same_number_of_strokes_and_cracks(self):
+        for name, key in (("chisel_strokes", "strokes"), ("chisel_facets", "stamped")):
+            a, b = (gen(ctx(s), name, **({"show": "cracks"} if name == "chisel_facets" else {}))[1][key] for s in (512, 1024))
+            self.assertLessEqual(abs(a - b), 0.03 * b, name)
+
+
+class Grooves(unittest.TestCase):
+    def test_contact_lines_lie_on_both_pieces(self):
+        A = np.array([[[0, 0, 0], [1, 0, 0], [0, 1, 0]]], float)
+        B = np.array([[[.2, .2, -1], [.2, .2, 1], [.4, .2, 1]]], float)
+        n = lambda t: np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]) / np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]))  # noqa: E731
+        s = chisel._cut(A, n(A), B, n(B))
+        self.assertEqual(len(s), 1)
+        np.testing.assert_allclose(sorted(s[0][:, 0]), [0.2, 0.3], atol=1e-9)
+        np.testing.assert_allclose(s[0][:, 1:], [[.2, 0], [.2, 0]], atol=1e-9)
+        self.assertEqual(len(chisel._cut(A, n(A), A + [0, 0, 1], n(A))), 0)
+
+    def test_three_parts_lie_side_by_side(self):
+        c = ctx(1024)
+        ink, sh, lip = (gen(c, "chisel_grooves", part=p)[0][..., 0] for p in ("ink", "shadow", "lip"))
+        self.assertGreater((ink > .5).sum(), 200)
+        self.assertGreater((sh > .3).sum(), (ink > .5).sum())
+        self.assertGreater((lip > .3).sum(), 50)
+        self.assertLess(((ink > .6) & (lip > .6)).sum(), 0.1 * (lip > .6).sum())
+
+
+class Tips(unittest.TestCase):
+    def test_own_set_replaces_the_builtin_one(self):
+        from PIL import Image
+        lib = TMP / "lib"
+        d = lib / "assets/alphas"
+        d.mkdir(parents=True)
+        old = os.environ.get("HP_LIB")
+        os.environ["HP_LIB"] = str(lib)
+        try:
+            n = len(chisel.tips("gouache"))
+            self.assertGreaterEqual(n, 9)
+            for i in range(3):
+                Image.new("L", (32, 64), 255).save(d / f"gouache_mine_{i}.png")
+            self.assertEqual([k for k, _ in chisel.tips("gouache")], [f"gouache_mine_{i}" for i in range(3)])
+            self.assertTrue(all(s is not None for _, s in chisel.pairs("crack_main")))
+        finally:
+            os.environ.pop("HP_LIB") if old is None else os.environ.__setitem__("HP_LIB", old)
+
+    def test_stamp_needs_both_pictures(self):
+        img, info = gen(ctx(), "chisel_stamp")
+        self.assertEqual(info["stamped"], 1)
+        self.assertGreater(np.abs(img[ctx().valid] - .5).max(), .2)
+        with self.assertRaises(HPError):
+            gen(ctx(), "chisel_stamp", picture="paper_grain")
+
+
+class MaskNodes(unittest.TestCase):
+    def setUp(self):
+        self.P = TMP / "mask.hpp"
+        shutil.copytree(TMP / "512.hpp", self.P)
+        ok("stack-init", self.P, "--preset", "empty")
+
+    def tearDown(self):
+        shutil.rmtree(self.P)
+
+    def value(self, m):
+        p = Project.open(self.P)
+        from handpaint.maps import Bakes
+        c = {**_ctx(p, "main"), "covers": {}}
+        ev.validate_mask(m, [M])
+        return ev.mask_value(m, Bakes(p.bake_dir("main"), [M]), [M], c)
+
+    def test_every_node_gives_a_mask(self):
+        for m in [{"noise": n, "scale": .1} for n in mask_nodes.NOISE] + [
+                {"alpha": "paint_patches", "tile": .8}, {"bake": "ao", "filter": [{"blur": .03}]},
+                {"noise": "cells", "scale": .1, "filter": [{"warp": .02}, {"slope_blur": .02, "mode": "max"}], "levels": [.2, .8]}]:
+            v = self.value(m)
+            self.assertTrue(np.isfinite(v).all() and v.min() >= 0 and v.max() <= 1, m)
+            self.assertGreater(v.std(), .02, m)
+
+    def test_filters_do_what_they_say(self):
+        m = {"noise": "cells", "scale": .12}
+        v, soft = self.value(m), self.value({**m, "filter": [{"blur": .03}]})
+        ok_ = ctx().valid
+        self.assertLess(soft[ok_].std(), v[ok_].std())
+        self.assertAlmostEqual(float(soft[ok_].mean()), float(v[ok_].mean()), delta=.02)
+        for mode, sign in (("min", -1), ("max", 1)):
+            self.assertGreater(sign * (self.value({**m, "filter": [{"slope_blur": .03, "mode": mode}]})[ok_].mean() - v[ok_].mean()), .01)
+
+    def test_bad_nodes_are_refused(self):
+        for m in ({"noise": "perlin"}, {"alpha": "no_such_picture"}, {"alpha": "../credits"}, {"bake": "ao", "filter": [{"melt": 1}]},
+                  {"noise": "fbm", "scale": 0}, {"bake": "ao", "filter": [{"blur": 1, "warp": 1}]}):
+            with self.assertRaises(HPError, msg=str(m)):
+                ev.validate_mask(m, [M])
+
+    def test_mask_from_another_layer(self):
+        P = self.P
+        ok("layer", "add", P, "--type", "base_palette", "--name", "nen")
+        ok("layer", "add", P, "--type", "fill", "--name", "ban do", "--params", '{"color": "#000000"}', "--mask",
+           '{"noise": "cells", "scale": 0.2, "levels": [0.5, 0.51]}')
+        ok("layer", "update", P, "ban do", "--enabled", "false")       # off, and still good as a map
+        ok("layer", "add", P, "--type", "fill", "--name", "do", "--params", '{"color": "#ff0000"}', "--mask", '{"layer": "ban do"}')
+        L = stack_json(P)["layers"]
+        self.assertEqual(L[2]["mask"]["layer"], L[1]["id"])            # kept by id, so a new name does no harm
+        ok("evaluate", P)
+        from PIL import Image
+        a = np.asarray(Image.open(P / "cache/main/albedo.png").convert("RGB")).astype(int)[ctx().valid]
+        red = (a == [255, 0, 0]).all(-1).mean()
+        self.assertTrue(.2 < red < .8, red)
+        self.assertFalse((a == 0).all(-1).any())
+        for args in (("remove", P, "ban do"), ("move", P, "ban do", "--to", 2)):
+            code, out = hp("layer", *args)
+            self.assertNotEqual(code, 0)
+            self.assertEqual(out["error"], "layer_in_use")
+        code, out = hp("mask-set", P, "nen", "--mask", '{"layer": "do"}')
+        self.assertEqual(out["error"], "bad_mask")                     # only layers below
+
+    def test_sizes_follow_the_model(self):
+        m = mask_nodes.scaled({"op": "max", "inputs": [{"noise": "fbm", "scale": .1}, {"alpha": "paper_grain", "filter": [{"blur": .02}]}]}, 2)
+        self.assertEqual(m["inputs"], [{"noise": "fbm", "scale": .2}, {"alpha": "paper_grain", "tile": 1.2, "filter": [{"blur": .04}]}])
+
+
+class RockMaterial(unittest.TestCase):
+    def test_apply_save_and_compare(self):
+        P = TMP / "rock.hpp"
+        shutil.copytree(TMP / "512.hpp", P)
+        ok("smart", "apply", "chisel_rock", P)
+        L = {l["name"][:3]: l for l in stack_json(P)["layers"]}
+        self.assertFalse(L["10 "]["enabled"])                          # the new highlight and the large gash are choices
+        self.assertFalse(L["07b"]["enabled"])
+        self.assertEqual(L["10b"]["params"]["recipe"]["gen"], "std_line")
+        from PIL import Image
+        a = np.asarray(Image.open(P / "cache/main/albedo.png").convert("RGB"), float) @ [.299, .587, .114]
+        c = ctx()
+        t = {p: gen(c, "chisel_light", part=p, light="mixed")[0][..., 0] for p in ("top", "half", "shade", "rim")}
+        ao = c.B.scalar("ao") > .9
+        top = np.median(a[c.valid & ao & (t["top"] > .95)])
+        lit = np.median(a[c.valid & ao & (sum(t.values()) < .05)])
+        half = np.median(a[c.valid & ao & (t["half"] > .95) & (t["shade"] + t["rim"] + t["top"] < .05)])
+        self.assertAlmostEqual(lit / top, .77, delta=.05)
+        self.assertAlmostEqual(half / top, .53, delta=.06)
+        lib, old = TMP / "lib2", os.environ.get("HP_LIB")
+        os.environ["HP_LIB"] = str(lib)
+        try:
+            ok("smart", "save-from", P, "--as", "da_thu")
+            e = json.loads((lib / "smart/da_thu/smart.json").read_text("utf-8"))
+            m = next(l for l in e["layers"] if l["name"].startswith("10b"))["mask"]
+            self.assertTrue(m["layer"].startswith("10 "))              # by name in the library
+            ok("smart", "apply", "da_thu", P)
+        finally:
+            os.environ.pop("HP_LIB") if old is None else os.environ.__setitem__("HP_LIB", old)
+
+    def test_std_rock_has_not_changed(self):
+        import hashlib
+        h = hashlib.sha256((ROOT / "library/smart/std_rock/smart.json").read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+        self.assertEqual(h, STD_ROCK)
+
+
+STD_ROCK = "b23c23c7b4164cc3d30421d891016a072e4ed6d83aba1e0f93858d673ba4879f"
+
+
+class Compare(unittest.TestCase):
+    def test_tone_steps_and_line_width(self):
+        v = np.r_[np.full(300, .8), np.full(300, .6), np.full(300, .4), np.full(300, .3)] + np.random.default_rng(1).normal(0, .004, 1200)
+        np.testing.assert_allclose(reference._steps4(v), [.8, .6, .4, .3], atol=.01)
+        im = np.full((400, 400), .6)
+        im[40:360, 198:202] = .2
+        w = reference._line_width(im, np.ones(im.shape, bool), 400, 8)
+        self.assertAlmostEqual(w * 400, 4, delta=1.2)
+        self.assertIsNone(reference._line_width(np.full((400, 400), .6), np.ones((400, 400), bool), 400, 8))
+
+
+if __name__ == "__main__":
+    unittest.main()

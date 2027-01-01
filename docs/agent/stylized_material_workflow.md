@@ -33,6 +33,8 @@ one UV layout. HandPaint works the same way.
 | Cracks drawn by hand, also traced from a picture | `crack_add` with a crack brush; `camera_solve` first to place them in pixels of the picture |
 | Hand-painted fixes and details on a black mask | `paint` layer (`paint_strokes`) |
 | Outlines / ink | `lineart`, generator `hand_line` |
+| Flat shading per polygon group, chiselled rock | generator `chisel_light` (one tone per face), `chisel_facets`, `chisel_strokes`, `chisel_grooves`; smart material `chisel_rock` |
+| Noise or alpha in a mask, Blur Slope, warp, anchor point | mask nodes `noise`, `alpha`, `layer` with `filter` (README, "Mask nodes") |
 | Smart material | `smart_save` / `smart_apply` (generated layers are made again from the new model's bakes) |
 
 ## 3. Layer order (bottom first)

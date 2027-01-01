@@ -138,5 +138,705 @@
     "author": "Studio / Banana",
     "license": "Unspecified",
     "url": ""
+  },
+  "rock_break_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá vỡ 1"
+  },
+  "rock_gash_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Rãnh đá vỡ 1"
+  },
+  "chip_corner_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 1"
+  },
+  "chip_corner_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 2"
+  },
+  "chip_corner_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 3"
+  },
+  "chip_corner_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 4"
+  },
+  "chip_corner_05": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 5"
+  },
+  "chip_corner_06": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 6"
+  },
+  "chip_corner_07": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 7"
+  },
+  "chip_corner_08": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 8"
+  },
+  "chip_corner_09": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mẻ góc 9"
+  },
+  "crack_angular_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt gãy khúc 1"
+  },
+  "crack_angular_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt gãy khúc 2"
+  },
+  "crack_angular_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt gãy khúc 3"
+  },
+  "crack_angular_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt gãy khúc 4"
+  },
+  "crack_branching_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt phân nhánh 1"
+  },
+  "crack_branching_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt phân nhánh 2"
+  },
+  "crack_branching_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt phân nhánh 3"
+  },
+  "crack_full_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 1, sáng tối"
+  },
+  "crack_full_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 1, hình"
+  },
+  "crack_full_02_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 2, sáng tối"
+  },
+  "crack_full_02_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 2, hình"
+  },
+  "crack_full_03_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 3, sáng tối"
+  },
+  "crack_full_03_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 3, hình"
+  },
+  "crack_full_04_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 4, sáng tối"
+  },
+  "crack_full_04_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 4, hình"
+  },
+  "crack_full_05_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 5, sáng tối"
+  },
+  "crack_full_05_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 5, hình"
+  },
+  "crack_full_06_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 6, sáng tối"
+  },
+  "crack_full_06_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 6, hình"
+  },
+  "crack_full_07_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 7, sáng tối"
+  },
+  "crack_full_07_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 7, hình"
+  },
+  "crack_full_08_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 8, sáng tối"
+  },
+  "crack_full_08_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 8, hình"
+  },
+  "crack_full_09_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 9, sáng tối"
+  },
+  "crack_full_09_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 9, hình"
+  },
+  "crack_full_10_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 10, sáng tối"
+  },
+  "crack_full_10_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, đủ nhánh 10, hình"
+  },
+  "crack_main_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 1, sáng tối"
+  },
+  "crack_main_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 1, hình"
+  },
+  "crack_main_02_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 2, sáng tối"
+  },
+  "crack_main_02_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 2, hình"
+  },
+  "crack_main_03_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 3, sáng tối"
+  },
+  "crack_main_03_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 3, hình"
+  },
+  "crack_main_04_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 4, sáng tối"
+  },
+  "crack_main_04_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 4, hình"
+  },
+  "crack_main_05_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 5, sáng tối"
+  },
+  "crack_main_05_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 5, hình"
+  },
+  "crack_main_06_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 6, sáng tối"
+  },
+  "crack_main_06_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 6, hình"
+  },
+  "crack_main_07_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 7, sáng tối"
+  },
+  "crack_main_07_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 7, hình"
+  },
+  "crack_main_08_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 8, sáng tối"
+  },
+  "crack_main_08_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 8, hình"
+  },
+  "crack_main_09_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 9, sáng tối"
+  },
+  "crack_main_09_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 9, hình"
+  },
+  "crack_main_10_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 10, sáng tối"
+  },
+  "crack_main_10_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt khối, nhánh chính 10, hình"
+  },
+  "crack_net": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt lưới"
+  },
+  "gouache_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 1"
+  },
+  "gouache_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 2"
+  },
+  "gouache_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 3"
+  },
+  "gouache_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 4"
+  },
+  "gouache_05": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 5"
+  },
+  "gouache_06": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 6"
+  },
+  "gouache_07": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 7"
+  },
+  "gouache_08": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 8"
+  },
+  "gouache_09": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 9"
+  },
+  "gouache_10": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 10"
+  },
+  "gouache_11": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 11"
+  },
+  "gouache_12": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 12"
+  },
+  "gouache_13": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Nét cọ màu bột 13"
+  },
+  "grain_cloudy": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Hạt loang mây"
+  },
+  "grain_clustered": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Hạt cụm"
+  },
+  "grain_fine": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Hạt mịn"
+  },
+  "paint_patches": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng màu cọ dọc"
+  },
+  "paper_fibre": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Giấy có sợi"
+  },
+  "paper_grain": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Hạt giấy"
+  },
+  "rock_chip_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 1"
+  },
+  "rock_chip_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 2"
+  },
+  "rock_chip_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 3"
+  },
+  "rock_chip_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 4"
+  },
+  "rock_chip_05": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 5"
+  },
+  "rock_chip_06": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 6"
+  },
+  "rock_chip_07": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 7"
+  },
+  "rock_chip_08": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 8"
+  },
+  "rock_chip_09": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 9"
+  },
+  "rock_chip_10": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 10"
+  },
+  "rock_chip_11": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 11"
+  },
+  "rock_chip_12": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đá vụn 12"
+  },
+  "stamp_break_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá vỡ 1, sáng tối"
+  },
+  "stamp_break_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Mảng đá vỡ 1, hình"
+  },
+  "stamp_gash_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt lớn 1, sáng tối"
+  },
+  "stamp_gash_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vết nứt lớn 1, hình"
+  },
+  "stamp_rubble_01_shade": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đống đá vụn 1, sáng tối"
+  },
+  "stamp_rubble_01_shape": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Đống đá vụn 1, hình"
+  },
+  "wash_01": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Loang màu nước 1"
+  },
+  "wash_02": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Loang màu nước 2"
+  },
+  "wash_03": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Loang màu nước 3"
+  },
+  "wash_04": {
+    "author": "F (sheet given 01/01/2027, cut by tools/cut_alpha_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Loang màu nước 4"
   }
 }
