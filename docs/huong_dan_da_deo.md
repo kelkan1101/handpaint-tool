@@ -87,6 +87,18 @@ bash hp smart regen da.hpp --layer "05 nét cọ dọc mặt"
 - Phải có từ ba ảnh cùng loại trở lên thì bộ của bạn mới được dùng, và nó thay hẳn bộ có sẵn.
 - Ghi đúng giấy phép của ảnh ở `--license`.
 
+## Vân đá của bạn (từ 0.1.18)
+
+Bảy tấm vân đá, mỗi tấm tách ba ảnh: khe tối, nét sáng và cả tấm nền xám.
+
+- **Cả tấm:** bật lớp 07c, chọn tấm ở mục Ảnh. Khe và nét sáng khớp nhau, màu theo màu đá. Chỉnh Độ đậm và Cỡ.
+- **Tấm có viền vát** (mặt vát cạnh, lớp 1 bậc, lớp nhiều bậc): dùng lớp 07b để tấm nằm giữa mặt, Cỡ bằng mặt đá, Độ đậm khoảng 0,5, Độ nghiêng 0.
+- **Vẽ tay:** chọn cọ "Vân đá: …, khe tối", màu đá đậm, bấm một lần cho mỗi chỗ. Nét sáng dùng cọ "nét sáng", độ đậm thấp.
+- **Mảng lớn** là tấm chính, **nứt chéo lớn** mỗi mặt lớn một lần.
+- **Mảng nứt** và **nứt dày** chỉ dùng nhẹ, mảng nứt thì phóng lớn lên.
+- **Lớp 1 bậc** và **lớp nhiều bậc** dùng ít, chỉ ở vài mặt lớn.
+- **Mặt vát cạnh** chỉnh cỡ bằng cả mặt đá, vì nét sáng của nó nằm sát viền.
+
 Hai ảnh chỉ nằm trong thư viện, chưa lớp nào dùng: `crack_frame_light_use` (chỉ nên dùng nhẹ) và `stamp_diagonal_01` (vết nứt chéo lớn).
 
 ## Kiểm tra trước khi xuất

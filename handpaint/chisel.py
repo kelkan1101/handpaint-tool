@@ -47,7 +47,7 @@ GENS = {
         "material": None, "picture": "stamp_gash_01", "count": 1, "size": 0.45, "fit": True, "amount": 1.0, "turn": 12.0, "seed": 5,
         **_PLANES, "size_scale": 1.0},
         ["material"], "one large shaded picture (a gash, broken rock) on each of the `count` biggest faces; picture = a name in the "
-                      "library with two alphas, <name>_shape and <name>_shade; fit false = keep the size even where it runs past the face; its light is painted in, so it is hardly turned"),
+                      "library with two alphas, <name>_shape and <name>_shade, or one sheet round middle grey whose name ends in _xam; fit false = keep the size even where it runs past the face; its light is painted in, so it is hardly turned"),
     "chisel_grooves": ("mask", {
         "material": None, "part": "ink", **_LIGHT, "width": 0.0060, "shadow": 0.014, "crisp": 0.8, "bevel": 0.012, "crease": 16.0,
         "baked": True, "seed": 41, **_PLANES, "size_scale": 1.0},
@@ -804,7 +804,12 @@ def gen_stamp(c, r):
     """Broken rock from a picture that holds its own light and dark: 0.5 grey of the shade leaves the stone as it is."""
     from scipy.spatial import cKDTree
     D = planes(c, r)
-    shape, shade = _named(f"{r['picture']}_shape"), _named(f"{r['picture']}_shade")
+    sheet = r["picture"].endswith("_xam")                 # a whole sheet round middle grey in one picture
+    if sheet:
+        shade = _named(r["picture"])
+        shape = np.ones_like(shade)
+    else:
+        shape, shade = _named(f"{r['picture']}_shape"), _named(f"{r['picture']}_shade")
     sel = D.sel(c, r["material"]).ravel()
     X_all = D.F.LP.reshape(-1, 3)
     out = np.ones(c.H * c.W, np.float32)
@@ -834,6 +839,8 @@ def gen_stamp(c, r):
         x, y = (X - p) @ f.u / half, (X - p) @ f.v / half
         x, y = x * np.cos(a) - y * np.sin(a), x * np.sin(a) + y * np.cos(a)
         x, y = x * max(h, w) / w * np.sign(np.cross(f.v, f.n) @ f.u), y * max(h, w) / h
+        if sheet:                                         # u runs to the left as you look at the face: lay the sheet the way it is drawn
+            x = -x                                        # (the older pictures lie mirrored and stay so, finished work would change)
         m = np.clip(_tip(shape, x, y, D.px / half), 0, 1)
         out[at] *= 1 + (np.clip(2 * _tip(shade, x, y, D.px / half), 0.15, 1.5) - 1) * m * float(r["amount"])
         done += 1

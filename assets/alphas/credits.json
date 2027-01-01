@@ -1349,5 +1349,152 @@
     "source": "supplied",
     "url": "",
     "label": "Viền cỏ mềm 7, mỏng"
+  },
+  "van_da_mang_lon_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng lớn, khe tối"
+  },
+  "van_da_mang_lon_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng lớn, nét sáng"
+  },
+  "van_da_mang_lon_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng lớn, cả tấm, nền xám"
+  },
+  "van_da_nut_cheo_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt chéo lớn, khe tối"
+  },
+  "van_da_nut_cheo_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt chéo lớn, nét sáng"
+  },
+  "van_da_nut_cheo_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt chéo lớn, cả tấm, nền xám"
+  },
+  "van_da_mat_vat_canh_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mặt vát cạnh, khe tối"
+  },
+  "van_da_mat_vat_canh_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mặt vát cạnh, nét sáng"
+  },
+  "van_da_mat_vat_canh_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mặt vát cạnh, cả tấm, nền xám"
+  },
+  "van_da_mang_nut_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng nứt (phóng lớn, dùng nhẹ), khe tối"
+  },
+  "van_da_mang_nut_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng nứt (phóng lớn, dùng nhẹ), nét sáng"
+  },
+  "van_da_mang_nut_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: mảng nứt (phóng lớn, dùng nhẹ), cả tấm, nền xám"
+  },
+  "van_da_nut_day_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt dày (dùng nhẹ), khe tối"
+  },
+  "van_da_nut_day_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt dày (dùng nhẹ), nét sáng"
+  },
+  "van_da_nut_day_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: nứt dày (dùng nhẹ), cả tấm, nền xám"
+  },
+  "van_da_lop_1_bac_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp 1 bậc (dùng ít), khe tối"
+  },
+  "van_da_lop_1_bac_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp 1 bậc (dùng ít), nét sáng"
+  },
+  "van_da_lop_1_bac_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp 1 bậc (dùng ít), cả tấm, nền xám"
+  },
+  "van_da_lop_nhieu_bac_khe": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp nhiều bậc (dùng ít), khe tối"
+  },
+  "van_da_lop_nhieu_bac_sang": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp nhiều bậc (dùng ít), nét sáng"
+  },
+  "van_da_lop_nhieu_bac_xam": {
+    "author": "F (picture given 01/01/2027, cut by tools/import_rock_sheets.py)",
+    "license": "owner",
+    "source": "supplied",
+    "url": "",
+    "label": "Vân đá: lớp nhiều bậc (dùng ít), cả tấm, nền xám"
   }
 }

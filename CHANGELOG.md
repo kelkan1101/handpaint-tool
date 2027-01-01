@@ -2,6 +2,26 @@
 
 Newest first. Every update gets an entry here. Details and examples stay in README.md.
 
+## 0.1.18 (01/01/2027) - F's rock sheets
+
+Not on main yet, waits for F's yes.
+
+Added
+- Twenty-one alphas `van_da_*`: the seven rock sheets F gave, each as `_khe` (dark gaps), `_sang` (light lines) and `_xam` (the whole sheet
+  round middle grey). README, "Rock sheets". `tools/import_rock_sheets.py` makes them again. They are the pictures of the package
+  HandPaint_Alpha_Van_Da_v1.0, but their outermost 3 to 6% fade out: the gaps ran to the border and a dab ended in a straight cut.
+- Fourteen brushes, one for each `_khe` and `_sang`, so they can be picked in the web editor. The sheets F wants used lightly start thin.
+- `chisel_stamp` takes one of the `_xam` sheets as its `picture`. The web editor has a list "Ảnh" and a slider "Độ nghiêng" (`turn`) for it, with
+  the older pictures too.
+  A sheet lies the way it is drawn. The older shaded pictures lie mirrored left to right, so their painted light comes from the other side;
+  found here and left alone, because putting it right changes finished work.
+- Guide in Vietnamese `docs/huong_dan_da_deo.md` has a part on them.
+
+What changes in finished work
+- Nothing. No older brush, alpha or smart material was touched, and `chisel_stamp` gives the same picture for the older ones.
+
+Not tried: Unity, a real browser.
+
 ## 0.1.17 (01/01/2027) - soft grass rim
 
 On main since 01/01/2027.

@@ -103,6 +103,25 @@ class PaintLightTests(unittest.TestCase):
         turned = stroke_alpha(dict(s, points=[[.5, .1, 0], [.5, .9, 0]]), P, ok_, 256, N=N)
         self.assertLess(np.median((turned > .05).sum(1)[40:216] / 256), .17)       # also along an upright stroke
 
+    def test_rock_sheet_brushes(self):
+        from handpaint.assets import list_alphas
+        from handpaint.paint import load_tip, presets, stroke_alpha, validate_stroke
+        rows = {r["name"]: r for r in list_alphas() if r["name"].startswith("van_da_")}
+        self.assertEqual(len(rows), 21)
+        pre = {k: v for k, v in presets().items() if k.startswith("van_da_")}
+        self.assertEqual(sorted(pre), sorted(k for k in rows if not k.endswith("_xam")))     # a grey sheet is no brush
+        self.assertTrue(all(r["license"] == "owner" and r["label"] for r in rows.values()))
+        P, N, ok_ = self._plane()
+        for k, b in pre.items():
+            a = load_tip(b["tip"])
+            self.assertGreater(a.max(), .95, k)
+            self.assertEqual(max(a[0].max(), a[-1].max(), a[:, 0].max(), a[:, -1].max()), 0, k)     # no straight border
+            s = {"space": "pos", "points": [[.5, .5, 0]], "radius": .4, "brush": k, "color": "#473424"}
+            validate_stroke(s)
+            self.assertGreater(stroke_alpha(s, P, ok_, 256, N=N).max(), .15, k)
+        for light in ("van_da_nut_day_khe", "van_da_mang_nut_khe"):        # F: use these lightly only
+            self.assertLess(pre[light]["flow"], .6 * pre["van_da_nut_cheo_khe"]["flow"])
+
     def _plane(self, n=256):
         y, x = np.mgrid[:n, :n].astype(np.float32) / n
         P = np.stack([x, 1 - y, np.zeros_like(x)], -1)

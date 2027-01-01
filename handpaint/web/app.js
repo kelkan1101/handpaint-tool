@@ -779,6 +779,11 @@ async function panelLibrary(P) {
 // the few numbers worth a slider in the layers of the standard library (std_*); the rest stays in the recipe
 const LEVEL_VN = [['light', 'Nhẹ'], ['medium', 'Vừa'], ['heavy', 'Nhiều'], ['hard', 'Tương phản mạnh']];
 const LIGHT_VN = [['mixed', 'Một hướng, mặt sau không tối'], ['one', 'Một hướng cố định'], ['view4', 'Bốn phía như nhau']];
+const PICTURE_VN = [['stamp_gash_01', 'Vết nứt lớn'], ['stamp_break_01', 'Mảng đá vỡ'], ['stamp_rubble_01', 'Đống đá vụn'],
+  ['stamp_diagonal_01', 'Vết nứt chéo, chỉ nét nứt'], ['stamp_slab_01', 'Mảng đá nứt 1 (nhẹ)'], ['stamp_slab_02', 'Mảng đá nứt 2 (nhẹ)'],
+  ['van_da_mang_lon_xam', 'Vân đá: mảng lớn'], ['van_da_nut_cheo_xam', 'Vân đá: nứt chéo lớn'], ['van_da_mat_vat_canh_xam', 'Vân đá: mặt vát cạnh'],
+  ['van_da_mang_nut_xam', 'Vân đá: mảng nứt (phóng lớn, dùng nhẹ)'], ['van_da_nut_day_xam', 'Vân đá: nứt dày (dùng nhẹ)'],
+  ['van_da_lop_1_bac_xam', 'Vân đá: lớp 1 bậc (dùng ít)'], ['van_da_lop_nhieu_bac_xam', 'Vân đá: lớp nhiều bậc (dùng ít)']];
 const STD_KNOBS = {
   std_form: [['radius', 'Độ rộng khối', 0.01, 0.3, 0.005, ' m'], ['breakup', 'Độ loang', 0, 1, 0.05]],
   std_part_tone: [['value', 'Lệch sáng tối', 0, 0.6, 0.01], ['warm', 'Lệch ấm lạnh', 0, 0.2, 0.005], ['seed', 'Kiểu chia', 1, 99, 1]],
@@ -792,7 +797,7 @@ const STD_KNOBS = {
   chisel_light: [['light', 'Kiểu đèn', LIGHT_VN], ['azimuth', 'Hướng đèn', 0, 360, 5, '°'], ['vary', 'Lệch giữa các mặt', 0, 0.5, 0.02]],
   chisel_facets: [['light', 'Kiểu đèn', LIGHT_VN], ['most', 'Số mảng nhiều nhất mỗi mặt', 1, 9, 1], ['size', 'Cỡ mảng đẽo', 0.05, 1, 0.01, ' m'], ['cracks', 'Tỉ lệ cạnh thành nứt', 0, 1, 0.05], ['tone', 'Lệch sáng giữa mảng', 0, 0.3, 0.01], ['splits', 'Vết nứt thẳng từ mép, mỗi m²', 0, 20, 0.5], ['stamps', 'Vết nứt từ alpha, mỗi m²', 0, 6, 0.1], ['stamp_size', 'Chiều dài vết nứt', 0.05, 1, 0.01, ' m'], ['facet_seed', 'Kiểu chia', 1, 99, 1]],
   chisel_strokes: [['size', 'Cỡ nét cọ', 0.01, 0.15, 0.002, ' m'], ['cover', 'Độ dày nét', 0, 4, 0.05], ['amount', 'Lệch màu', 0, 3, 0.05], ['crisp', 'Mép nét rõ', 0, 1, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Kiểu rải', 1, 99, 1]],
-  chisel_stamp: [['count', 'Số chỗ', 0, 6, 1], ['size', 'Cỡ', 0.1, 1.5, 0.05, ' m'], ['amount', 'Độ đậm', 0, 1.5, 0.05], ['seed', 'Vị trí', 1, 99, 1]],
+  chisel_stamp: [['picture', 'Ảnh', PICTURE_VN], ['count', 'Số chỗ', 0, 6, 1], ['size', 'Cỡ', 0.1, 1.5, 0.05, ' m'], ['amount', 'Độ đậm', 0, 1.5, 0.05], ['turn', 'Độ nghiêng', 0, 45, 1, '°'], ['seed', 'Vị trí', 1, 99, 1]],
   chisel_grooves: [['light', 'Kiểu đèn', LIGHT_VN], ['width', 'Độ rộng nét mực', 0.001, 0.03, 0.0005, ' m'], ['shadow', 'Độ rộng bóng', 0, 0.1, 0.002, ' m'], ['crisp', 'Bóng rõ mép', 0, 1, 0.05], ['bevel', 'Độ rộng mép sáng', 0.002, 0.04, 0.001, ' m']],
   chisel_patches: [['light', 'Kiểu đèn', LIGHT_VN], ['amount', 'Độ đậm', 0, 1, 0.05], ['crisp', 'Độ sắc của mép', 0, 1, 0.05], ['size', 'Bề rộng ở góc', 0.02, 0.4, 0.005, ' m'], ['length', 'Chạy dọc cạnh', 0.05, 1.5, 0.01, ' m'], ['side', 'Dải dọc cạnh đứng', 0, 1, 0.05], ['count', 'Số góc mỗi mặt', 0, 6, 1], ['share', 'Tỉ lệ góc có sáng', 0, 1, 0.05], ['seed', 'Kiểu rải', 1, 99, 1]],
   chisel_patches_warm: [['light', 'Kiểu đèn', LIGHT_VN], ['amount', 'Độ đậm', 0, 1, 0.05], ['crisp', 'Độ sắc của mép', 0, 1, 0.05], ['lift', 'Sáng hơn đá', 0, 0.5, 0.01], ['warm', 'Ngả cam', 0, 0.15, 0.005], ['size', 'Bề rộng ở góc', 0.02, 0.4, 0.005, ' m'], ['length', 'Chạy dọc cạnh', 0.05, 1.5, 0.01, ' m'], ['side', 'Dải dọc cạnh đứng', 0, 1, 0.05], ['count', 'Số góc mỗi mặt', 0, 6, 1], ['share', 'Tỉ lệ góc có sáng', 0, 1, 0.05], ['seed', 'Kiểu rải', 1, 99, 1]],

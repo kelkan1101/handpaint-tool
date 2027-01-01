@@ -287,6 +287,118 @@
       "scatter": 0.3,
       "flip": true,
       "lay": "flat"
+    },
+    "van_da_mang_lon_khe": {
+      "label": "Vân đá: mảng lớn, khe tối",
+      "tip": "van_da_mang_lon_khe",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.8,
+      "lay": "flat"
+    },
+    "van_da_mang_lon_sang": {
+      "label": "Vân đá: mảng lớn, nét sáng",
+      "tip": "van_da_mang_lon_sang",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.44,
+      "lay": "flat"
+    },
+    "van_da_nut_cheo_khe": {
+      "label": "Vân đá: nứt chéo lớn, khe tối",
+      "tip": "van_da_nut_cheo_khe",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.8,
+      "lay": "flat"
+    },
+    "van_da_nut_cheo_sang": {
+      "label": "Vân đá: nứt chéo lớn, nét sáng",
+      "tip": "van_da_nut_cheo_sang",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.44,
+      "lay": "flat"
+    },
+    "van_da_mat_vat_canh_khe": {
+      "label": "Vân đá: mặt vát cạnh, khe tối",
+      "tip": "van_da_mat_vat_canh_khe",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.6,
+      "lay": "flat"
+    },
+    "van_da_mat_vat_canh_sang": {
+      "label": "Vân đá: mặt vát cạnh, nét sáng",
+      "tip": "van_da_mat_vat_canh_sang",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.33,
+      "lay": "flat"
+    },
+    "van_da_mang_nut_khe": {
+      "label": "Vân đá: mảng nứt (dùng nhẹ), khe tối",
+      "tip": "van_da_mang_nut_khe",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.4,
+      "lay": "flat"
+    },
+    "van_da_mang_nut_sang": {
+      "label": "Vân đá: mảng nứt (dùng nhẹ), nét sáng",
+      "tip": "van_da_mang_nut_sang",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.22,
+      "lay": "flat"
+    },
+    "van_da_nut_day_khe": {
+      "label": "Vân đá: nứt dày (dùng nhẹ), khe tối",
+      "tip": "van_da_nut_day_khe",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.35,
+      "lay": "flat"
+    },
+    "van_da_nut_day_sang": {
+      "label": "Vân đá: nứt dày (dùng nhẹ), nét sáng",
+      "tip": "van_da_nut_day_sang",
+      "hardness": 1.0,
+      "spacing": 1.5,
+      "flow": 0.19,
+      "lay": "flat"
+    },
+    "van_da_lop_1_bac_khe": {
+      "label": "Vân đá: lớp 1 bậc (dùng ít), khe tối",
+      "tip": "van_da_lop_1_bac_khe",
+      "hardness": 0.7,
+      "spacing": 1.5,
+      "flow": 0.6,
+      "lay": "flat"
+    },
+    "van_da_lop_1_bac_sang": {
+      "label": "Vân đá: lớp 1 bậc (dùng ít), nét sáng",
+      "tip": "van_da_lop_1_bac_sang",
+      "hardness": 0.7,
+      "spacing": 1.5,
+      "flow": 0.33,
+      "lay": "flat"
+    },
+    "van_da_lop_nhieu_bac_khe": {
+      "label": "Vân đá: lớp nhiều bậc (dùng ít), khe tối",
+      "tip": "van_da_lop_nhieu_bac_khe",
+      "hardness": 0.7,
+      "spacing": 1.5,
+      "flow": 0.6,
+      "lay": "flat"
+    },
+    "van_da_lop_nhieu_bac_sang": {
+      "label": "Vân đá: lớp nhiều bậc (dùng ít), nét sáng",
+      "tip": "van_da_lop_nhieu_bac_sang",
+      "hardness": 0.7,
+      "spacing": 1.5,
+      "flow": 0.33,
+      "lay": "flat"
     }
   }
 }

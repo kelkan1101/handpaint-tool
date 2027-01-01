@@ -377,6 +377,32 @@ stone, on a paint layer above the grass. Thin soft clumps lie along the stroke, 
 Pictures: `assets/alphas/grass_rim_01` to `07`, `_shade` (thin, the brush uses these) and `_shape` (the same clumps, dense: as a `tip` at
 30 to 40% opacity to close gaps). `tools/import_grass_rim.py` cuts them from the same picture as `co_mang`.
 
+### Rock sheets (0.1.18)
+
+F's seven rock sheets, each split in three: `_khe` (the dark gaps) and `_sang` (the light lines) are brushes, `_xam` (the whole sheet round
+middle grey) is a picture for the `chisel_stamp` layer. Pictures `assets/alphas/van_da_*`; `tools/import_rock_sheets.py` cuts them.
+
+| sheet | label | use |
+|---|---|---|
+| `van_da_mang_lon` | Mảng lớn | the main sheet |
+| `van_da_nut_cheo` | Nứt chéo lớn | the main crack, once per large face |
+| `van_da_mat_vat_canh` | Mặt vát cạnh | bevel light round a face: size it to the face, its chips belong at the rim |
+| `van_da_mang_nut` | Mảng nứt | lightly only, scaled up |
+| `van_da_nut_day` | Nứt dày | lightly only, with care |
+| `van_da_lop_1_bac`, `van_da_lop_nhieu_bac` | Lớp 1 bậc, Lớp nhiều bậc | layered steps: sparingly, on a few large faces |
+
+- **Gaps and light in one go, in line with each other:** layer 07c of `chisel_rock` (or any `chisel_stamp` layer), `picture` =
+  `van_da_nut_cheo_xam` and so on ("Ảnh" in the web editor). Grey 128 leaves the stone as it is, darker and lighter parts shade it in its own
+  colour. `amount` = strength, 0.3 is light. 07c lays a sheet large and somewhat off the middle of the face. The three sheets with a bevelled
+  frame (`mat_vat_canh`, `lop_1_bac`, `lop_nhieu_bac`) belong in 07b, which sets them in the middle: `size` as large as the face, `amount`
+  about 0.5, `turn` 0, `count` 1.
+- **By hand:** brushes `van_da_*_khe` in a dark stone colour (not black), one click per place, radius up to 40 cm in the editor and any size
+  from the command line. `van_da_*_sang` in a light stone colour over it, thin. Two clicks with the mouse never land on quite the same spot; for
+  both parts in line use the layer, or two strokes with the same `points`.
+- An `_xam` picture is no brush: as a `tip` it paints a grey square. In other programs lay it over the stone as Overlay or Soft Light.
+- The sheets do not tile. Their outermost 3 to 6% fade out, so a dab has no straight border. The brushes of the two layered sheets also leave out the
+  sheet's bevelled frame (`hardness` 0.7; set it to 1 to have the frame).
+
 Carving: `hp paint P --carve L10 --strokes '[...]'` cuts holes in any layer's alpha (default erase);
 add `"restore": true` to a stroke to paint it back, `--clear` to drop all cuts. Undo works.
 Web editor: Vẽ tay tool, mode Vẽ / Tẩy / Khoét / Trả lại, preset list with tip preview, "+ Đầu cọ" imports a picture.
@@ -706,6 +732,7 @@ What to turn (layer, recipe value). With `hp layer update --params` send the who
 | patches that stand out more, in peach (0.1.15) | 10a off, 10a2 `chisel_patches_warm` and 10a3 on; 10a2 `lift` and `warm` = lighter and warmer than the stone, 10a3 `amount` = the stone round it a step darker (-0.11, strong -0.17) |
 | chipped edges from a picture | switch 10c `chisel_strip` on; `level` = `light`, `medium`, `heavy` or `hard`, `size` its width |
 | a large gash | switch 07b on; `picture` = `stamp_gash_01`, `stamp_break_01`, `stamp_rubble_01` or `stamp_diagonal_01` |
+| one of F's rock sheets | switch 07c on; `picture` = `van_da_mang_lon_xam`, `van_da_nut_cheo_xam` and so on, see "Rock sheets" |
 | colours | the palette: light = top, base = lit, shadow = half, cavity = turned away, wear = violet rim, ink, edge |
 
 Faces: triangles within `angle` degrees form one face; faces under `min_area` or `min_width` are bevels and go to the face next to

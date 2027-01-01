@@ -228,6 +228,42 @@ class Tips(unittest.TestCase):
         with self.assertRaises(HPError):
             gen(ctx(), "chisel_stamp", picture="paper_grain")
 
+    def test_stamp_takes_a_whole_sheet_round_middle_grey(self):
+        from handpaint.paint import load_tip
+        for n in ("mang_lon", "nut_cheo", "mat_vat_canh", "mang_nut", "nut_day", "lop_1_bac", "lop_nhieu_bac"):
+            a = load_tip(f"van_da_{n}_xam")
+            self.assertLess(np.abs(np.concatenate([a[0], a[-1], a[:, 0], a[:, -1]]) - .5).max(), .01, n)     # the rim changes nothing
+            self.assertGreater(np.abs(a - .5).max(), .2, n)
+        img, info = gen(ctx(), "chisel_stamp", picture="van_da_nut_cheo_xam", size=1.0, fit=False)
+        self.assertEqual(info["stamped"], 1)
+        far = np.abs(img[ctx().valid][:, 0] - .5)
+        self.assertGreater(far.max(), .2)
+        self.assertGreater((far < .02).mean(), .5)        # flat stone keeps its colour
+
+    def test_sheet_lies_the_way_it_is_drawn(self):
+        from PIL import Image
+        lib, old = TMP / "lib_sheet", os.environ.get("HP_LIB")
+        (lib / "assets/alphas").mkdir(parents=True)
+        a = np.full((64, 64), 128, np.uint8)
+        a[8:24, 8:24] = 20                                # dark at the top left
+        Image.fromarray(a).save(lib / "assets/alphas/thu_xam.png")
+        os.environ["HP_LIB"] = str(lib)
+        try:
+            c = ctx()
+            img, _ = gen(c, "chisel_stamp", picture="thu_xam", turn=0, fit=False, size=.3, count=1, seed=3)
+        finally:
+            os.environ.pop("HP_LIB") if old is None else os.environ.__setitem__("HP_LIB", old)
+        D = c._planes[1]
+        hit = img[..., 0].ravel() < .3
+        f = max(D.faces, key=lambda f: hit[D.at[f.k]].sum())
+        right = np.cross([0, 0, 1.0], f.n)                # as you look at the face
+        X = c.P.reshape(-1, 3)
+        dark = X[D.at[f.k]][hit[D.at[f.k]]].mean(0)
+        whole = gen(c, "chisel_stamp", picture="van_da_nut_day_xam", turn=0, fit=False, size=.3, count=1, seed=3)[0][..., 0].ravel()
+        mid = X[D.at[f.k]][np.abs(whole[D.at[f.k]] - .5) > .01].mean(0)
+        self.assertLess((dark - mid) @ right, -.04)
+        self.assertGreater((dark - mid)[2], .04)
+
 
 class MaskNodes(unittest.TestCase):
     def setUp(self):
