@@ -4,7 +4,7 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 
 ## 0.1.16 (01/01/2027) - grass brushes
 
-On a branch; not on main until F says so. Built on main with 0.1.15.
+On main since 01/01/2027.
 
 Added
 - Twelve grass brushes, cut from the eight pictures F separated. README, "Grass brushes".
