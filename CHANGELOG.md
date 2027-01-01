@@ -4,7 +4,7 @@ Newest first. Every update gets an entry here. Details and examples stay in READ
 
 ## 0.1.15 (01/01/2027) - wide patches of light on the corners of stones
 
-On a branch; not on main until F says so.
+On main since 01/01/2027.
 
 Added
 - Generator `chisel_patches` and layer 10a in `chisel_rock` ("mảng sáng lớn ở góc đá"), on by default, after the projected picture
